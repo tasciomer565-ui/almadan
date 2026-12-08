@@ -886,11 +886,6 @@
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://www.almadan.app/fiyat/altin-catal</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
     <loc>https://www.almadan.app/fiyat/altin-cay-makinesi</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
@@ -991,6 +986,11 @@
     <priority>0.4</priority>
   </url>
   <url>
+    <loc>https://www.almadan.app/fiyat/altin-havlu</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
     <loc>https://www.almadan.app/fiyat/altin-home</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
@@ -1017,6 +1017,11 @@
   </url>
   <url>
     <loc>https://www.almadan.app/fiyat/altin-kahve-makinesi</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://www.almadan.app/fiyat/altin-kanepe</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
@@ -1196,11 +1201,6 @@
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://www.almadan.app/fiyat/altin-sapka</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
     <loc>https://www.almadan.app/fiyat/altin-shirt</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
@@ -1311,11 +1311,6 @@
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://www.almadan.app/fiyat/anakart</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
     <loc>https://www.almadan.app/fiyat/anker</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
@@ -1372,6 +1367,11 @@
   </url>
   <url>
     <loc>https://www.almadan.app/fiyat/arzum-nevresim</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://www.almadan.app/fiyat/arzum-perde</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
@@ -1496,11 +1496,6 @@
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://www.almadan.app/fiyat/bej-blouse</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
     <loc>https://www.almadan.app/fiyat/bej-bluz</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
@@ -1572,11 +1567,6 @@
   </url>
   <url>
     <loc>https://www.almadan.app/fiyat/bej-corap</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
-    <loc>https://www.almadan.app/fiyat/bej-couch</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
@@ -1732,11 +1722,6 @@
   </url>
   <url>
     <loc>https://www.almadan.app/fiyat/bej-koton</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
-    <loc>https://www.almadan.app/fiyat/bej-kravat</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
@@ -1967,11 +1952,6 @@
   </url>
   <url>
     <loc>https://www.almadan.app/fiyat/bej-wok</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
-    <loc>https://www.almadan.app/fiyat/bej-yastik</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
@@ -3286,6 +3266,11 @@
     <priority>0.4</priority>
   </url>
   <url>
+    <loc>https://www.almadan.app/fiyat/boyner-canta</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
     <loc>https://www.almadan.app/fiyat/boyner-ceket</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
@@ -3322,11 +3307,6 @@
   </url>
   <url>
     <loc>https://www.almadan.app/fiyat/boyner-tisort</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
-    <loc>https://www.almadan.app/fiyat/braun</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
@@ -4256,11 +4236,6 @@
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://www.almadan.app/fiyat/gri-cuzdan</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
     <loc>https://www.almadan.app/fiyat/gri-dekorasyon</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
@@ -4381,11 +4356,6 @@
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://www.almadan.app/fiyat/gri-jeans</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
     <loc>https://www.almadan.app/fiyat/gri-kaban</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
@@ -4477,6 +4447,11 @@
   </url>
   <url>
     <loc>https://www.almadan.app/fiyat/gri-mavi</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://www.almadan.app/fiyat/gri-microdalga</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
@@ -5431,11 +5406,6 @@
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://www.almadan.app/fiyat/haki-boot</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
     <loc>https://www.almadan.app/fiyat/haki-bornoz</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
@@ -5492,11 +5462,6 @@
   </url>
   <url>
     <loc>https://www.almadan.app/fiyat/haki-corap</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
-    <loc>https://www.almadan.app/fiyat/haki-couch</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
@@ -5562,11 +5527,6 @@
   </url>
   <url>
     <loc>https://www.almadan.app/fiyat/haki-fular</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
-    <loc>https://www.almadan.app/fiyat/haki-furniture</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
@@ -5826,22 +5786,12 @@
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://www.almadan.app/fiyat/haki-sapka</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
     <loc>https://www.almadan.app/fiyat/haki-shirt</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
     <loc>https://www.almadan.app/fiyat/haki-shoe</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
-    <loc>https://www.almadan.app/fiyat/haki-sneaker</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
@@ -5947,11 +5897,6 @@
   </url>
   <url>
     <loc>https://www.almadan.app/fiyat/haki-vest</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
-    <loc>https://www.almadan.app/fiyat/haki-yagmurluk</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
@@ -6921,11 +6866,6 @@
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://www.almadan.app/fiyat/kahverengi-sutyen</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
     <loc>https://www.almadan.app/fiyat/kahverengi-sweatshirt</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
@@ -7042,6 +6982,11 @@
   </url>
   <url>
     <loc>https://www.almadan.app/fiyat/karaca-nevresim</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://www.almadan.app/fiyat/karaca-perde</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
@@ -8581,11 +8526,6 @@
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://www.almadan.app/fiyat/lacivert-cuzdan</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
     <loc>https://www.almadan.app/fiyat/lacivert-dekorasyon</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
@@ -9111,22 +9051,12 @@
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://www.almadan.app/fiyat/lenovo-saat</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
     <loc>https://www.almadan.app/fiyat/lenovo-tablet</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
     <loc>https://www.almadan.app/fiyat/levrek</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
-    <loc>https://www.almadan.app/fiyat/lg-saat</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
@@ -9356,11 +9286,6 @@
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://www.almadan.app/fiyat/mavi-avize</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
     <loc>https://www.almadan.app/fiyat/mavi-bag</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
@@ -9376,17 +9301,7 @@
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://www.almadan.app/fiyat/mavi-battaniye</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
     <loc>https://www.almadan.app/fiyat/mavi-bere</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
-    <loc>https://www.almadan.app/fiyat/mavi-bermuda</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
@@ -9781,27 +9696,7 @@
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://www.almadan.app/fiyat/mavi-perde</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
-    <loc>https://www.almadan.app/fiyat/mavi-pike</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
     <loc>https://www.almadan.app/fiyat/mavi-puf</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
-    <loc>https://www.almadan.app/fiyat/mavi-raf</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
-    <loc>https://www.almadan.app/fiyat/mavi-robot-supurge</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
@@ -9816,17 +9711,7 @@
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://www.almadan.app/fiyat/mavi-sandalet</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
     <loc>https://www.almadan.app/fiyat/mavi-sandalye</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
-    <loc>https://www.almadan.app/fiyat/mavi-sapka</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
@@ -10281,11 +10166,6 @@
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://www.almadan.app/fiyat/mor-hoodie</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
     <loc>https://www.almadan.app/fiyat/mor-ic-camasir</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
@@ -10362,11 +10242,6 @@
   </url>
   <url>
     <loc>https://www.almadan.app/fiyat/mor-koton</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
-    <loc>https://www.almadan.app/fiyat/mor-kravat</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
@@ -10522,11 +10397,6 @@
   </url>
   <url>
     <loc>https://www.almadan.app/fiyat/mor-sneaker</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
-    <loc>https://www.almadan.app/fiyat/mor-sock</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
@@ -10961,11 +10831,6 @@
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://www.almadan.app/fiyat/pembe-gozluk</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
     <loc>https://www.almadan.app/fiyat/pembe-hali</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
@@ -11352,11 +11217,6 @@
   </url>
   <url>
     <loc>https://www.almadan.app/fiyat/peyniri</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
-    <loc>https://www.almadan.app/fiyat/philips-saat</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
@@ -12411,11 +12271,6 @@
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://www.almadan.app/fiyat/siyah-cuzdan</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
     <loc>https://www.almadan.app/fiyat/siyah-dekorasyon</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
@@ -13101,11 +12956,6 @@
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://www.almadan.app/fiyat/toshiba-saat</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
     <loc>https://www.almadan.app/fiyat/triko</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
@@ -13302,6 +13152,11 @@
   </url>
   <url>
     <loc>https://www.almadan.app/fiyat/turkuaz-havlu</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://www.almadan.app/fiyat/turkuaz-home</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
@@ -14086,11 +13941,6 @@
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://www.almadan.app/fiyat/turuncu-sapka</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
     <loc>https://www.almadan.app/fiyat/turuncu-shirt</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
@@ -14771,11 +14621,6 @@
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://www.almadan.app/fiyat/yesil-sapka</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
     <loc>https://www.almadan.app/fiyat/yesil-shirt</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
@@ -14806,11 +14651,6 @@
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://www.almadan.app/fiyat/yesil-sort</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
     <loc>https://www.almadan.app/fiyat/yesil-spor-ayakkabi</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
@@ -14827,11 +14667,6 @@
   </url>
   <url>
     <loc>https://www.almadan.app/fiyat/yesil-sweatshirt</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
-    <loc>https://www.almadan.app/fiyat/yesil-t-shirt</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
@@ -14882,6 +14717,11 @@
   </url>
   <url>
     <loc>https://www.almadan.app/fiyat/yesil-tulum</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://www.almadan.app/fiyat/yesil-tuvalet</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
