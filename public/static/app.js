@@ -104,9 +104,10 @@ function scheduleAdsense() {
   ["pointerdown", "keydown", "touchstart", "scroll"].forEach((eventName) => {
     window.addEventListener(eventName, trigger, { once: true, passive: true });
   });
-  window.addEventListener("load", () => {
-    window.setTimeout(() => scheduleIdleTask(trigger, 5000), 30000);
-  }, { once: true });
+  const later = () => window.setTimeout(() => scheduleIdleTask(trigger, 5000), 30000);
+  // Script load'dan sonra yüklenebiliyor; o durumda "load" bir daha gelmez.
+  if (document.readyState === "complete") later();
+  else window.addEventListener("load", later, { once: true });
 }
 
 function _loadScriptOnce(src) {
@@ -594,9 +595,16 @@ async function initializeAlmadanApp() {
   window.__almadanLoadLucide(true);
 
   bindEvents();
-  window.addEventListener("load", () => {
+  // app.min.js window "load"'dan SONRA tembel yükleniyor (index.html); bu
+  // durumda "load" dinleyicisi hiç tetiklenmiyor ve SW (offline + push)
+  // hiç kaydolmuyordu.
+  if (document.readyState === "complete") {
     scheduleIdleTask(registerServiceWorker, 2000);
-  }, { once: true });
+  } else {
+    window.addEventListener("load", () => {
+      scheduleIdleTask(registerServiceWorker, 2000);
+    }, { once: true });
+  }
   updateNetworkStatus();
   updateGpsStatusUI();
   const recoverySession = readRecoverySession();
@@ -3944,7 +3952,7 @@ async function trackParsedProduct() {
     // Misafir kullanıcılar için tarayıcı bildirimi (Web Push) açma daveti
     if (!state.auth.user && Notification.permission !== "granted" && Notification.permission !== "denied") {
       setTimeout(() => {
-        if (confirm("Takip ettiğiniz ürünün fiyatı düştüğünde tarayıcı bildirimi almak ister misiniz?")) {
+        if (confirm("Takip ettiğin ürünün fiyatı düştüğünde tarayıcı bildirimi almak ister misin?")) {
           enablePushNotifications();
         }
       }, 800);
@@ -4621,9 +4629,46 @@ async function showNotifications() {
 async function registerServiceWorker() {
   if (!("serviceWorker" in navigator)) return null;
   try {
-    return await navigator.serviceWorker.register("/static/sw.js");
-  } catch {
+    // Kök yoldan kayıt: /static/sw.js'in kapsamı yalnızca /static/ idi, ana
+    // sayfayı (/) offline sunamıyordu ve 7 gün önbellekte kalıyordu.
+    // /sw.js no-cache ile servis ediliyor (app/main.py).
+    const regs = await navigator.serviceWorker.getRegistrations();
+    const legacy = regs.filter((r) => (r.scope || "").endsWith("/static/"));
+    const legacySubs = [];
+    for (const r of legacy) {
+      const sub = await r.pushManager?.getSubscription().catch(() => null);
+      if (sub) legacySubs.push(sub.toJSON());
+      await r.unregister().catch(() => false);
+    }
+    const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+    if (legacySubs.length && "Notification" in window && Notification.permission === "granted") {
+      migrateLegacyPushSubscriptions(legacySubs).catch((err) => console.debug("Push aboneliği taşınamadı:", err));
+    }
+    return registration;
+  } catch (err) {
+    console.debug("Service worker kaydı başarısız:", err);
     return null;
+  }
+}
+
+// Eski /static/ kapsamlı SW'deki push aboneliğini yeni kök kayda taşır;
+// aksi halde bildirim açmış kullanıcılar sessizce bildirim almayı keserdi.
+async function migrateLegacyPushSubscriptions(legacySubs) {
+  const config = await api("/push/config");
+  if (!config?.enabled || !config.public_key) return;
+  const registration = await navigator.serviceWorker.ready;
+  let subscription = await registration.pushManager.getSubscription();
+  if (!subscription) {
+    subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(config.public_key),
+    });
+  }
+  await api("/push/subscriptions", { method: "POST", body: JSON.stringify(subscription.toJSON()) });
+  for (const old of legacySubs) {
+    if (old.endpoint && old.endpoint !== subscription.endpoint) {
+      await api("/push/subscriptions", { method: "DELETE", body: JSON.stringify(old) }).catch(() => null);
+    }
   }
 }
 
@@ -4982,7 +5027,7 @@ function addQuickCartItem() {
 
 function clearCart() {
   if (state.cart.length === 0) return;
-  const confirmed = window.confirm("Tüm sepeti temizlemek istediğinizden emin misiniz?");
+  const confirmed = window.confirm("Tüm sepeti temizlemek istediğine emin misin?");
   if (!confirmed) return;
 
   state.cart = [];
@@ -5319,7 +5364,7 @@ function showBarcodeCategoryMismatch(productTitle, searchQuery, suggestedCategor
         </div>
         <p style="margin: 0; font-size: 12px; color: var(--ink); line-height: 1.5;">
           "<strong>${escapeHtml(productTitle)}</strong>" gıda marketi değil, <strong>${catInfo.label}</strong>nda satılır.
-          Fiyat karşılaştırması için doğru mağazalarda arama yapabilirsiniz.
+          Fiyat karşılaştırması için doğru mağazalarda arama yapabilirsin.
         </p>
       </div>
 
@@ -5404,7 +5449,7 @@ function showBarcodeManualEntry(barcode, errorMsg) {
 
       <div class="page-guide" style="margin-bottom: 16px;">
         <i data-lucide="info"></i>
-        <span style="font-size: 12px;">${escapeHtml(errorMsg || "Bu barkod veritabanlarımızda bulunamadı.")} Ürünü manuel olarak ekleyebilirsiniz.</span>
+        <span style="font-size: 12px;">${escapeHtml(errorMsg || "Bu barkod veritabanlarımızda bulunamadı.")} Ürünü elle ekleyebilirsin.</span>
       </div>
 
       <div style="display: flex; flex-direction: column; gap: 10px;">
@@ -5617,7 +5662,7 @@ window.runDemoReceiptOcr = async function() {
     renderReceiptReview();
     if (status) {
       status.className = "receipt-upload-status success";
-      status.textContent = "Örnek fiş başarıyla okundu — aşağıdan kontrol edip kaydedebilirsiniz.";
+      status.textContent = "Örnek fiş başarıyla okundu — aşağıdan kontrol edip kaydedebilirsin.";
     }
     panel?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     showToast("Örnek fiş okundu!");
@@ -6063,7 +6108,7 @@ function renderBackendOptimization(result, mode) {
 
   const fallbackWarningHtml = result.distance_fallback_applied
     ? `<div style="font-size: 11px; color: var(--red); font-weight: 700; margin-bottom: 10px; background: rgba(196, 82, 67, 0.08); padding: 6px 10px; border-radius: 6px; border: 1px solid rgba(196, 82, 67, 0.2); display: flex; align-items: center; gap: 4px;">
-         <i data-lucide="shield-alert" style="width:14px; height:14px;"></i> Limit dahilinde mağaza bulunamadı! En yakın mağazaya yönlendirildiniz.
+         <i data-lucide="shield-alert" style="width:14px; height:14px;"></i> Limit dahilinde mağaza bulunamadı; en yakın mağaza gösteriliyor.
        </div>`
     : "";
 
@@ -6079,7 +6124,7 @@ function renderBackendOptimization(result, mode) {
       <div class="optimizer-summary" style="padding: 16px; margin-bottom: 14px; border: 1.5px solid #16a34a; border-radius: 12px; background: rgba(22, 163, 74, 0.06);">
         <span class="optimizer-kicker" style="color: var(--green); font-weight: 800; font-size: 11px; letter-spacing: 0.06em;">🏆 EN UCUZ TEK MARKET SEÇENEĞİ</span>
         <h4 style="color: var(--green-dark, #166534); font-size: 24px; font-weight: 800; margin: 4px 0;">${currency.format(option.total)}</h4>
-        <p style="font-size: 13px; color: var(--ink);">Tüm sepeti <strong>${escapeHtml(storeDisplayName(option.store))}</strong>${distanceText} mağazasından alarak en pahalı seçeneğe göre <strong>${currency.format(option.savings)}</strong> tasarruf edersiniz.</p>
+        <p style="font-size: 13px; color: var(--ink);">Tüm sepeti <strong>${escapeHtml(storeDisplayName(option.store))}</strong>${distanceText} mağazasından alarak en pahalı seçeneğe göre <strong>${currency.format(option.savings)}</strong> tasarruf edersin.</p>
         ${option.shipping_fee > 0 ? (() => {
           const rule = SHIPPING_RULES[option.store];
           const remaining = rule ? Math.max(1, Math.ceil(rule[0] - option.subtotal)) : 0;
@@ -6113,7 +6158,7 @@ function renderBackendOptimization(result, mode) {
     <div class="optimizer-summary" style="padding: 16px; margin-bottom: 14px; border: 1.5px solid #16a34a; border-radius: 12px; background: rgba(22, 163, 74, 0.06);">
       <span class="optimizer-kicker" style="color: var(--green); font-weight: 800; font-size: 11px; letter-spacing: 0.06em;">⚡ BÖLÜNMÜŞ SEPET OPTİMİZASYONU</span>
       <h4 style="color: var(--green-dark, #166534); font-size: 24px; font-weight: 800; margin: 4px 0;">${currency.format(split.total)}</h4>
-      <p style="font-size: 13px; color: var(--ink);">En ucuz tek mağazaya göre sepeti bölerek ek <strong>${currency.format(split.savings)}</strong> tasarruf edersiniz.</p>
+      <p style="font-size: 13px; color: var(--ink);">En ucuz tek mağazaya göre sepeti bölerek ek <strong>${currency.format(split.savings)}</strong> tasarruf edersin.</p>
     </div>
     <div class="optimizer-store-list" style="display: flex; flex-direction: column; gap: 12px;">
       ${split.stores.map(group => {
@@ -6222,7 +6267,7 @@ async function renderCart() {
   if (!resultsDiv) return;
 
   if (state.cart.length === 0) {
-    resultsDiv.innerHTML = `<p class="empty-text">Listeye ürün ekleyerek karşılaştırın.</p>`;
+    resultsDiv.innerHTML = `<p class="empty-text">Listeye ürün ekleyerek karşılaştır.</p>`;
     return;
   }
 
@@ -6358,7 +6403,7 @@ async function renderCart() {
           ${currency.format(grandTotal)}
         </h4>
         <div style="font-size: 13px; margin-top: 6px; color: var(--ink);">
-          Kategorileri en ucuz tekil mağazalarından alarak toplam <strong>${currency.format(grandTotal)}</strong> ödersiniz.
+          Kategorileri en ucuz tekil mağazalarından alarak toplam <strong>${currency.format(grandTotal)}</strong> ödersin.
         </div>
       </div>
 
@@ -6543,7 +6588,7 @@ window.copyShareLinkInput = function() {
 };
 
 function leaveSharedList() {
-  if (confirm("Ortak listeden ayrılmak istediğinize emin misiniz? Kendi yerel sepetinize geri döneceksiniz.")) {
+  if (confirm("Ortak listeden ayrılmak istediğine emin misin? Kendi yerel sepetine geri döneceksin.")) {
     if (pollingInterval) {
       clearInterval(pollingInterval);
       pollingInterval = null;
@@ -7210,7 +7255,7 @@ async function toggleFollow(slug, name) {
       ? `<strong>${escapeHtml(name)}</strong> takipten çıkarıldı.`
       : `<div style="display:flex; flex-direction:column; gap:4px; text-align:left;">
            <strong>✓ ${escapeHtml(name)} takibe alındı</strong>
-           <span style="font-size:11.5px; opacity:0.95;">Bu mağazada kampanya veya önemli fiyat düşüşleri olduğunda anında bildirim alacaksınız.</span>
+           <span style="font-size:11.5px; opacity:0.95;">Bu mağazada kampanya veya önemli fiyat düşüşleri olduğunda anında bildirim alacaksın.</span>
          </div>`);
     // Takip değişince bültenleri yeniden yükle (liste güncellensin)
     if (!isFollowed) loadStores();
@@ -7461,7 +7506,7 @@ async function _startMainScanner() {
     await ensureHtml5Qrcode();
   } catch {
     if (statusEl) {
-      statusEl.textContent = "Kamera kütüphanesi yüklenemedi. Aşağıdan barkod numarası girebilir veya fotoğraf seçebilirsiniz.";
+      statusEl.textContent = "Kamera kütüphanesi yüklenemedi. Aşağıdan barkod numarası girebilir veya fotoğraf seçebilirsin.";
     }
     return;
   }
@@ -7497,7 +7542,7 @@ async function _startMainScanner() {
     }
   } catch (e) {
     if (statusEl) {
-      statusEl.textContent = "Kamera erişimi yok veya masaüstü modundasınız — aşağıdan barkod numarası girebilir, fotoğraf yükleyebilir veya örnek barkodları deneyebilirsiniz.";
+      statusEl.textContent = "Kamera erişimi yok veya masaüstündesin — aşağıdan barkod numarası girebilir, fotoğraf yükleyebilir veya örnek barkodları deneyebilirsin.";
     }
   }
 }

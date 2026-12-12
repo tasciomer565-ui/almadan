@@ -105,13 +105,15 @@ class CartOptimizationTests(unittest.TestCase):
             }
         ]
         
+        # Gerçek şube verisi olmadan uydurma mesafe üretilmez; mesafe limiti
+        # sonucu değiştirmez (audit: sahte veri yok).
         res_no_filter = optimize_market_basket(items, location_name="besiktas")
         self.assertEqual(res_no_filter["single_store"]["store"], "metro")
-        self.assertEqual(res_no_filter["store_distances"]["metro"], 3.80)
-        self.assertEqual(res_no_filter["store_distances"]["bim"], 0.10)
-        
+        self.assertEqual(res_no_filter["store_distances"], {})
+
         res_filtered = optimize_market_basket(items, location_name="besiktas", max_distance=1.0)
-        self.assertEqual(res_filtered["single_store"]["store"], "bim")
+        self.assertEqual(res_filtered["single_store"]["store"], "metro")
+        self.assertFalse(res_filtered["distance_fallback_applied"])
 
     def test_barcode_lookup_utility(self) -> None:
         # Valid Barcode

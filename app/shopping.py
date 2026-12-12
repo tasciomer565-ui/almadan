@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 from typing import Any
 
 from app.comparator import extract_volume_info
@@ -35,100 +34,20 @@ MARKET_STORES = (
     "trendyol", "hepsiburada", "amazon", "n11", "supplementler", "proteinocean"
 )
 
-STORE_BRANCHES = {
-    "besiktas": {
-        "bim": 0.10,
-        "a101": 0.11,
-        "sok": 0.13,
-        "file": 0.44,
-        "carrefoursa": 0.38,
-        "migros": 0.22,
-        "metro": 3.80,
-    },
-    "kadikoy": {
-        "bim": 0.10,
-        "a101": 0.14,
-        "sok": 0.15,
-        "file": 0.90,
-        "carrefoursa": 0.60,
-        "migros": 0.24,
-        "metro": 8.10,
-    },
-    "cankaya": {
-        "bim": 0.10,
-        "a101": 0.15,
-        "sok": 0.12,
-        "file": 1.20,
-        "carrefoursa": 0.80,
-        "migros": 0.25,
-        "metro": 5.50,
-    },
-    "karsiyaka": {
-        "bim": 0.10,
-        "a101": 0.15,
-        "sok": 0.13,
-        "file": 999.00,
-        "carrefoursa": 0.70,
-        "migros": 0.23,
-        "metro": 7.50,
-    },
-    "bodrum": {
-        "bim": 0.20,
-        "a101": 0.23,
-        "sok": 0.32,
-        "file": 999.00,
-        "carrefoursa": 1.20,
-        "migros": 0.45,
-        "metro": 6.50,
-    }
-}
-
 def get_store_distance(
     store: str,
     lat: float | None = None,
     lng: float | None = None,
     location_name: str | None = None,
-) -> float:
-    if location_name in STORE_BRANCHES:
-        if store in STORE_BRANCHES[location_name]:
-            return STORE_BRANCHES[location_name][store]
-        # MD5 Hash stable fallback (stable distance between 0.1km and 3.1km)
-        h = int(hashlib.md5(store.encode("utf-8")).hexdigest(), 16)
-        return round(0.1 + (h % 30) / 10, 2)
-    
-    if lat is not None and lng is not None:
-        # Define fixed offsets for each store brand to simulate branch coordinates
-        offsets = {
-            "bim": (0.001, -0.001), # ~150m
-            "a101": (-0.0015, 0.001), # ~200m
-            "sok": (0.002, 0.002), # ~300m
-            "file": (-0.005, -0.004), # ~700m
-            "carrefoursa": (0.008, 0.006), # ~1.1km
-            "migros": (-0.003, 0.004), # ~500m
-            "metro": (0.045, -0.035), # ~6.5km
-        }
-        if store in offsets:
-            dlat, dlng = offsets[store]
-        else:
-            # MD5 Hash stable offset fallback
-            h = int(hashlib.md5(store.encode("utf-8")).hexdigest(), 16)
-            dlat = ((h % 50) - 25) / 10000.0  # -0.0025 to +0.0025
-            dlng = (((h >> 8) % 50) - 25) / 10000.0
-            
-        import math
-        R = 6371.0
-        lat2 = lat + dlat
-        lng2 = lng + dlng
-        
-        d_lat_rad = math.radians(lat2 - lat)
-        d_lng_rad = math.radians(lng2 - lng)
-        a = (math.sin(d_lat_rad / 2) ** 2 +
-             math.cos(math.radians(lat)) * math.cos(math.radians(lat2)) *
-             math.sin(d_lng_rad / 2) ** 2)
-        c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
-        return round(R * c, 2)
-            
-    return 0.0
+) -> float | None:
+    """Mağaza şubesine gerçek uzaklık.
+
+    Şube koordinat veritabanı henüz yok; önceki sürüm sabit tablolar ve
+    MD5 hash ile uydurma km değerleri üretiyordu (audit: sahte veri yok).
+    Gerçek şube verisi eklenene kadar None döner -- arayüz mesafe göstermez,
+    mesafe filtresi uygulanmaz.
+    """
+    return None
 
 
 def _base_price(name: str) -> float:
@@ -223,21 +142,23 @@ def optimize_market_basket(
     normalized_items: list[dict[str, Any]] = []
     missing_items: list[dict[str, Any]] = []
 
-    # Calculate store distances
-    store_distances = {}
+    # Mesafe: gerçek şube verisi yokken uydurma değer üretilmez (bkz.
+    # get_store_distance). max_distance bu yüzden şimdilik etkisizdir.
+    store_distances: dict[str, float] = {}
     for store in MARKET_STORES:
-        store_distances[store] = get_store_distance(store, lat, lng, location_name)
+        dist = get_store_distance(store, lat, lng, location_name)
+        if dist is not None:
+            store_distances[store] = dist
 
-    # Filter allowed stores based on max_distance
     allowed_stores = list(MARKET_STORES)
     distance_fallback_applied = False
-    
-    if max_distance is not None:
-        filtered = [s for s in MARKET_STORES if store_distances[s] <= max_distance]
+
+    if max_distance is not None and store_distances:
+        filtered = [s for s in MARKET_STORES if store_distances.get(s, float("inf")) <= max_distance]
         if filtered:
             allowed_stores = filtered
         else:
-            closest_store = min(MARKET_STORES, key=lambda s: store_distances[s])
+            closest_store = min(store_distances, key=store_distances.get)
             allowed_stores = [closest_store]
             distance_fallback_applied = True
 

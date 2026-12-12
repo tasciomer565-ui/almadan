@@ -102,7 +102,7 @@
     <!-- chart.js ve html5-qrcode artık app.js'te gerçekten kullanıldıkları anda
          (Tasarrufum grafikleri / Barkod Tara) tembel yükleniyor -- her sayfada
          indirilip 357 KiB "kullanılmayan JS" olarak işaretlenmelerini önler. -->
-    <link rel="stylesheet" href="/static/styles.min.css?v=20261213-audit7">
+    <link rel="stylesheet" href="/static/styles.min.css?v=20261213-audit10">
     <style>
       /* Sprint 12 — eksik CSS degiskenleri (cache bypass) */
       :root {
@@ -800,37 +800,12 @@
               <h3>Alışveriş Optimizasyonu</h3>
               <div class="optimizer-modes">
                 <button class="mode-tab active" id="optModeSingle">Tek Market</button>
-                <button class="mode-tab" id="optModeSplit">Bölünmüş Market (Split)</button>
-              </div>
-
-              <div class="optimizer-location-settings" style="display: flex; gap: 8px; margin-top: 12px; align-items: center; justify-content: space-between; font-size: 12px; background: rgba(0, 0, 0, 0.02); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line);">
-                <div style="display: flex; align-items: center; gap: 6px; flex: 1;">
-                  <i data-lucide="map-pin" style="width: 15px; height: 15px; color: var(--green);"></i>
-                  <select id="userLocationSelector" class="form-select" title="Listede şehrin yoksa 'GPS Konumu Al' seçeneğini kullan; en yakın mağazalar otomatik bulunur, kapsam dışındaysa açıkça belirtilir." style="font-size: 11px; padding: 2px 4px; border: none; background: transparent; color: var(--ink); font-weight: 700; cursor: pointer;" onchange="updateUserLocation(this.value)">
-                    <option value="default">📍 Konum Belirtilmedi</option>
-                    <option value="besiktas">📍 İstanbul, Beşiktaş</option>
-                    <option value="kadikoy">📍 İstanbul, Kadıköy</option>
-                    <option value="cankaya">📍 Ankara, Çankaya</option>
-                    <option value="karsiyaka">📍 İzmir, Karşıyaka</option>
-                    <option value="bodrum">📍 Muğla, Bodrum</option>
-                    <option value="gps">📍 GPS Konumu Al (önerilir)</option>
-                  </select>
-                </div>
-                <div style="display: flex; align-items: center; gap: 6px;">
-                  <span style="color: var(--muted); font-size: 11px; font-weight: 600;">Mesafe Limit:</span>
-                  <select id="maxDistanceSelector" class="form-select" style="font-size: 11px; padding: 2px 4px; border: 1px solid var(--line); border-radius: 4px; background: white; font-weight: 600; cursor: pointer;" onchange="updateMaxDistance(this.value)">
-                    <option value="99999">Sınırsız</option>
-                    <option value="0.5">500 m</option>
-                    <option value="1">1 km</option>
-                    <option value="2">2 km</option>
-                    <option value="5">5 km</option>
-                  </select>
-                </div>
+                <button class="mode-tab" id="optModeSplit">Bölünmüş Sepet</button>
               </div>
 
               <div id="optimizerResults" class="optimizer-results">
                 <!-- Optimizasyon sonuçları dinamik doldurulacak -->
-                <p class="empty-text">Listeye ürün ekleyerek karşılaştırın.</p>
+                <p class="empty-text">Listeye ürün ekleyerek karşılaştır.</p>
               </div>
             </div>
           </div>
@@ -1075,7 +1050,7 @@
     </dialog>
 
     <script>
-      (()=>{let p;const src="/static/app.min.js?v=20261213-audit7";function load(){if(window.__almadanAppScriptLoaded)return Promise.resolve();if(p)return p;p=new Promise((res,rej)=>{const s=document.createElement("script");s.src=src;s.defer=true;s.onload=()=>res();s.onerror=rej;document.head.appendChild(s)});return p}window.__almadanLoadApp=load;["openMainBarcodeScanner","closeMainBarcodeScanner","showLinkGuide","toggleSupportedStores","updateUserLocation","updateMaxDistance","closeSizeSelectorDialog","goOnboardingStep","onboardingNav","toggleFollow","showParsedProduct","runTextProductSearch","selectHeroCategory","quickTrackShowcaseDeal"].forEach(n=>{if(!window[n]){const stub=function(...a){load().then(()=>{window[n]!==stub&&typeof window[n]=="function"&&window[n](...a)})};window[n]=stub}});function view(v){document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===v));document.querySelectorAll(".content-section").forEach(s=>s.classList.toggle("hidden",s.id!==v+"View"));const i=document.querySelector(".intro-band");if(i)i.style.display=v==="discover"?"":"none"}if(/[?&](q|auto|list)=/.test(location.search))load();document.addEventListener("click",e=>{const b=e.target.closest("[data-view]");if(b&&!window.__almadanAppScriptLoaded){view(b.dataset.view);load()}},{capture:true,passive:true});document.addEventListener("submit",e=>{if(e.target&&e.target.id==="urlForm"&&!window.__almadanAppScriptLoaded){e.preventDefault();load().then(()=>window.parseProduct&&window.parseProduct({preventDefault(){},target:e.target}))}},{capture:true});["pointerdown","keydown","touchstart","scroll"].forEach(e=>addEventListener(e,load,{once:true,passive:true}));addEventListener("load",()=>{setTimeout(()=>{const m=document.createElement("link");m.rel="manifest";m.href="/static/manifest.json";document.head.appendChild(m)},1500);setTimeout(load,30)},{once:true})})();
+      (()=>{let p;const src="/static/app.min.js?v=20261213-audit10";function load(){if(window.__almadanAppScriptLoaded)return Promise.resolve();if(p)return p;p=new Promise((res,rej)=>{const s=document.createElement("script");s.src=src;s.defer=true;s.onload=()=>res();s.onerror=rej;document.head.appendChild(s)});return p}window.__almadanLoadApp=load;["openMainBarcodeScanner","closeMainBarcodeScanner","showLinkGuide","toggleSupportedStores","updateUserLocation","updateMaxDistance","closeSizeSelectorDialog","goOnboardingStep","onboardingNav","toggleFollow","showParsedProduct","runTextProductSearch","selectHeroCategory","quickTrackShowcaseDeal"].forEach(n=>{if(!window[n]){const stub=function(...a){load().then(()=>{window[n]!==stub&&typeof window[n]=="function"&&window[n](...a)})};window[n]=stub}});function view(v){document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===v));document.querySelectorAll(".content-section").forEach(s=>s.classList.toggle("hidden",s.id!==v+"View"));const i=document.querySelector(".intro-band");if(i)i.style.display=v==="discover"?"":"none"}if(/[?&](q|auto|list)=/.test(location.search))load();document.addEventListener("click",e=>{const b=e.target.closest("[data-view]");if(b&&!window.__almadanAppScriptLoaded){view(b.dataset.view);load()}},{capture:true,passive:true});document.addEventListener("submit",e=>{if(e.target&&e.target.id==="urlForm"&&!window.__almadanAppScriptLoaded){e.preventDefault();load().then(()=>window.parseProduct&&window.parseProduct({preventDefault(){},target:e.target}))}},{capture:true});["pointerdown","keydown","touchstart","scroll"].forEach(e=>addEventListener(e,load,{once:true,passive:true}));addEventListener("load",()=>{setTimeout(()=>{const m=document.createElement("link");m.rel="manifest";m.href="/static/manifest.json";document.head.appendChild(m)},1500);setTimeout(load,30)},{once:true})})();
     </script>
     <script>
       window.addEventListener('load', function() {
