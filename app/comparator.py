@@ -1091,6 +1091,17 @@ _CAMEL_KEEP = {w.casefold() for w in (
 )}
 
 
+# Çok kelimeli tekrar her yerde ("U.S. Polo Assn. U.S. Polo Assn."); tek
+# kelimelik tekrar yalnız sonda ("Bot Taba Taba") -- "Bora Bora" gibi gerçek
+# isimler korunur.
+_W = r"[\wçğıöşüÇĞİÖŞÜ.&-]+"
+_REPEATED_PHRASE_RE = re.compile(
+    r"(?<![\wçğıöşüÇĞİÖŞÜ])([A-Za-zÇĞİÖŞÜçğıöşü]" + _W[:-1] + r"*(?: " + _W + r"){1,3}) \1(?![\wçğıöşüÇĞİÖŞÜ])",
+    re.IGNORECASE,
+)
+_REPEATED_TAIL_WORD_RE = re.compile(r"(?<= )([A-Za-zÇĞİÖŞÜçğıöşü]{3,}) \1$", re.IGNORECASE)
+
+
 def sanitize_product_title(title: str) -> str:
     """Mağaza HTML'inden gelen başlıkları normalize eder (audit #18, #19).
 
@@ -1119,7 +1130,12 @@ def sanitize_product_title(title: str) -> str:
     t = _CASE_FIX_RE.sub(lambda m: _CASE_FIXES[m.group(1).lower().replace("i̇", "i")] if m.group(1).lower() in _CASE_FIXES else m.group(1), t)
     t = re.sub(r"\bU\.s\. Polo", "U.S. Polo", t)
     t = re.sub(r"(\d)\s*'\s*(Li|Lı|Lu|Lü|LI|LU)\b", lambda m: f"{m.group(1)}'{m.group(2).lower().replace('ı', 'ı')}", t)
-    return re.sub(r"\s+", " ", t).strip()
+    t = re.sub(r"\s+", " ", t).strip()
+    # Ardışık tekrar: "U.S. Polo Assn. U.S. Polo Assn. Kadın…", "Bot Taba
+    # Taba" (mağaza marka/renk alanını başlığa iki kez ekliyor).
+    t = _REPEATED_PHRASE_RE.sub(r"\1", t)
+    t = _REPEATED_TAIL_WORD_RE.sub(r"\1", t)
+    return t
 
 
 def _clean_scraped_title(title: str) -> str:

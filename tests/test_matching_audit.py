@@ -304,3 +304,13 @@ def test_consumable_queries_exclude_toys(query, title, ok):
 def test_accessory_terms_use_word_boundaries(query, title, ok):
     from app.comparator import is_logical_product
     assert is_logical_product(query, title) is ok
+
+
+@pytest.mark.parametrize("raw,clean", [
+    ("U.S. Polo Assn. U.S. Polo Assn. Kadın Lacivert Elbise", "U.S. Polo Assn. Kadın Lacivert Elbise"),
+    ("Pierre Cardin Kadın Nubuk Bot Taba Taba", "Pierre Cardin Kadın Nubuk Bot Taba"),
+    ("Bora Bora Plaj Havlusu", "Bora Bora Plaj Havlusu"),
+])
+def test_sanitizer_removes_repeated_phrases(raw, clean):
+    from app.comparator import sanitize_product_title
+    assert sanitize_product_title(raw) == clean
