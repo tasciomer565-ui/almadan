@@ -157,9 +157,19 @@ class VisionAnalyzer:
         if raw is None and _REPLICATE_TOKEN:
             raw, model_used = self._call_llava(image_url, prompt, user_id=user_id)
 
-        # Mock modu (development)
+        # Mock modu yalnızca açıkça istenirse (VISION_MOCK=1, geliştirme).
+        # Eskiden API anahtarı yoksa HER fotoğrafa aynı sahte sonuç ("Süt
+        # yarım litre kaldı, Yumurta 3 tane") dönüyordu.
         if raw is None:
-            raw, model_used = self._mock_response(analysis_type), "mock"
+            if os.getenv("VISION_MOCK", "").strip() == "1":
+                raw, model_used = self._mock_response(analysis_type), "mock"
+            else:
+                return VisionAnalysisResult(
+                    analysis_type=analysis_type,
+                    error="Görsel analiz servisi şu an kullanılamıyor. Lütfen daha sonra tekrar dene.",
+                    model_used="unavailable",
+                    confidence=0.0,
+                )
 
         result = self._parse_response(raw, analysis_type)
         result.model_used = model_used

@@ -409,10 +409,17 @@ class TestVisionAnalyzer:
         try:
             va_mod._OPENAI_KEY = ""
             va_mod._REPLICATE_TOKEN = ""
-            with mock.patch.object(va, "_save", return_value=None):
+            import os as _os
+            with mock.patch.object(va, "_save", return_value=None), \
+                 mock.patch.dict(_os.environ, {"VISION_MOCK": "1"}):
                 result = va.analyze_fridge("https://example.com/fridge.jpg")
             assert result.model_used == "mock"
             assert len(result.shopping_list) >= 1
+            # Mock açıkça istenmezse sahte sonuç ÜRETİLMEZ.
+            with mock.patch.object(va, "_save", return_value=None), \
+                 mock.patch.dict(_os.environ, {"VISION_MOCK": ""}):
+                real = va.analyze_fridge("https://example.com/fridge.jpg")
+            assert real.error and real.shopping_list == [] and real.detected_items == []
         finally:
             va_mod._OPENAI_KEY = orig_openai
             va_mod._REPLICATE_TOKEN = orig_rep
@@ -434,8 +441,10 @@ class TestVisionAnalyzer:
         try:
             va_mod._OPENAI_KEY = ""
             va_mod._REPLICATE_TOKEN = ""
+            import os as _os
             with mock.patch.object(va, "_mock_response", return_value=raw), \
-                 mock.patch.object(va, "_save", return_value=None):
+                 mock.patch.object(va, "_save", return_value=None), \
+                 mock.patch.dict(_os.environ, {"VISION_MOCK": "1"}):
                 result = va.analyze_fridge("https://example.com/test.jpg")
             titles = [item["title"] for item in result.shopping_list]
             assert "Süt 1L" in titles

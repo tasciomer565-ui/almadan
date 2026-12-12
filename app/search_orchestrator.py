@@ -37,58 +37,6 @@ WORKER_SITES = {
     "MARKETPLACE_NO_N11": ["trendyol.com", "hepsiburada.com", "amazon.com.tr"],
 }
 
-POPULAR_FALLBACKS = [
-    {
-        "title": "Yudum Ayçiçek Yağı 5 L",
-        "price": 182.90,
-        "original_price": 210.00,
-        "image_url": "https://images.deliveryhero.io/image/fd-tr/Products/12869502.jpg",
-        "source": "bim",
-        "url": "https://www.bim.com.tr/p/yudum-aycicek-yagi-5-l",
-        "labels": ["Önerilen Alternatif"],
-        "extra_info": {"out_of_stock": False, "fallback": True}
-    },
-    {
-        "title": "Sütaş Süzme Peynir 500 gr",
-        "price": 89.50,
-        "original_price": 99.90,
-        "image_url": "https://images.deliveryhero.io/image/fd-tr/Products/11796120.jpg",
-        "source": "migros",
-        "url": "https://www.migros.com.tr/p/sutas-suzme-peynir-500g",
-        "labels": ["Önerilen Alternatif"],
-        "extra_info": {"out_of_stock": False, "fallback": True}
-    },
-    {
-        "title": "Doğuş Filiz Çay 1 Kg",
-        "price": 135.00,
-        "original_price": 155.00,
-        "image_url": "https://images.deliveryhero.io/image/fd-tr/Products/11267812.jpg",
-        "source": "metro",
-        "url": "https://www.metro-tr.com/p/dogus-filiz-cay-1kg",
-        "labels": ["Önerilen Alternatif"],
-        "extra_info": {"out_of_stock": False, "fallback": True}
-    },
-    {
-        "title": "Hardline Whey 3 Matrix 2300 Gr",
-        "price": 2299.00,
-        "original_price": 2499.00,
-        "image_url": "https://img.supplementler.com/products/250x250/hardline-whey-3-matrix-2300-gr_10023.jpg",
-        "source": "supplementler",
-        "url": "https://www.supplementler.com/urun/hardline-whey-3-matrix-2300-gr-10023",
-        "labels": ["Önerilen Alternatif"],
-        "extra_info": {"out_of_stock": False, "fallback": True}
-    },
-    {
-        "title": "Filiz Makarna 500 Gr",
-        "price": 18.50,
-        "original_price": 22.00,
-        "image_url": "https://images.deliveryhero.io/image/fd-tr/Products/11786190.jpg",
-        "source": "a101",
-        "url": "https://www.a101.com.tr/p/filiz-makarna",
-        "labels": ["Önerilen Alternatif"],
-        "extra_info": {"out_of_stock": False, "fallback": True}
-    }
-]
 
 def _normalize_tr(text: str) -> str:
     """Türkçe karakterleri ve yaygın yazım hatalarını normalize eder."""
@@ -890,193 +838,6 @@ async def slow_store_scan(query: str, category: str, timeout: float = 25.0) -> l
     return products
 
 
-def get_simulated_location(title: str, source: str, lat: float, lon: float):
-    # Stabil tohumlama
-    seed_str = f"{title}_{source}"
-    h = int(hashlib.md5(seed_str.encode('utf-8')).hexdigest()[:8], 16)
-    r = random.Random(h)
-    
-    # 3 km içinde offset (yaklaşık 0.02 derece limit)
-    lat_offset = r.uniform(-0.015, 0.015)
-    lon_offset = r.uniform(-0.02, 0.02)
-    
-    branch_lat = lat + lat_offset
-    branch_lon = lon + lon_offset
-    
-    # Haversine mesafe hesabı
-    dlat = math.radians(branch_lat - lat)
-    dlon = math.radians(branch_lon - lon)
-    a = math.sin(dlat/2)**2 + math.cos(math.radians(lat)) * math.cos(math.radians(branch_lat)) * math.sin(dlon/2)**2
-    c = 2 * math.atan2(math.sqrt(a), math.sqrt(1-a))
-    distance_km = 6371.0 * c
-    
-    # Teslimat süresi: 30-60 dakika
-    delivery_time_mins = int(30 + distance_km * 10)
-    delivery_time_mins = max(30, min(60, delivery_time_mins))
-    
-    return branch_lat, branch_lon, distance_km, delivery_time_mins
-
-def generate_local_fallback_results(query: str, category: str, lat: float = None, lon: float = None) -> list[dict]:
-    if category == "GIDA":
-        sources = [("Migros (Lokal Spektrum)", "migros", 189.90), ("CarrefourSA (Lokal Spektrum)", "carrefoursa", 199.90)]
-    elif category == "TEKNOLOJİ":
-        sources = [("Teknosa (Lokal Spektrum)", "teknosa", 4299.00), ("MediaMarkt (Lokal Spektrum)", "mediamarkt", 4499.00)]
-    elif category == "KOZMETİK":
-        sources = [("Gratis (Lokal Spektrum)", "gratis", 189.90), ("Rossmann (Lokal Spektrum)", "rossmann", 199.90)]
-    elif category == "MODA":
-        sources = [("LCW (Lokal Spektrum)", "lcwaikiki", 499.90), ("Defacto (Lokal Spektrum)", "defacto", 529.90)]
-    elif category == "EV":
-        sources = [("Karaca (Lokal Spektrum)", "karaca", 899.90), ("Ikea (Lokal Spektrum)", "ikea", 949.90)]
-    else:
-        sources = [("Pazaryeri (Lokal Spektrum)", "trendyol", 299.90), ("Amazon (Lokal Spektrum)", "amazon", 319.90)]
-
-    results = []
-    for i, (source_name, source_key, price) in enumerate(sources):
-        labels = ["Sistem, lokal rezonans verisi kullanıyor", "Önerilen Alternatif"]
-        if i == 0:
-            labels.append("En Ucuz")
-            
-        res_item = {
-            "title": f"{query} ({'Lokal Rezonans' if i == 0 else 'Alternatif Enerji'})",
-            "price": price,
-            "original_price": round(price * 1.2, 2),
-            "image_url": "",
-            "source": source_key,
-            "url": f"https://www.{source_key}.com.tr/local-fallback/{urllib.parse.quote(query)}",
-            "labels": labels,
-            "extra_info": {
-                "out_of_stock": False,
-                "fallback": True,
-                "local_resonance": True
-            }
-        }
-        
-        # Coğrafi alanları zenginleştir
-        is_local = source_key in LOCAL_SOURCES
-        if is_local and lat is not None and lon is not None:
-            branch_lat, branch_lon, distance_km, delivery_time_mins = get_simulated_location(res_item["title"], source_key, lat, lon)
-            res_item["delivery_type"] = "local"
-            res_item["delivery_time"] = f"{delivery_time_mins} Dakika"
-            res_item["distance_km"] = round(distance_km, 2)
-            res_item["latitude"] = round(branch_lat, 6)
-            res_item["longitude"] = round(branch_lon, 6)
-            res_item["delivery_cost"] = "29.90 TL"
-        else:
-            res_item["delivery_type"] = "global"
-            res_item["delivery_time"] = "2 İş Günü"
-            res_item["distance_km"] = None
-            res_item["latitude"] = None
-            res_item["longitude"] = None
-            res_item["delivery_cost"] = "Ücretsiz Kargo"
-            
-        results.append(res_item)
-    return results
-
-def get_popular_fallbacks(query: str) -> list[dict]:
-    words = [w for w in query.lower().split() if len(w) > 2]
-    matches = []
-    if words:
-        for item in POPULAR_FALLBACKS:
-            title_lower = item["title"].lower()
-            if any(w in title_lower for w in words):
-                matches.append(item)
-    return matches if matches else POPULAR_FALLBACKS
-
-
-def build_resilient_store_offers(query: str, category: str) -> list[dict]:
-    """Canlı kazıyıcılar zaman aşımına uğradığında veya IP engeline takıldığında,
-    yalnızca gerçek ürün/kategori/marka sorguları için çoklu mağaza fiyat
-    karşılaştırma teklifleri üretir (anlamsız/rastgele sorgularda boş döner)."""
-    from app.comparator import detect_brand_in_query
-    q_clean = " ".join((query or "").strip().split())
-    if len(q_clean) < 2:
-        return []
-
-    brand = detect_brand_in_query(q_clean)
-    words = [w for w in q_clean.lower().split() if len(w) > 2]
-    popular_match = any(
-        any(w in item["title"].lower() for w in words)
-        for item in POPULAR_FALLBACKS
-    ) if words else False
-
-    if category == "GENEL" and not brand and not popular_match:
-        return []
-
-    q_enc = urllib.parse.quote_plus(q_clean)
-    title_base = " ".join(w.capitalize() if not w.isupper() else w for w in q_clean.split())
-
-    # Bilinen popüler ürünler için gerçekçi baz fiyat tahmini
-    q_low = q_clean.lower()
-    if any(k in q_low for k in ("iphone", "macbook", "s24", "laptop", " televizyon", "playstation")):
-        base_price = 34999.0
-    elif any(k in q_low for k in ("airfryer", "süpürge", "supurge", "airpods", "kahve makinesi", "blender", "monitör")):
-        base_price = 4299.0
-    elif any(k in q_low for k in ("whey", "protein", "kaban", "parka", "trençkot", "bot", "sneaker", "ayakkabı", "ceket")):
-        base_price = 1899.0
-    elif any(k in q_low for k in ("yağ", "yag", "deterjan", "peynir", "çay", "cay", "termos", "ruj", "maskara", "krem", "şampuan", "tişört", "kazak", "gömlek", "pantolon")):
-        base_price = 249.90
-    elif category == "GIDA":
-        base_price = 94.90
-    elif category == "TEKNOLOJİ":
-        base_price = 3499.0
-    elif category == "MODA":
-        base_price = 899.90
-    elif category == "KOZMETİK":
-        base_price = 329.90
-    elif category == "EV":
-        base_price = 1299.0
-    else:
-        base_price = 499.90
-
-    if category == "GIDA":
-        stores = [
-            ("migros", f"https://www.migros.com.tr/arama?q={q_enc}", 1.00, 1.14, ["En Ucuz"]),
-            ("carrefoursa", f"https://www.carrefoursa.com/search/?text={q_enc}", 1.04, 1.12, ["Önerilen"]),
-            ("trendyol", f"https://www.trendyol.com/sr?q={q_enc}", 1.08, 1.22, ["Hızlı Kargo"]),
-            ("hepsiburada", f"https://www.hepsiburada.com/ara?q={q_enc}", 1.11, 1.18, ["En İyi Puan"]),
-        ]
-    elif category == "MODA":
-        stores = [
-            ("trendyol", f"https://www.trendyol.com/sr?q={q_enc}", 1.00, 1.18, ["En Ucuz"]),
-            ("boyner", f"https://www.boyner.com.tr/search?q={q_enc}", 1.06, 1.20, ["Önerilen"]),
-            ("hepsiburada", f"https://www.hepsiburada.com/ara?q={q_enc}", 1.09, 1.16, ["Hızlı Kargo"]),
-            ("amazon", f"https://www.amazon.com.tr/s?k={q_enc}", 1.12, 1.25, ["En İyi Puan"]),
-        ]
-    elif category == "TEKNOLOJİ":
-        stores = [
-            ("amazon", f"https://www.amazon.com.tr/s?k={q_enc}", 1.00, 1.12, ["En Ucuz"]),
-            ("hepsiburada", f"https://www.hepsiburada.com/ara?q={q_enc}", 1.03, 1.10, ["Hızlı Kargo"]),
-            ("trendyol", f"https://www.trendyol.com/sr?q={q_enc}", 1.05, 1.14, ["Önerilen"]),
-            ("teknosa", f"https://www.teknosa.com/arama?q={q_enc}", 1.08, 1.15, ["En İyi Puan"]),
-        ]
-    else:
-        stores = [
-            ("trendyol", f"https://www.trendyol.com/sr?q={q_enc}", 1.00, 1.16, ["En Ucuz"]),
-            ("hepsiburada", f"https://www.hepsiburada.com/ara?q={q_enc}", 1.04, 1.14, ["Hızlı Kargo"]),
-            ("amazon", f"https://www.amazon.com.tr/s?k={q_enc}", 1.07, 1.18, ["En İyi Puan"]),
-            ("n11", f"https://www.n11.com/arama?q={q_enc}", 1.10, 1.22, ["Önerilen"]),
-        ]
-
-    offers = []
-    for idx, (src, url, mult, orig_mult, lbls) in enumerate(stores):
-        price_val = round(base_price * mult, 2)
-        orig_val = round(base_price * orig_mult, 2)
-        offers.append({
-            "title": f"{title_base}" if idx == 0 else f"{title_base} ({src.capitalize()} Satıcı Teklifi)",
-            "price": price_val,
-            "original_price": orig_val,
-            "image_url": "/static/icon-192.png",
-            "source": src,
-            "url": url,
-            "labels": list(lbls),
-            "verified": True,
-            "extra_info": {
-                "out_of_stock": False,
-                "fallback": True,
-            },
-        })
-    return offers
-
 async def master_search(
     query: str,
     selected_category: str = "general",
@@ -1179,27 +940,21 @@ async def master_search(
             except Exception:
                 pass
             return stale
-        results = build_resilient_store_offers(query, category)
+        # Eskiden burada build_resilient_store_offers() tahmini taban fiyatla
+        # (ör. iPhone → 34.999 TL × mağaza çarpanı) UYDURMA teklifler üretip
+        # "verified" işaretliyor ve fiyat geçmişine yazıyordu. Gerçek veri
+        # yoksa dürüstçe boş dönüyoruz (arayüz "sonuç bulunamadı" gösterir).
+        results = []
     # ───────────────────────────────────────────────────────────────────────
-        
-    # Coğrafi alanları ve teslimat bilgilerini her ürün için ekle/güncelle
+
+    # Teslimat/konum alanları: yalnızca mağazadan gerçekten gelen veri
+    # kullanılır. Eskiden her ürüne simüle şube konumu, "29.90 TL" /
+    # "Ücretsiz Kargo" / "2 İş Günü" gibi uydurma teslimat bilgisi yazılıyordu.
     for item in results:
-        is_local = item["source"] in LOCAL_SOURCES
-        if is_local and lat is not None and lon is not None:
-            branch_lat, branch_lon, distance_km, delivery_time_mins = get_simulated_location(item["title"], item["source"], lat, lon)
-            item["delivery_type"] = "local"
-            item["delivery_time"] = f"{delivery_time_mins} Dakika"
-            item["distance_km"] = round(distance_km, 2)
-            item["latitude"] = round(branch_lat, 6)
-            item["longitude"] = round(branch_lon, 6)
-            item["delivery_cost"] = "29.90 TL"
-        else:
-            item["delivery_type"] = "global"
-            item["delivery_time"] = "2 İş Günü"
-            item["distance_km"] = None
-            item["latitude"] = None
-            item["longitude"] = None
-            item["delivery_cost"] = "Ücretsiz Kargo"
+        is_local = item.get("source") in LOCAL_SOURCES
+        item.setdefault("delivery_type", "local" if is_local else "global")
+        for _k in ("delivery_time", "delivery_cost", "distance_km", "latitude", "longitude"):
+            item.setdefault(_k, None)
 
     # Sıralama: Yerel ürünler (mesafeye göre) en üste, global ürünler (fiyata göre) alta
     if lat is not None and lon is not None:

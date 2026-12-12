@@ -3068,7 +3068,7 @@ function showSearchResults(response) {
                   </div>
                   <h4 style="margin: 0 0 4px 0; font-size: 14px; font-weight: 700; line-height: 1.35; color: var(--ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</h4>
                   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--ink-2);">
-                    <span>${isLocal ? escapeHtml(item.delivery_time || "30-60 Dakika") : escapeHtml(item.delivery_time || "1-2 İş Günü Kargo")}</span>
+                    ${item.delivery_time ? `<span>${escapeHtml(item.delivery_time)}</span>` : ""}
                     ${unitPriceHtml}
                   </div>
                   ${suspiciousWarningHtml}
