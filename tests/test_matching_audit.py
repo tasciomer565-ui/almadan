@@ -352,3 +352,14 @@ def test_spaced_plus_is_not_plus_variant():
     from app.brands import title_matches_query
     assert title_matches_query("apple watch series 10", "Apple Watch Series 10 GPS + Cellular 46mm Jet Siyah")
     assert not title_matches_query("galaxy s24", "Samsung Galaxy S24+ 12 GB 256 GB")
+
+
+def test_console_editions_and_bundles_not_merged_in_store():
+    from app.comparator import postprocess_search_products
+    items = [
+        {"title": "SONY Playstation 5 Slim 1 TB Resmi Distribütör Garantili Konsol Beyaz", "price": 60999.0, "source": "mediamarkt", "url": "https://m/1"},
+        {"title": "SONY 2.DualSense + Şarj İstasyonu + Playstation 5 Slim Digital (İthalatçı Garantili) Oyun Konsolu", "price": 57999.0, "source": "mediamarkt", "url": "https://m/2"},
+        {"title": "SONY Playstation 5 Slim Digital 825 GB (İthalatçı Garantili) Oyun Konsolu Beyaz", "price": 52999.0, "source": "mediamarkt", "url": "https://m/3"},
+    ]
+    titles = {p["title"] for p in postprocess_search_products("ps5 slim", items)}
+    assert "SONY Playstation 5 Slim 1 TB Resmi Distribütör Garantili Konsol Beyaz" in titles

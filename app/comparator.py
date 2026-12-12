@@ -738,6 +738,27 @@ def extract_storage_capacity(title: str) -> float | None:
     return None
 
 
+_DIGITAL_EDITION_RE = re.compile(r"\b(digital|dijital|disksiz|diskless)\b")
+_BUNDLE_RE = re.compile(
+    r"(\+\s*\d?\.?\s*(kol|dualsense|controller|şarj|sarj|oyun|ps5|fc\s?\d|gta|kulaklık|kulaklik|lexar|ssd))"
+    r"|\b(bundle|paketi|paket|set)\b|\b\d\.\s?(kol|dualsense)\b|çift kol|cift kol"
+)
+
+
+def has_edition_conflict(a: str, b: str) -> bool:
+    """Dijital/CD'li sürüm ya da paket (konsol + kol/oyun) / tekil ürün farkı.
+
+    Aynı mağazada "PS5 Slim 1 TB" (CD'li) ile "2. DualSense + Şarj İstasyonu +
+    PS5 Slim Digital" paketi tek ürün sayılıp birleşiyordu; CD'li konsol
+    listeden kayboluyordu."""
+    la, lb = _tr_lower(a), _tr_lower(b)
+    if bool(_DIGITAL_EDITION_RE.search(la)) != bool(_DIGITAL_EDITION_RE.search(lb)):
+        return True
+    if bool(_BUNDLE_RE.search(la)) != bool(_BUNDLE_RE.search(lb)):
+        return True
+    return False
+
+
 def has_capacity_conflict(source_title: str, candidate_title: str) -> bool:
     """Aday baslikta kaynaktan FARKLI bir depolama kapasitesi var mi?
 
@@ -4523,6 +4544,7 @@ def postprocess_search_products(query: str, all_products: list) -> list[dict]:
             if (p.get("source") == dp.get("source")
                 and same_product(title, dp["title"], dedup_ignore)
                 and not has_capacity_conflict(title, dp["title"])
+                and not has_edition_conflict(title, dp["title"])
                 and not has_physical_conflict(title, dp["title"])
                 and not has_tech_conflict(title, dp["title"])
                 and not has_gender_conflict(title, dp["title"])
