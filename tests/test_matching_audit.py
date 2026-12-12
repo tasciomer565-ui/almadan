@@ -390,3 +390,13 @@ def test_outliers_use_unit_price_for_multipacks():
     items += [{"title": f"Pınar Süt 1 Lt X {n} Adet", "price": 95.0 * n} for n in (24, 36, 48, 60, 72, 84, 96)]
     kept = reject_price_outliers(items)
     assert any(p["title"] == "Pınar Süt 1 L" for p in kept)
+
+
+@pytest.mark.parametrize("title,media", [
+    ("Anne Sütü Mucizesi - Pınar Güler - Gelecek Atölyesi", True),
+    ("Kedi Bakımı Rehberi - Can Yayınları", True),
+    ("Samsung Galaxy S24 - 256 GB - Siyah", False),
+])
+def test_book_titles_detected_as_media(title, media):
+    from app.comparator import is_media_product
+    assert is_media_product({"title": title}) is media

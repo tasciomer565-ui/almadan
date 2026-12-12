@@ -4369,6 +4369,12 @@ OUTLIER_LOW_FACTOR = 0.10
 
 
 _MEDIA_STORES = {"kitapyurdu", "idefix", "bkmkitap", "kitapsepeti", "babil", "pandora"}
+# Pazaryerlerinde kitaplar "Eser Adı - Yazar Adı - Yayınevi" biçiminde
+# listeleniyor ("Anne Sütü Mucizesi - Pınar Güler - Gelecek Atölyesi").
+_MEDIA_TITLE_RE = re.compile(
+    r"(?i)(\b(yayınları|yayinlari|yayınevi|yayinevi|yayıncılık|yayincilik|kitabevi|kitapevi)\b)"
+    r"|( - [A-ZÇĞİÖŞÜ][\wçğıöşü.]+ [A-ZÇĞİÖŞÜ][\wçğıöşü.]+ - [^-]*(yayın|yayin|atölye|atolye|kitap|basım|basim))"
+)
 _MEDIA_URL_RE = re.compile(r"/(?:e?kitap|muzik|film|dergi|e-kitap|sesli-kitap)(?:/|$)", re.I)
 _MEDIA_QUERY_RE = re.compile(
     r"\b(kitap\w*|roman\w*|yazar\w*|e-?kitap|dergi\w*|ansiklopedi\w*|hikaye\w*|hikâye\w*|şiir\w*|siir\w*|isbn|"
@@ -4383,6 +4389,9 @@ def is_media_product(product: dict) -> bool:
     if src in _MEDIA_STORES:
         return True
     if (product.get("extra_info") or {}).get("media"):
+        return True
+    title = str(product.get("title") or "")
+    if title and _MEDIA_TITLE_RE.search(title):
         return True
     url = str(product.get("url") or "")
     return bool(_MEDIA_URL_RE.search(urllib.parse.urlparse(url).path)) if url else False
