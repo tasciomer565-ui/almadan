@@ -1,0 +1,115 @@
+# AUDIT_PROGRESS — almadan.app 108 madde
+
+Dal: `fix/almadan-108-audit` (main'e dokunulmadı, deploy yapılmadı).
+Baseline: `pytest --ignore=tests/e2e` → 640 passed (e2e klasörü playwright paketi kurulu olmadığı için toplanamıyor).
+
+Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` henüz ele alınmadı
+
+- [ ] **#1** Fiyat birleştirme parser bug'ı (eski+yeni fiyat birleşmesi)
+- [ ] **#2** Aykırı değer (outlier) filtresi
+- [ ] **#3** Alakasız ürün eşleşmesi (jeans→bere)
+- [ ] **#4** Marka adı / ürün türü karışması (Mavi Jeans)
+- [ ] **#5** Çocuk/bebek ve yetişkin ürün ayrımı
+- [ ] **#6** Tekli/çoklu paket ayrımı + birim fiyat
+- [ ] **#7** Ana ürün / aksesuar ayrımı
+- [ ] **#8** Kırık mağaza scraper'ları
+- [ ] **#9** "100+ mağaza" vaadi vs canlı sonuç — dürüst sayı
+- [ ] **#10** /rekortmenler indirim mantığı
+- [ ] **#11** /rekortmenler önceki fiyat + tarih, lüks dengesi
+- [ ] **#12** /trend test verisi temizliği
+- [ ] **#13** /trend minimum eşik
+- [ ] **#14** Sorgu normalizasyonu (8Gb/8 GB)
+- [ ] **#15** /kuponlar tekrar eden kayıtlar
+- [ ] **#16** /kuponlar boş "Yakında" kupon alanı ve ham slug
+- [ ] **#17** Boş mağaza sayfaları
+- [ ] **#18** Scraper metin temizleyici (yapışık kelimeler)
+- [ ] **#19** Türkçe title-case
+- [ ] **#20** Veri tazeliği uyarısı / TTL
+- [ ] **#21** /fiyat şablonlarında slug yerine Türkçe başlık
+- [ ] **#22** Rozetlerin Türkçeleştirilmesi
+- [ ] **#23** Türkçe yazım hataları
+- [ ] **#24** Mağaza isimleri tek kaynak
+- [ ] **#25** Kategori listesi tek kaynak
+- [ ] **#26** Sayı/yüzde formatı tr-TR
+- [ ] **#27** Para birimi gösterimi tek standart
+- [ ] **#28** Tek hitap dili ("sen")
+- [ ] **#29** Tipografi (-- → —, çift boşluk)
+- [ ] **#30** Breadcrumb ayırıcı boşlukları
+- [ ] **#31** Ana sayfa örnek fiyat kartları canlı/etiketli
+- [ ] **#32** Özellik iddialarının dürüstleştirilmesi
+- [ ] **#33** 5xx kaynakları / timeout koruması
+- [ ] **#34** AdSense düşük değerli içerik temizliği
+- [ ] **#35** Boş mağaza sayfalarında kopya şablon metin
+- [ ] **#36** /kategori sayfalarına özgü içerik
+- [ ] **#37** "Yakında" yer tutucu blokları
+- [ ] **#38** /kuponlar noindex / başlık
+- [ ] **#39** "Benzer Aramalar" anlamsız kombinasyonlar
+- [ ] **#40** Alt sayfalara ana navigasyon + arama kutusu
+- [ ] **#41** Ortak Header
+- [ ] **#42** Ortak Footer
+- [ ] **#43** JSON-LD'de outlier fiyat olmaması
+- [ ] **#44** Kalite eşiği altı sayfalara noindex + sitemap
+- [ ] **#45** Dinamik Open Graph
+- [ ] **#46** 4-5 özgün alışveriş rehberi
+- [ ] **#47** /fiyat sayfalarında etkileşim
+- [ ] **#48** Canonical / www / trailing slash
+- [ ] **#49** Ana sayfanın sadeleştirilmesi
+- [ ] **#50** Çift kategori seçici
+- [ ] **#51** Tekrarlanan barkod modülü
+- [ ] **#52** Mağaza listesi ilk 12 + tümünü gör
+- [ ] **#53** Logo "Aalmadan" okunması
+- [ ] **#54** Takılı kalan yükleme alanları (skeleton/timeout/tekrar dene)
+- [ ] **#55** Kamera yalnızca kullanıcı isteyince
+- [ ] **#56** 81 il ilçe seçici
+- [ ] **#57** Fiş OCR doğrulama tablosu
+- [ ] **#58** Anonim vs hesap bilgi kutusu
+- [ ] **#59** Onboarding modalının engellememesi
+- [ ] **#60** Kargo / satıcı rozetleri
+- [ ] **#61** /fiyat fiyat geçmişi grafiği
+- [ ] **#62** /fiyat sıralama ve filtre
+- [ ] **#63** Masaüstü/mobil menü tutarlılığı
+- [ ] **#64** "Hatalı fiyat bildir" butonu + endpoint
+- [ ] **#65** /iletisim gerçek form
+- [ ] **#66** WCAG temel denetim
+- [ ] **#67** Alan adı yenileme (manuel)
+- [ ] **#68** Scraper circuit breaker + sağlık endpoint'i
+- [ ] **#69** Merkezi fiyat parse/doğrulama kütüphanesi
+- [ ] **#70** Kategori kilidi + negatif kelime motoru (20+ vaka)
+- [ ] **#71** Birim/paket normalizasyon motoru (unit_price/unit_label)
+- [ ] **#72** Mağaza bazlı timeout / aşamalı sonuç
+- [ ] **#73** /fiyat stale-while-revalidate
+- [ ] **#74** Vision/arama rate-limit + kota
+- [ ] **#75** Barkod OCR fallback
+- [ ] **#76** WhatsApp vaadinin kontrolü
+- [ ] **#77** Ortak liste paylaşım güvenliği
+- [ ] **#78** Yapılandırılmış hata loglama / izleme
+- [ ] **#79** B2B X-API-Key kota/rotasyon
+- [ ] **#80** PWA / SW / Web Push hata durumları
+- [ ] **#81** KVKK veri sorumlusu bölümü
+- [ ] **#82** Gizlilik: AdSense çelişkisi
+- [ ] **#83** Çerez onay yönetimi (CMP)
+- [ ] **#84** Gizlilik: Fiş OCR / kamera
+- [ ] **#85** Gizlilik: konum verisi
+- [ ] **#86** Bülten açık rıza + abonelikten çıkma
+- [ ] **#87** Harici linklere rel nofollow/sponsored + bilgilendirme
+- [ ] **#88** Marka/logo feragatnamesi
+- [ ] **#89** FeedProvider arayüzü
+- [ ] **#90** "Fiyat ve stok değişebilir" notu + zaman damgası
+- [ ] **#91** 30/90 gün fiyat grafiği + sparkline
+- [ ] **#92** Kart Net Fiyatı paneli
+- [ ] **#93** Toplam fiyat (ürün + kargo)
+- [ ] **#94** Tarayıcı eklentisi (MV3)
+- [ ] **#95** Telegram bot modülü
+- [ ] **#96** Market sepeti tek/bölünmüş hesaplayıcı
+- [ ] **#97** Aktüel katalog kart veri modeli
+- [ ] **#98** Affiliate feed içe aktarma + link sarmalayıcı
+- [ ] **#99** Varyant parser (beden/renk/GB)
+- [ ] **#100** Resmi/yetkili satıcı filtresi
+- [ ] **#101** "Fırsatı Paylaş" görsel kart
+- [ ] **#102** Kullanıcı geri bildirim oylaması
+- [ ] **#103** Benzer/alternatif ürün önerisi (metin kesik geldi)
+- [ ] **#104** (Mesaj bu noktada kesildi — madde metni gelmedi)
+- [ ] **#105** (Mesaj kesildi — madde metni gelmedi)
+- [ ] **#106** (Mesaj kesildi — madde metni gelmedi)
+- [ ] **#107** (Mesaj kesildi — madde metni gelmedi)
+- [ ] **#108** (Mesaj kesildi — madde metni gelmedi)
