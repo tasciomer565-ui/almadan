@@ -25,3 +25,11 @@ Koddan tek başına çözülemeyen işler. Her madde: neden + net adımlar.
 
 ### 5. Cloudflare arkasındaki mağazalar (#8, #9)
 - Trendyol, Hepsiburada, Teknosa, A101 yurt dışı/datacenter IP'lerine Cloudflare engeli gösteriyor. Engeli aşma girişimi yapılmadı (etik/hukuki). Çözüm: resmî ortaklık (affiliate) ürün beslemeleri — Trendyol Partner, Hepsiburada Affiliate, Amazon PA-API (Amazon Associates), n11 Affiliate. Başvuru sonrası anahtarlar `.env`'e girilir.
+- Yerel (TR) IP'den de 0 sonuç dönen mağazalar: beymen, watsons, koton, defacto, zara, ltb (12 sn), kinetix, tefal, koctas. Siteleri istemci tarafı (JS) render'a geçmiş; ücretli JS-render kredisi harcamamak için devre kesici bunları otomatik soğutuyor. İstersen bu mağazalar için resmî ürün beslemesi/affiliate API başvurusu yap.
+
+### 6. Hata izleme servisi (#78)
+- Kod artık yakalanmamış hataları `almadan.errors` logger'ına yazıyor ve son 50'yi `/api/admin/health/errors` (admin) gösteriyor. Kalıcı izleme/uyarı için Sentry (ücretsiz plan) hesabı açıp DSN'i Render'a `SENTRY_DSN` olarak eklersen entegre edilebilir (hesap gerektirdiği için yapılmadı).
+
+### 7. AdSense yeniden başvuru (#34)
+- İnce içerik temizliği yapıldı (boş mağaza/kupon/trend sayfaları noindex, şablon metinler kaldırıldı). Değişiklikler canlıya çıktıktan ve Google yeniden taradıktan sonra (~2-4 hafta) AdSense panelinden "İnceleme iste" adımını sen yapmalısın.
+- Sitemap'i yeniden üret: `python scripts/generate_sitemap.py` (Supabase env'leriyle çalıştırılırsa kampanyasız mağazalar sitemap'ten düşer).

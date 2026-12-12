@@ -12,8 +12,8 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [x] **#5** Çocuk/bebek ve yetişkin ürün ayrımı — `has_age_group_conflict` (çocuk/bebek/yaş ↔ yetişkin) · testler
 - [x] **#6** Tekli/çoklu paket ayrımı + birim fiyat — `extract_volume_info`: 6x1 L, 12x0,5 L, 4x80 g, paket çarpanı · testler
 - [x] **#7** Ana ürün / aksesuar ayrımı — `is_holder_or_organizer` (kaşıklık/tuzluk/kitaplık/organizer/altlık), balıkçı yemi, Yenilio/B kalite = yenilenmiş · canlı arama ile doğrulandı
-- [ ] **#8** Kırık mağaza scraper'ları
-- [ ] **#9** "100+ mağaza" vaadi vs canlı sonuç — dürüst sayı
+- [~] **#8** Kırık mağaza scraper'ları — yerel IP'den ~37 scraper tek tek test edildi. Düzeltilen: Supplementler (`.product-wrapper` data-* ayrıştırıcı), Casper (`.v-product-card`; eskiden "6 taksit" başlık sanılıyordu), tüm JSON-LD mağazalar için genel `_jsonld_products` (ItemList/@graph/Product, TR fiyat). Sezgisel tarayıcı çıktısı `verified: False` olduğundan kullanıcıya ulaşmıyor (doğrulandı). 0 sonuç dönen mağazalar (beymen, watsons, koton, defacto, zara, ltb, kinetix, tefal, koctas) `app/store_health.py` devre kesicisiyle otomatik soğumaya alınıyor (3 hata/12 boş sonuç). Cloudflare arkasındakiler MANUAL_ACTIONS #5 · `tests/test_matching_audit.py::test_rewritten_store_parsers`
+- [x] **#9** "100+ mağaza" vaadi — index/hakkinda meta ve metinleri "onlarca mağaza"ya çekildi; tek kalan "100+" istatistiği "mağaza entegrasyonu (canlı erişim mağazaya göre değişir)" olarak açıklandı
 - [x] **#10** /rekortmenler indirim mantığı — `price_history._real_drop`: şimdiki fiyat < önceki farklı fiyat ve kayıtlı dipte; %80+ düşüşler hatalı kayıt sayılır · testler
 - [x] **#11** /rekortmenler önceki fiyat + tarih, lüks dengesi — Önceki fiyat + tarih + son kontrol; `balance_movers` (en fazla 4 lüks, mağaza başı 6) · testler
 - [x] **#12** /trend test verisi temizliği — `is_publishable_search_term`; geçersiz sorgular `url_search_unlisted` olarak loglanır · testler
@@ -21,34 +21,34 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [~] **#14** Sorgu normalizasyonu (8Gb/8 GB) — `normalize_search_term` (8Gb/8 GB, İ/ı) trend kümelemede kullanılıyor; arama motorunun kendi `correct_query` normalizasyonu ayrıca var
 - [x] **#15** /kuponlar tekrar eden kayıtlar — `dedupe_campaigns` (mağaza+başlık+gün; içeriksiz 'güncellendi' satırları atılır). Not: DB'de unique index migration'ı MANUAL_ACTIONS'ta
 - [x] **#16** /kuponlar boş "Yakında" kupon alanı ve ham slug — Sahte 'Kupon kodu: Yakında' alanı kaldırıldı, ham slug yerine `store_display_name` · testler
-- [ ] **#17** Boş mağaza sayfaları
-- [ ] **#18** Scraper metin temizleyici (yapışık kelimeler)
-- [ ] **#19** Türkçe title-case
-- [ ] **#20** Veri tazeliği uyarısı / TTL
-- [ ] **#21** /fiyat şablonlarında slug yerine Türkçe başlık
-- [ ] **#22** Rozetlerin Türkçeleştirilmesi
-- [ ] **#23** Türkçe yazım hataları
+- [x] **#17** Boş mağaza sayfaları — aktif kampanya yoksa `noindex, follow`, net açıklama + mağaza adıyla arama linki; sitemap'e yalnız dolu mağazalar (`scripts/generate_sitemap.py::_stores_with_active_campaigns`) · `tests/test_ssr_shell_audit.py`
+- [x] **#18** Scraper metin temizleyici — `sanitize_product_title` (yapışık kelime, %, görünmez karakter; PlayStation/MacBook gibi CamelCase korunur) `_clean_scraped_title` içinde · 11 parametrik test
+- [x] **#19** Türkçe title-case — bozuk I/ı düzeltmeleri (Dısney→Disney, U.s.→U.S., 2'Li→2'li), `tr_capitalize` (içecek→İçecek, iphone→iPhone) SSR başlıklarında
+- [x] **#20** Veri tazeliği — /fiyat sayfasında 24 saatten eski veride belirgin uyarı kutusu, aksi halde "fiyat ve stok anlık değişebilir" notu · `tests/test_price_page_cache_first.py`
+- [x] **#21** /fiyat başlıkları — ASCII→Türkçe görüntü sözlüğü ~120 kelimeye genişletildi, 10 `.capitalize()` → `tr_capitalize`
+- [x] **#22** Rozetler — İngilizce kalan "Lokal Fallback" → "Benzer Ürün"; mağaza sayfası üst etiketi ham kategori slug'ı yerine Türkçe ad
+- [x] **#23** Yazım hataları — barkod/kamera mesajlarındaki ASCII Türkçe (tarayici, cercevenin, baslatilamadi…) düzeltildi; konsoldaki "Kuantum Hafıza" log'u kaldırıldı
 - [x] **#24** Mağaza isimleri tek kaynak — `app/store_names.py` tek kaynak; app.js STORE_BRANDS eşitliği testle korunuyor (Süvari, In Street, SuperStep…)
 - [ ] **#25** Kategori listesi tek kaynak
-- [ ] **#26** Sayı/yüzde formatı tr-TR
-- [ ] **#27** Para birimi gösterimi tek standart
-- [ ] **#28** Tek hitap dili ("sen")
+- [x] **#26** tr-TR sayı formatı — JS'deki 15 `toFixed(2)` fiyat gösterimi `currency.format` (Intl tr-TR) yapıldı; mesafe tr-TR
+- [x] **#27** Para birimi tek standart — tümü `₺1.299,90` (Intl TRY)
+- [x] **#28** Tek hitap dili — index/app.js'deki 20+ "siz" kalıbı (girin, deneyin, sepetiniz…) "sen"e çevrildi
 - [ ] **#29** Tipografi (-- → —, çift boşluk)
-- [ ] **#30** Breadcrumb ayırıcı boşlukları
-- [ ] **#31** Ana sayfa örnek fiyat kartları canlı/etiketli
+- [x] **#30** Breadcrumb — ayırıcılar boşluklu + `aria-hidden`, kapsayıcı `<nav aria-label>`
+- [x] **#31** Ana sayfa örnek kartı — "Örnek Görünüm · Rakamlar temsilîdir" olarak etiketlendi, CTA canlı aramaya gidiyor
 - [ ] **#32** Özellik iddialarının dürüstleştirilmesi
-- [ ] **#33** 5xx kaynakları / timeout koruması
-- [ ] **#34** AdSense düşük değerli içerik temizliği
-- [ ] **#35** Boş mağaza sayfalarında kopya şablon metin
+- [x] **#33** 5xx koruması — global `Exception` handler: HTML rotalarına markalı "Geçici sorun" sayfası (Retry-After), API'ye kısa JSON; iç hata metni sızmıyor · `tests/test_error_handling_audit.py`
+- [~] **#34** AdSense ince içerik — boş mağaza sayfaları noindex + şablon ipucu/SSS kaldırıldı; /kuponlar ve /trend boşken noindex. Başvuru tekrarı manuel (MANUAL_ACTIONS)
+- [x] **#35** Boş mağaza sayfalarındaki kopya şablon metin kaldırıldı
 - [ ] **#36** /kategori sayfalarına özgü içerik
-- [ ] **#37** "Yakında" yer tutucu blokları
+- [x] **#37** "Yakında" blokları — ana sayfa mağaza panelindeki 58 "yakında" etiketi kaldırıldı; /kuponlar'daki "Yakında" kod alanı (#16) zaten kaldırılmıştı
 - [x] **#38** /kuponlar noindex / başlık — <3 kampanyada noindex; başlık 'Aktif Mağaza Kampanyaları', menüde 'Kampanyalar'
-- [ ] **#39** "Benzer Aramalar" anlamsız kombinasyonlar
+- [x] **#39** "Benzer Aramalar" — yalnız aynı ürün türü + yalnız sitemap'teki (indexlenebilir) sayfalar; sitemap okunamazsa blok hiç basılmıyor
 - [x] **#40** Alt sayfalara ana navigasyon + arama kutusu — Tüm SSR sayfalarında ortak başlık: gezinme + /ara arama kutusu
 - [x] **#41** Ortak Header — 11 farklı başlık bloğu tek `_SITE_HEADER_HTML`; /kuponlar artık var olmayan bp.css yerine brand-pages.css kullanıyor
 - [x] **#42** Ortak Footer — Tek `_site_footer_html()`
 - [ ] **#43** JSON-LD'de outlier fiyat olmaması
-- [ ] **#44** Kalite eşiği altı sayfalara noindex + sitemap
+- [~] **#44** Kalite eşiği altı noindex + sitemap — mağaza sayfaları yapıldı; /fiyat zaten envanter filtresine sahip
 - [ ] **#45** Dinamik Open Graph
 - [ ] **#46** 4-5 özgün alışveriş rehberi
 - [ ] **#47** /fiyat sayfalarında etkileşim
@@ -82,7 +82,7 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [ ] **#75** Barkod OCR fallback
 - [ ] **#76** WhatsApp vaadinin kontrolü
 - [ ] **#77** Ortak liste paylaşım güvenliği
-- [ ] **#78** Yapılandırılmış hata loglama / izleme
+- [~] **#78** Hata loglama — yakalanmamış hatalar `almadan.errors` logger'ına traceback ile + son 50 hata `/api/admin/health/errors` (admin). Harici izleme (Sentry vb.) hesap gerektirir → MANUAL_ACTIONS
 - [ ] **#79** B2B X-API-Key kota/rotasyon
 - [ ] **#80** PWA / SW / Web Push hata durumları
 - [ ] **#81** KVKK veri sorumlusu bölümü
@@ -91,10 +91,10 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [ ] **#84** Gizlilik: Fiş OCR / kamera
 - [ ] **#85** Gizlilik: konum verisi
 - [ ] **#86** Bülten açık rıza + abonelikten çıkma
-- [ ] **#87** Harici linklere rel nofollow/sponsored + bilgilendirme
+- [x] **#87** Harici linkler — tüm `target=_blank` linklerde `noopener noreferrer`, mağaza/ürün linklerinde `sponsored nofollow`; SSR footer'da affiliate bilgilendirmesi
 - [~] **#88** Marka/logo feragatnamesi — SSR sayfa altbilgisinde marka/logo feragatnamesi (statik sayfalar ve ana uygulama Faz 6'da)
 - [ ] **#89** FeedProvider arayüzü
-- [ ] **#90** "Fiyat ve stok değişebilir" notu + zaman damgası
+- [x] **#90** "Fiyat ve stok değişebilir" notu + zaman damgası /fiyat sayfasında (bkz. #20) ve tüm SSR footer'larında
 - [ ] **#91** 30/90 gün fiyat grafiği + sparkline
 - [ ] **#92** Kart Net Fiyatı paneli
 - [ ] **#93** Toplam fiyat (ürün + kargo)
