@@ -325,3 +325,30 @@ def test_sanitizer_removes_repeated_phrases(raw, clean):
 def test_bare_storage_number_matches_gb_spec(query, title, ok):
     from app.brands import title_matches_query
     assert title_matches_query(query, title) is ok
+
+
+@pytest.mark.parametrize("title,gb", [
+    ("SAMSUNG Galaxy S24 8 GB 256 GB Akıllı Telefon", 256.0),
+    ("XIAOMI REDMI NOTE 14 5G 8/256GB GREEN", 256.0),
+    ("Laptop 16 GB RAM 512 GB SSD", 512.0),
+    ("USB Bellek 32 GB ve 64 GB", None),
+])
+def test_storage_capacity_separates_ram(title, gb):
+    from app.comparator import extract_storage_capacity
+    assert extract_storage_capacity(title) == gb
+
+
+def test_same_store_storage_variants_are_not_merged():
+    from app.comparator import postprocess_search_products
+    items = [
+        {"title": "SAMSUNG Galaxy S24 8 GB 256 GB Akıllı Telefon Onyx Black", "price": 59999.0, "source": "mediamarkt", "url": "https://a/1"},
+        {"title": "SAMSUNG Galaxy S24 5G 8 GB 128 GB Akıllı Telefon Siyah", "price": 52999.0, "source": "mediamarkt", "url": "https://a/2"},
+    ]
+    out = postprocess_search_products("samsung galaxy s24", items)
+    assert len(out) == 2
+
+
+def test_spaced_plus_is_not_plus_variant():
+    from app.brands import title_matches_query
+    assert title_matches_query("apple watch series 10", "Apple Watch Series 10 GPS + Cellular 46mm Jet Siyah")
+    assert not title_matches_query("galaxy s24", "Samsung Galaxy S24+ 12 GB 256 GB")

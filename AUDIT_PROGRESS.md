@@ -116,6 +116,8 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 
 
 ## Ek bulgular (listede yoktu, düzeltildi)
+- Arama ("GPS + Cellular"): boşluklu "+" bağlacı "Plus" varyantı sanılıyordu; "apple watch series 10" Cellular modelleri eleniyordu (1 → 4 sonuç) · `app/brands.py`
+- Gruplama (RAM/depolama): "8 GB 256 GB" başlığında kapasite belirsiz sayılıyor, aynı mağazanın 128 GB ve 256 GB modelleri tek ürüne birleşiyordu. Küçük değer (≤24, "RAM" etiketli) RAM sayılıp depolama ayrıştırılıyor; "8/256GB" kısa yazımı destekleniyor · test: test_comparator, test_matching_audit
 - Arama (birimsiz kapasite): "iphone 16 pro max 256" 46 ham sonuçtan 1'e iniyordu — başlıktaki "256 GB" ölçü olarak token'lardan çıkarıldığı için birimsiz "256" eşleşmiyordu. Tipik depolama boyutları GB/TB ölçüsüyle eşleşiyor (`app/brands.py`); canlı: 1 → 11 sonuç · test: test_matching_audit
 - Arama (KRİTİK — alt dize eşleşmesi): aksesuar kelime listesi alt dize ile eşleşiyordu; "kapak"→"kapaklı", "askı"→"askılı", "vida"→"vidalı", "kordon"→"kordonlu", "temizleme"→"kendi kendini temizleme" yüzünden "elbise" aramasında askılı elbiseler, "akıllı saat"te kordonlu saatler, "saklama kabı"nda kapaklı kaplar, "bot"ta vidalı botlar, "robot süpürge"de kendini temizleyen modeller ELENİYORDU. Kelime sınırlı eşleşmeye geçildi · test: test_matching_audit
 - Arama (parça/aksesuar): iyelik ekli parça kelimeleri ("Çamaşır Makinesi Dolabı", "Kulaklık Adaptörü", "Süpürge Filtresi", "Yedek Başlığı", "Toz Torbası") sorgu o kelimeyi/kökünü istemedikçe elenir

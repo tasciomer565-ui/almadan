@@ -146,10 +146,15 @@ def test_extract_storage_capacity_decimal_tb(title, expected):
     assert extract_storage_capacity(title) == expected
 
 
-def test_extract_storage_capacity_ambiguous_ram_and_storage():
-    # Hem RAM hem depolama gecince -> muhafazakar None
-    assert extract_storage_capacity("Laptop 8 GB RAM 128 GB Depolama") is None
-    assert extract_storage_capacity("Telefon 12 GB RAM 256 GB Hafıza") is None
+def test_extract_storage_capacity_ram_and_storage():
+    # Hem RAM hem depolama gecince depolama (buyuk deger) alinir; eskiden None
+    # donuyordu ve ayni magazanin 128/256 GB modelleri tek urun gibi birlesiyordu.
+    assert extract_storage_capacity("Laptop 8 GB RAM 128 GB Depolama") == 128.0
+    assert extract_storage_capacity("Telefon 12 GB RAM 256 GB Hafıza") == 256.0
+    # Yalnizca RAM yaziyorsa depolama bilinmiyor
+    assert extract_storage_capacity("Xiaomi Redmi 8 GB RAM Siyah") is None
+    # Iki depolama degeri: belirsiz
+    assert extract_storage_capacity("USB Bellek 32 GB ve 64 GB") is None
 
 
 def test_extract_storage_capacity_single_capacity_normal_title():

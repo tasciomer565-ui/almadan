@@ -707,9 +707,18 @@ def extract_storage_capacity(title: str) -> float | None:
     if not title:
         return None
     norm = normalize_turkish(title)
-    matches = _re.findall(r"(\d+(?:[.,]\d+)?)\s*(tb|gb|mb)\b", norm)
+    # "8/256GB", "12+512 GB": RAM/depolama kısa yazımı -> depolama ikinci değer.
+    slash = _re.search(r"\b(\d{1,2})\s*[/+]\s*(\d{2,4})\s*(gb|tb)\b", norm)
+    if slash and int(slash.group(1)) <= 24:
+        return round(float(slash.group(2)) * _STORAGE_UNIT_TO_GB[slash.group(3)], 3)
+    all_matches = _re.findall(r"(\d+(?:[.,]\d+)?)\s*(tb|gb|mb)\b", norm)
+    # "8 GB RAM" açıkça RAM'dir; depolama değeri sayılmaz.
+    matches = _re.findall(r"(\d+(?:[.,]\d+)?)\s*(tb|gb|mb)\b(?!\s*(?:ram|lpddr|ddr))", norm)
     if not matches:
         return None
+    if len(matches) < len(all_matches) and len(matches) == 1:
+        val = float(matches[0][0].replace(",", ".")) * _STORAGE_UNIT_TO_GB[matches[0][1]]
+        return round(val, 3) if val >= 32 else None
     values = set()
     for num, unit in matches:
         try:
@@ -717,9 +726,16 @@ def extract_storage_capacity(title: str) -> float | None:
         except ValueError:
             continue
         values.add(round(val, 3))
-    if len(values) != 1:
-        return None
-    return values.pop()
+    if len(values) == 1:
+        return values.pop()
+    # "8 GB 256 GB", "12 GB RAM 512 GB": telefon/tablet/laptop başlıklarında
+    # küçük değer(ler) RAM'dir. Eskiden belirsiz sayılıp None dönüyordu ve
+    # aynı mağazanın 128 GB ile 256 GB modelleri tek ürün gibi birleşiyordu.
+    big = [v for v in values if v >= 32]
+    small = [v for v in values if v <= 24]
+    if len(big) == 1 and len(big) + len(small) == len(values):
+        return big[0]
+    return None
 
 
 def has_capacity_conflict(source_title: str, candidate_title: str) -> bool:

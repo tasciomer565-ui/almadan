@@ -86,6 +86,10 @@ BRANDS: dict[str, dict[str, Any]] = {
 def _norm(text: str) -> str:
     text = normalize_turkish(text or "")
     # "S24+" / "iPhone 15 +" ayri bir urun (Plus); "+" varyant kelimesine cevrilir.
+    # "GPS + Cellular", "Sim + eSIM" gibi iki yanı boşluklu "+" bağlaçtır,
+    # varyant değil: önce onu kaldır (Apple Watch Series 10 GPS + Cellular
+    # "plus" sanılıp eleniyordu).
+    text = re.sub(r"\s\+\s+(?=[a-z])", " ", text)
     text = re.sub(r"(?<=[a-z0-9])\s?\+", " plus", text)
     return re.sub(r"\s+", " ", text).strip()
 
