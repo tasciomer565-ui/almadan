@@ -3763,6 +3763,52 @@ def _fresh_multi_store_cache(query: str) -> list[dict] | None:
         return None
 
 
+OUTLIER_HIGH_FACTOR = 10.0
+OUTLIER_LOW_FACTOR = 0.10
+
+
+def reject_price_outliers(products: list[dict]) -> list[dict]:
+    """Absürt veya grubun medyanından aşırı sapan fiyatları ayıklar.
+
+    - 0.5 TL altı / 5.000.000 TL üstü fiyatlar her zaman atılır.
+    - 4+ fiyatlı grupta medyanın 10 katından pahalı ürün atılır (eski+yeni
+      fiyat birleşmesi veya toptan koli gibi karşılaştırılamaz kayıt).
+    - 5+ fiyatlı grupta medyanın %10'undan ucuz ürün atılır (aksesuar,
+      numune, yanlış ayrıştırılmış kuruş).
+    - Satış fiyatının 20 katından büyük "eski fiyat" geçersiz sayılır.
+    Fiyatı 0 olan (stok dışı / fiyatsız) kayıtlara dokunulmaz.
+    """
+    from app.price_utils import MAX_SANE_PRICE, MIN_SANE_PRICE
+
+    kept: list[dict] = []
+    for p in products:
+        price = p.get("price")
+        if isinstance(price, (int, float)) and price > 0:
+            if price < MIN_SANE_PRICE or price > MAX_SANE_PRICE:
+                continue
+            orig = p.get("original_price")
+            if isinstance(orig, (int, float)) and (orig > price * 20 or orig > MAX_SANE_PRICE):
+                p["original_price"] = None
+        kept.append(p)
+    prices = sorted(p["price"] for p in kept if isinstance(p.get("price"), (int, float)) and p["price"] > 0)
+    n = len(prices)
+    if n < 4:
+        return kept
+    median = prices[n // 2] if n % 2 else (prices[n // 2 - 1] + prices[n // 2]) / 2.0
+    if median <= 0:
+        return kept
+    out = []
+    for p in kept:
+        price = p.get("price")
+        if isinstance(price, (int, float)) and price > 0:
+            if price > median * OUTLIER_HIGH_FACTOR:
+                continue
+            if n >= 5 and price < median * OUTLIER_LOW_FACTOR:
+                continue
+        out.append(p)
+    return out
+
+
 def postprocess_search_products(query: str, all_products: list) -> list[dict]:
     """Ham tarama/cache sonucunu kullaniciya (ve /fiyat sayfasina) gosterilen
     listeye cevirir: alaka/marka filtresi, dedup, magaza cesitliligi, limit,
@@ -3800,6 +3846,10 @@ def postprocess_search_products(query: str, all_products: list) -> list[dict]:
         p.setdefault("url", "")
         if p["title"]:
             p["title"] = _clean_scraped_title(p["title"])
+
+    # 4b. Fiyat aykırı değer kalkanı (audit #2): absürt/birleşmiş fiyatlar
+    # (orn. Evidea "1.019.991.799 TL") listeye, medyana ve JSON-LD'ye girmesin.
+    all_products = reject_price_outliers(all_products)
 
     # 5. Filter out accessory/irrelevant products (like cloth, case, cables)
     filtered_products = [p for p in all_products if is_logical_product(corrected_query, p["title"])]

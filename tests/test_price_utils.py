@@ -79,3 +79,39 @@ def test_generic_store_parser_thousands():
     soup = BeautifulSoup('<span class="price">1.299,90 TL</span>', "html.parser")
     from app.comparator import parse_price as cp
     assert cp(soup.get_text(" ", strip=True)) == pytest.approx(1299.90)
+
+
+def test_reject_price_outliers():
+    from app.comparator import reject_price_outliers
+    items = [{"title": f"Gri kaşık {i}", "price": pr, "original_price": None}
+             for i, pr in enumerate([1799, 1699, 1699, 1999, 1019991799.0, 2.0])]
+    out = reject_price_outliers(items)
+    prices = [p["price"] for p in out]
+    assert 1019991799.0 not in prices
+    assert 2.0 not in prices
+    assert len(prices) == 4
+
+
+def test_reject_outliers_keeps_small_groups_and_zero_prices():
+    from app.comparator import reject_price_outliers
+    items = [{"price": 100}, {"price": 5000}, {"price": 0}]
+    assert len(reject_price_outliers(items)) == 3
+
+
+def test_absurd_original_price_dropped():
+    from app.comparator import reject_price_outliers
+    out = reject_price_outliers([{"price": 100, "original_price": 99999}])
+    assert out[0]["original_price"] is None
+
+
+def test_postprocess_drops_concatenated_price():
+    from app.comparator import postprocess_search_products
+    raw = [
+        {"title": "Evidea Gri Kaşık 6'lı", "price": 1019991799.0, "source": "evidea", "url": "https://evidea.com/a"},
+        {"title": "Karaca Gri Kaşık 6'lı", "price": 1799.0, "source": "karaca", "url": "https://karaca.com/b"},
+        {"title": "English Home Gri Kaşık 6'lı", "price": 1699.0, "source": "englishhome", "url": "https://englishhome.com/c"},
+        {"title": "Paşabahçe Gri Kaşık 6'lı", "price": 1599.0, "source": "pasabahce", "url": "https://pasabahce.com/d"},
+        {"title": "Madame Coco Gri Kaşık 6'lı", "price": 1499.0, "source": "madamecoco", "url": "https://madamecoco.com/e"},
+    ]
+    out = postprocess_search_products("gri kaşık", raw)
+    assert out and max(p["price"] for p in out) < 10000

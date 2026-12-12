@@ -218,6 +218,13 @@ def cache_set(cache_key: str, query: str, category: str, products: list[dict],
     global LAST_SET_DIAG
     import time as _time
 
+    # Aykırı/absürt fiyatlar cache'e (ve oradan /fiyat sayfalarına) yazılmasın.
+    try:
+        from app.comparator import reject_price_outliers
+        products = reject_price_outliers([p for p in products if isinstance(p, dict)])
+    except Exception as exc:  # pragma: no cover - savunma amaçlı
+        logger.warning("cache_set outlier filtresi atlandi: %s", exc)
+
     # Write to local in-memory hot cache
     try:
         _HOT_CACHE[cache_key] = (products, _time.monotonic() + _HOT_CACHE_TTL)
