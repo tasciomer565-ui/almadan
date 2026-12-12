@@ -581,7 +581,7 @@ function persistQuantumState() {
     isGlobalActive: globalCheckbox ? globalCheckbox.checked : false
   };
   localStorage.setItem("almadan_state", JSON.stringify(data));
-  console.log("Kuantum Hafıza: Durum kaydedildi.", data);
+  console.debug("Durum kaydedildi.", data);
 }
 
 async function initializeAlmadanApp() {
@@ -1060,7 +1060,7 @@ async function sendPhoneVerificationCode(phone) {
 async function confirmPhoneVerification(phone) {
   const code = document.getElementById("phoneVerifyCode")?.value.trim();
   if (!code || code.length !== 6) {
-    showToast("Lütfen 6 haneli kodu girin.");
+    showToast("6 haneli kodu gir.");
     return;
   }
   try {
@@ -1240,7 +1240,7 @@ function normalizePhoneNumber(raw) {
 async function sendSmsCode() {
   const rawPhone = document.getElementById("authSmsPhone")?.value.trim();
   if (!rawPhone || rawPhone.replace(/\D/g, "").length < 10) {
-    showAuthError("Lütfen geçerli bir telefon numarası girin.");
+    showAuthError("Geçerli bir telefon numarası gir.");
     return;
   }
   const phone = normalizePhoneNumber(rawPhone);
@@ -1270,7 +1270,7 @@ async function verifySmsCode() {
   const code = document.getElementById("authSmsCode")?.value.trim();
 
   if (!rawPhone || !code || code.length !== 6) {
-    showAuthError("Lütfen 6 haneli doğrulama kodunu girin.");
+    showAuthError("6 haneli doğrulama kodunu gir.");
     return;
   }
   const phone = normalizePhoneNumber(rawPhone);
@@ -2432,7 +2432,7 @@ async function parseProduct(event) {
           await new Promise(resolve => setTimeout(resolve, 600));
           showSearchResults({ products: [], query: val });
         } else {
-          showToast("Bağlantı hatası. Lütfen tekrar deneyin.");
+          showToast("Bağlantı hatası. Lütfen tekrar dene.");
         }
       } finally {
         clearTimeout(t1);
@@ -3722,7 +3722,7 @@ async function findAlternativeSellers(parsed) {
           fakeDiscountWarning = `
             <div style="margin-bottom: 12px; padding: 10px; border-radius: 6px; background: rgba(255, 60, 60, 0.1); border: 1px solid rgba(255, 60, 60, 0.3); color: #ff6b6b; font-size: 13px;">
               <strong style="display:flex; align-items:center; gap:4px;"><i data-lucide="alert-triangle" style="width:14px;height:14px;"></i> Sahte İndirim Tespit Edildi!</strong>
-              <div style="margin-top:4px; opacity:0.9;">Mağaza ürünün ₺${parsed.original_price.toFixed(2)} değerinden düştüğünü iddia ediyor, ancak piyasa ortalaması zaten ₺${avgPrice.toFixed(2)} seviyesinde.</div>
+              <div style="margin-top:4px; opacity:0.9;">Mağaza ürünün ${currency.format(parsed.original_price)} değerinden düştüğünü iddia ediyor, ancak piyasa ortalaması zaten ${currency.format(avgPrice)} seviyesinde.</div>
             </div>
           `;
         }
@@ -3737,7 +3737,7 @@ async function findAlternativeSellers(parsed) {
 
     let html = urlAnalysisHtml + fakeDiscountWarning + `
       <div style="font-size:11px;font-weight:700;color:var(--ink-2);margin-bottom:8px;letter-spacing:.5px;text-transform:uppercase;">
-        ${alts.length} Mağaza Karşılaştırması ${maxPrice2 > minPrice2 + 1 ? `· <span style="color:#287a50;">₺${(maxPrice2-minPrice2).toFixed(2)} tasarruf mümkün</span>` : ""}
+        ${alts.length} Mağaza Karşılaştırması ${maxPrice2 > minPrice2 + 1 ? `· <span style="color:#287a50;">${currency.format((maxPrice2-minPrice2))} tasarruf mümkün</span>` : ""}
       </div>
       <div style="display:flex;flex-direction:column;gap:7px;">`;
 
@@ -3756,8 +3756,8 @@ async function findAlternativeSellers(parsed) {
 
       const badgesHtml = badges.length > 0 ? `<div style="display:flex;gap:3px;flex-wrap:wrap;margin-top:3px;">${badges.join("")}</div>` : "";
 
-      let finalPrice = `₺${a.price.toFixed(2)}`;
-      let oldPriceDisplay = a.original_price && a.original_price > a.price ? `<span style="font-size:10px;color:var(--ink-2);text-decoration:line-through;margin-left:4px;">₺${a.original_price.toFixed(2)}</span>` : "";
+      let finalPrice = `${currency.format(a.price)}`;
+      let oldPriceDisplay = a.original_price && a.original_price > a.price ? `<span style="font-size:10px;color:var(--ink-2);text-decoration:line-through;margin-left:4px;">${currency.format(a.original_price)}</span>` : "";
 
       html += `
         <div class="alt-seller-card" onclick="selectAlternativeSeller(this)" data-alt='${altJson}'
@@ -4397,7 +4397,7 @@ window.submitProductReview = async function(productId) {
       body: JSON.stringify({ rating: parseInt(ratingInput.value, 10) || 5, comment: comment })
     });
     commentInput.value = "";
-    showToast("Yorumunuz eklendi!");
+    showToast("Yorumun eklendi!");
     loadProductReviews(productId);
   } catch (e) {
     showToast(e.message || "Yorum eklenirken hata oluştu.");
@@ -5106,8 +5106,8 @@ async function startLiveBarcodeScanner() {
   try {
     await ensureHtml5Qrcode();
   } catch {
-    updateBarcodeScanStatus("Kamera tarayici kutuphanesi yuklenemedi.");
-    showToast("Barkod tarayici yuklenemedi. Internet baglantisini kontrol edin.");
+    updateBarcodeScanStatus("Kamera tarayıcı kütüphanesi yüklenemedi.");
+    showToast("Barkod tarayıcı yüklenemedi. İnternet bağlantını kontrol et.");
     document.getElementById("barcodeFallbackArea")?.classList.remove("hidden");
     return;
   }
@@ -5147,26 +5147,26 @@ async function startLiveBarcodeScanner() {
         if (liveBarcodeScanLocked || code === lastLiveBarcode || !validLen) return;
         liveBarcodeScanLocked = true;
         lastLiveBarcode = code;
-        updateBarcodeScanStatus(`${code} yakalandi. Urun sorgulaniyor...`);
+        updateBarcodeScanStatus(`${code} okundu. Ürün sorgulanıyor...`);
         await stopLiveBarcodeScanner();
         await lookupAndAddBarcode(code);
       },
       () => {},
     );
     liveBarcodeScannerRunning = true;
-    updateBarcodeScanStatus("Barkodu cercevenin icine hizalayin.");
+    updateBarcodeScanStatus("Barkodu çerçevenin içine hizala.");
   } catch (error) {
     liveBarcodeScannerRunning = false;
     liveBarcodeScanLocked = false;
-    updateBarcodeScanStatus("Kamera baslatilamadi.");
-    showToast(`Kamera acilamadi: ${escapeHtml(String(error.message || error))}`);
+    updateBarcodeScanStatus("Kamera başlatılamadı.");
+    showToast(`Kamera açılamadı: ${escapeHtml(String(error.message || error))}`);
     document.getElementById("barcodeFallbackArea")?.classList.remove("hidden");
   }
 }
 
 async function stopLiveBarcodeScanner() {
   if (!liveBarcodeScanner || !liveBarcodeScannerRunning) {
-    updateBarcodeScanStatus("Tarayici durduruldu.");
+    updateBarcodeScanStatus("Tarayıcı durduruldu.");
     return;
   }
   try {
@@ -5176,14 +5176,14 @@ async function stopLiveBarcodeScanner() {
     console.warn("Barkod kamerasi durdurulamadi:", error);
   } finally {
     liveBarcodeScannerRunning = false;
-    updateBarcodeScanStatus("Tarayici durduruldu.");
+    updateBarcodeScanStatus("Tarayıcı durduruldu.");
   }
 }
 
 async function runBarcodeScan() {
   const code = document.getElementById("barcodeSelector").value;
   if (!code) {
-    showToast("Lütfen bir barkod seçin.");
+    showToast("Bir barkod seç.");
     return;
   }
 
@@ -5199,7 +5199,7 @@ async function lookupAndAddBarcode(code) {
   }
 
   updateBarcodeScanStatus("Ürün sorgulanıyor...");
-  showToast("Barkod taraniyor...");
+  showToast("Barkod taranıyor...");
 
   let res;
   try {
@@ -5344,7 +5344,7 @@ function resolveClarificationSearch(query, category) {
 
   api(searchUrl, { signal: null })
     .then(results => showSearchResults(results))
-    .catch(() => showToast("Arama başarısız, lütfen tekrar deneyin."))
+    .catch(() => showToast("Arama başarısız, lütfen tekrar dene."))
     .finally(() => { if (overlay) overlay.style.display = "none"; });
 }
 
@@ -5367,7 +5367,7 @@ function triggerCategorySearch(query, category) {
 
   api(searchUrl, { signal: null })
     .then(results => showSearchResults(results))
-    .catch(() => showToast("Arama başarısız, lütfen tekrar deneyin."))
+    .catch(() => showToast("Arama başarısız, lütfen tekrar dene."))
     .finally(() => { if (overlay) overlay.style.display = "none"; });
 }
 
@@ -5642,7 +5642,7 @@ function renderReceiptReview() {
   panel.classList.remove("hidden");
   panel.innerHTML = `
     <div class="receipt-success-card">
-      <strong>Fiş Okundu — Bilgileri Kontrol Edip Kaydedin (${itemsList.length} ürün)</strong>
+      <strong>Fiş Okundu — Bilgileri Kontrol Edip Kaydet (${itemsList.length} ürün)</strong>
     </div>
     <div class="receipt-review-meta">
       <label>Mağaza
@@ -6057,7 +6057,7 @@ function renderBackendOptimization(result, mode) {
     const option = result.single_store;
     const distVal = result.store_distances ? result.store_distances[option.store] : undefined;
     const distanceText = distVal !== undefined && state.userLocation !== "default"
-      ? `<span style="font-size: 11px; font-weight: 700; color: var(--muted); margin-left: 6px;">(${distVal >= 1 ? `${distVal.toFixed(2)} km` : `${Math.round(distVal * 1000)} m`})</span>`
+      ? `<span style="font-size: 11px; font-weight: 700; color: var(--muted); margin-left: 6px;">(${distVal >= 1 ? `${distVal.toLocaleString("tr-TR", { maximumFractionDigits: 1 })} km` : `${Math.round(distVal * 1000)} m`})</span>`
       : "";
 
     resultsDiv.innerHTML = `
@@ -6105,7 +6105,7 @@ function renderBackendOptimization(result, mode) {
       ${split.stores.map(group => {
         const distVal = result.store_distances ? result.store_distances[group.store] : undefined;
         const distanceText = distVal !== undefined && state.userLocation !== "default"
-          ? `<span style="font-size: 11px; font-weight: 700; color: var(--muted); margin-left: 6px;">(${distVal >= 1 ? `${distVal.toFixed(2)} km` : `${Math.round(distVal * 1000)} m`})</span>`
+          ? `<span style="font-size: 11px; font-weight: 700; color: var(--muted); margin-left: 6px;">(${distVal >= 1 ? `${distVal.toLocaleString("tr-TR", { maximumFractionDigits: 1 })} km` : `${Math.round(distVal * 1000)} m`})</span>`
           : "";
         return `
           <div class="opt-store-card" style="padding:14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface, #fff);">
@@ -6270,7 +6270,7 @@ async function renderCart() {
         } catch (error) {
           clearTimeout(timeoutId);
           console.warn("Sepet optimizasyonu başarısız veya zaman aşımına uğradı:", error);
-          resultsDiv.innerHTML = `<p class="empty-text">Canlı fiyat servisine şu an ulaşılamadı. Lütfen birkaç saniye sonra tekrar deneyin.</p>`;
+          resultsDiv.innerHTML = `<p class="empty-text">Canlı fiyat servisine şu an ulaşılamadı. Birkaç saniye sonra tekrar dene.</p>`;
         } finally {
           clearTimeout(t1);
           if (overlay) overlay.style.display = "none";
@@ -6551,7 +6551,7 @@ function leaveSharedList() {
 
 async function shareCartList() {
   if (state.cart.length === 0) {
-    showToast("Sepetiniz boş, paylaşmak için önce ürün ekleyin.");
+    showToast("Sepetin boş, paylaşmak için önce ürün ekle.");
     return;
   }
 
@@ -6753,7 +6753,7 @@ function startVoiceSearch() {
   };
 
   recognition.onerror = (event) => {
-    showToast("Ses tanınamadı. Lütfen tekrar deneyin.");
+    showToast("Ses tanınamadı. Lütfen tekrar dene.");
   };
 
   recognition.onend = () => {
@@ -6857,7 +6857,7 @@ function showSizeSelectorDialog(itemName) {
   content.innerHTML = `
     <h3 style="margin-bottom: 12px; font-weight: 700; color: var(--ink);">Ebat/Miktar Seçin</h3>
     <p style="color: var(--muted); font-size: 13px; margin-bottom: 16px;">
-      "${escapeHtml(itemName)}" için daha doğru birim fiyat karşılaştırması yapılabilmesi için bir ebat seçin:
+      "${escapeHtml(itemName)}" için daha doğru birim fiyat karşılaştırması yapabilmemiz için bir ebat seç:
     </p>
 
     <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px;">
@@ -7479,7 +7479,7 @@ async function _startMainScanner() {
     );
     _mainScannerRunning = true;
     if (statusEl) {
-      statusEl.textContent = "Barkodu kamera çerçevesine hizalayın veya aşağıdan numara girin.";
+      statusEl.textContent = "Barkodu kamera çerçevesine hizala veya aşağıdan numarayı gir.";
     }
   } catch (e) {
     if (statusEl) {
@@ -7492,7 +7492,7 @@ window.submitMainManualBarcode = async function() {
   const input = document.getElementById("mainManualBarcodeInput");
   const raw = String(input?.value || "").replace(/\D/g, "");
   if (![8, 12, 13, 14].includes(raw.length)) {
-    showToast("Lütfen 8, 12 veya 13 haneli geçerli bir barkod numarası girin.");
+    showToast("8, 12 veya 13 haneli geçerli bir barkod numarası gir.");
     input?.focus();
     return;
   }
@@ -7830,7 +7830,7 @@ function renderSellerResults() {
   const savings = maxPrice - minPrice;
   if (hint) {
     hint.innerHTML = savings > 1
-      ? `💰 En pahalı satıcıya göre <b style="color:#287a50;">₺${savings.toFixed(2)}</b> tasarruf edebilirsin!`
+      ? `💰 En pahalı satıcıya göre <b style="color:#287a50;">${currency.format(savings)}</b> tasarruf edebilirsin!`
       : "Bir mağaza seçip takibe alarak fiyat düşüşlerini takip et.";
   }
 
@@ -7849,7 +7849,7 @@ function renderSellerTable(alts, maxPrice) {
     rows += `
       <tr onclick="selectSellerAndProceed(this)" data-seller='${escapedJson}' style="cursor:pointer; border-bottom:1px solid var(--line); ${isCheapest ? 'background:rgba(40,122,80,.06);' : ''}">
         <td style="padding:8px 10px; font-weight:700; color:${brand.color};"><span style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">${escapeHtml(brand.name)}${isCheapest ? ' <span style="white-space:nowrap; font-size:9px; background:#287a50; color:#fff; padding:2px 6px; border-radius:4px; font-weight:800;">EN UCUZ</span>' : ''}</span></td>
-        <td style="padding:8px 10px; font-weight:800; color:var(--ink);">₺${a.price.toFixed(2)}</td>
+        <td style="padding:8px 10px; font-weight:800; color:var(--ink);">${currency.format(a.price)}</td>
         <td style="padding:8px 10px; font-size:12px; color:${info.out_of_stock ? '#c62828' : 'var(--ink-2)'};">${stockLabel}</td>
         <td style="padding:8px 10px; font-size:12px; color:${info.fast_delivery ? '#ef6c00' : 'var(--ink-2)'};">${deliveryLabel}</td>
         <td style="padding:8px 10px; font-size:11px; color:var(--ink-2);">${escapeHtml(formatFreshnessLabel(a))}</td>
@@ -7994,7 +7994,7 @@ async function loadRecommendations() {
     }
 
     grid.innerHTML = items.map(p => {
-      const priceStr = p.price ? `₺${p.price.toFixed(2)}` : "Fiyat bulunamadı";
+      const priceStr = p.price ? `${currency.format(p.price)}` : "Fiyat bulunamadı";
       const escapedTitle = (p.product_title || "").replace(/'/g, "&#39;");
       const storeLabel = p.store ? p.store.toUpperCase() : "MAĞAZA";
       const q = encodeURIComponent(p.product_title);
@@ -8172,7 +8172,7 @@ function shareProductWhatsApp(parsedOrProduct) {
   if (!parsedOrProduct) return;
   const title = parsedOrProduct.title || parsedOrProduct.product_title || "";
   const priceVal = parsedOrProduct.price ?? parsedOrProduct.current_price;
-  const price = priceVal ? `₺${Number(priceVal).toFixed(2)}` : "Fiyat belirtilmedi";
+  const price = priceVal ? `${currency.format(Number(priceVal))}` : "Fiyat belirtilmedi";
   const store = parsedOrProduct.source ? parsedOrProduct.source.toUpperCase() : "MAĞAZA";
   const url = window.location.origin + `/?q=${encodeURIComponent(title)}&auto=1&utm_source=whatsapp&utm_medium=share`;
   const text = `Kanka, Almadan'da aradığın ürünü buldum! 🚀\n\n📦 *${title}*\n🏪 Mağaza: ${store}\n💵 En Ucuz Fiyat: ${price}\n\nDetaylar ve karşılaştırma için tıkla:\n🔗 ${url}`;
@@ -8218,8 +8218,8 @@ async function renderPriceHistoryChart(productKey) {
           ? new Intl.DateTimeFormat("tr-TR", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(lowest.seen_at))
           : "";
         lowestInfo.textContent = dateLabel
-          ? `📉 Geçmişte en ucuz: ₺${lowest.price.toFixed(2)} (${dateLabel})`
-          : `📉 Geçmişte en ucuz: ₺${lowest.price.toFixed(2)}`;
+          ? `📉 Geçmişte en ucuz: ${currency.format(lowest.price)} (${dateLabel})`
+          : `📉 Geçmişte en ucuz: ${currency.format(lowest.price)}`;
       } else {
         lowestInfo.textContent = "";
       }
@@ -8263,7 +8263,7 @@ async function renderPriceHistoryChart(productKey) {
           tooltip: {
             callbacks: {
               label: function(context) {
-                return `₺${context.parsed.y.toFixed(2)}`;
+                return `${currency.format(context.parsed.y)}`;
               }
             }
           }

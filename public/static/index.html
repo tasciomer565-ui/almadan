@@ -198,7 +198,7 @@
   <body>
     <header class="topbar">
       <a class="brand" href="/" aria-label="Almadan ana sayfa">
-        <span class="brand-mark">A</span>
+        <span class="brand-mark" aria-hidden="true">A</span>
         <span>almadan</span>
       </a>
       <nav class="desktop-nav" aria-label="Ana menü">
@@ -290,7 +290,7 @@
             <div id="mainHtml5QrReader" style="width:100%;max-width:420px;margin:0 auto;border-radius:10px;overflow:hidden;"></div>
             <p id="mainBarcodeStatusText" style="font-size:12px;color:var(--ink-2);text-align:center;margin:8px 0 6px;font-weight:600;">Kamera başlatılıyor… İzin verilmezse aşağıdan fotoğraf yükleyebilir veya barkod numarası girebilirsiniz.</p>
             <div style="display:flex;gap:8px;max-width:420px;margin:8px auto 0;">
-              <input id="mainManualBarcodeInput" type="text" inputmode="numeric" placeholder="8, 12 veya 13 haneli barkod girin (Örn: 8690632085013)" style="flex:1;min-height:38px;padding:0 12px;border:1px solid var(--line);border-radius:8px;font-size:13px;background:var(--surface,#fff);color:var(--ink);">
+              <input id="mainManualBarcodeInput" type="text" inputmode="numeric" placeholder="8, 12 veya 13 haneli barkodu gir (Örn: 8690632085013)" style="flex:1;min-height:38px;padding:0 12px;border:1px solid var(--line);border-radius:8px;font-size:13px;background:var(--surface,#fff);color:var(--ink);">
               <button type="button" class="primary-button" style="min-height:38px;padding:0 14px;font-size:12.5px;border-radius:8px;width:auto;" onclick="submitMainManualBarcode()">Barkodu Ara</button>
             </div>
             <div style="display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:10px;">
@@ -327,8 +327,8 @@
           <!-- Sağ Kolon: Editoryal Örnek Fiyat Analizi Kartı -->
           <aside class="hero-intelligence-card" aria-label="Örnek Fiyat Analizi">
             <div class="intel-card-header">
-              <span class="intel-badge">Örnek Fiyat Analizi</span>
-              <span class="intel-store-count">4 satıcı kıyaslandı</span>
+              <span class="intel-badge">Örnek Görünüm</span>
+              <span class="intel-store-count">Rakamlar temsilîdir</span>
             </div>
             <div class="intel-preview-box">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
@@ -351,7 +351,7 @@
                 </div>
               </div>
               <button type="button" onclick="window.__almadanLoadApp().then(()=>runTextProductSearch('Philips Airfryer XXL'))" class="intel-try-btn">
-                Canlı karşılaştırmayı gör →
+                Güncel fiyatları canlı karşılaştır →
               </button>
             </div>
             <div class="intel-pillars">
@@ -382,7 +382,7 @@
 
           <div class="supported-stores-container">
             <button type="button" class="supported-stores-toggle" onclick="toggleSupportedStores()" aria-expanded="false" aria-controls="supportedStoresPanel">
-              <span>Kampanyalarını Takip Edebildiğin Mağazalar</span>
+              <span>Fiyatlarını Karşılaştırdığımız Mağazalar</span>
               <i data-lucide="chevron-down"></i>
             </button>
             <div id="supportedStoresPanel" class="supported-stores-panel">
@@ -390,37 +390,37 @@
                 <div class="supported-stores-cat">
                   <h2>Gıda &amp; Süpermarket</h2>
                   <div class="supported-stores-list">
-                    <span>BİM</span><span class="store-soon">A101</span><span>ŞOK</span><span>Migros</span><span>5M Migros</span><span>Migros Jet</span><span>CarrefourSA</span><span>CarrefourSA Gurme</span><span>Tarım Kredi</span><span class="store-soon">FİLE</span><span class="store-soon">Macrocenter</span><span class="store-soon">Happy Center</span><span class="store-soon">Onur Market</span><span class="store-soon">Mopaş</span><span class="store-soon">Hakmar</span><span class="store-soon">Çağrı Market</span><span>Bizim Toptan</span><span>Metro</span><span>Seç Market</span><span>Hakmar Ekspres</span>
+                    <span>BİM</span><span>ŞOK</span><span>Migros</span><span>5M Migros</span><span>Migros Jet</span><span>CarrefourSA</span><span>CarrefourSA Gurme</span><span>Tarım Kredi</span><span>Bizim Toptan</span><span>Metro</span><span>Seç Market</span><span>Hakmar Ekspres</span>
                   </div>
                 </div>
                 <div class="supported-stores-cat">
                   <h2>Teknoloji &amp; Elektronik</h2>
                   <div class="supported-stores-list">
-                    <span>Teknosa</span><span>MediaMarkt</span><span>Vatan Bilgisayar</span><span class="store-soon">Troy</span><span class="store-soon">Gürgençler</span><span class="store-soon">Pozitif Teknoloji</span><span class="store-soon">Samsung</span><span>Huawei</span><span>Mi Store</span><span class="store-soon">Evkur</span><span class="store-soon">Çetmen</span><span class="store-soon">Yiğit AVM</span><span class="store-soon">Özşanal</span><span>İtopya</span>
+                    <span>Teknosa</span><span>MediaMarkt</span><span>Vatan Bilgisayar</span><span>Huawei</span><span>Mi Store</span><span>İtopya</span>
                   </div>
                 </div>
                 <div class="supported-stores-cat">
                   <h2>Kozmetik &amp; Kişisel Bakım</h2>
                   <div class="supported-stores-list">
-                    <span>Gratis</span><span>Watsons</span><span>Rossmann</span><span class="store-soon">Eve Shop</span><span>Sephora</span><span class="store-soon">Sevil</span><span class="store-soon">Yves Rocher</span><span>Flormar</span><span>Golden Rose</span><span class="store-soon">MAC</span><span class="store-soon">Kiko Milano</span>
+                    <span>Gratis</span><span>Watsons</span><span>Rossmann</span><span>Sephora</span><span>Flormar</span><span>Golden Rose</span>
                   </div>
                 </div>
                 <div class="supported-stores-cat">
                   <h2>Giyim, Ayakkabı &amp; Moda</h2>
                   <div class="supported-stores-list">
-                    <span>LC Waikiki</span><span class="store-soon">DeFacto</span><span class="store-soon">Koton</span><span>Mavi</span><span class="store-soon">LTB</span><span class="store-soon">Colin's</span><span>Boyner</span><span class="store-soon">Özdilek</span><span class="store-soon">Beymen</span><span>Vakko</span><span>Altınyıldız</span><span class="store-soon">Kiğılı</span><span>Sarar</span><span class="store-soon">Süvari</span><span class="store-soon">Hatemoğlu</span><span class="store-soon">Tudors</span><span class="store-soon">İpekyol</span><span>Twist</span><span class="store-soon">Machka</span><span>Penti</span><span>Zara</span><span>Bershka</span><span class="store-soon">Pull&amp;Bear</span><span class="store-soon">Stradivarius</span><span class="store-soon">Massimo Dutti</span><span>H&amp;M</span><span>Mango</span><span>FLO</span><span class="store-soon">In Street</span><span class="store-soon">Deichmann</span><span class="store-soon">Ayakkabı Dünyası</span><span class="store-soon">SuperStep</span><span>Sportive</span><span>Decathlon</span>
+                    <span>LC Waikiki</span><span>Mavi</span><span>Boyner</span><span>Vakko</span><span>Altınyıldız</span><span>Sarar</span><span>Twist</span><span>Penti</span><span>Zara</span><span>Bershka</span><span>H&amp;M</span><span>Mango</span><span>FLO</span><span>Sportive</span><span>Decathlon</span>
                   </div>
                 </div>
                 <div class="supported-stores-cat">
                   <h2>Sağlık &amp; Anne-Bebek</h2>
                   <div class="supported-stores-list">
-                    <span class="store-soon">Atasun Optik</span><span class="store-soon">Opmar Optik</span><span class="store-soon">Elegance Optik</span><span class="store-soon">Mert Optik</span><span>Ebebek</span><span class="store-soon">Babymall</span><span class="store-soon">Joker</span><span class="store-soon">GNC</span>
+                    <span>Ebebek</span>
                   </div>
                 </div>
                 <div class="supported-stores-cat">
                   <h2>Züccaciye, Ev &amp; Yapı Market</h2>
                   <div class="supported-stores-list">
-                    <span>Karaca</span><span class="store-soon">Paşabahçe</span><span class="store-soon">Bernardo</span><span class="store-soon">Jumbo</span><span>Korkmaz</span><span>Schafer</span><span class="store-soon">Porland</span><span class="store-soon">Hisar</span><span>English Home</span><span>Madame Coco</span><span class="store-soon">Linens</span><span class="store-soon">Bella Maison</span><span class="store-soon">Karaca Home</span><span class="store-soon">IKEA</span><span>Koçtaş</span><span class="store-soon">Koçtaş Fix</span><span>Bauhaus</span><span class="store-soon">Tekzen</span>
+                    <span>Karaca</span><span>Korkmaz</span><span>Schafer</span><span>English Home</span><span>Madame Coco</span><span>Koçtaş</span><span>Bauhaus</span>
                   </div>
                 </div>
                 <div class="supported-stores-cat">
@@ -543,7 +543,7 @@
       <section class="content-section hidden" id="trackingView">
         <div class="page-guide">
           <i data-lucide="bell"></i>
-          <span>Fiyatını takip etmek istediğiniz ürünleri buraya ekleyin. Fiyat düştüğünde bildirim alırsınız.</span>
+          <span>Fiyatını takip etmek istediğin ürünleri buraya ekle. Fiyat düştüğünde bildirim alırsın.</span>
         </div>
         <div class="section-heading">
           <div>
@@ -683,7 +683,7 @@
       <section class="content-section hidden" id="cartView">
         <div class="page-guide">
           <i data-lucide="shopping-cart"></i>
-          <span>Alışveriş listenizi oluşturun, barkod okutarak ürün ekleyin veya listeyi başkalarıyla paylaşın. Paylaşılan listeler gerçek zamanlı güncellenir.</span>
+          <span>Alışveriş listeni oluştur, barkod okutarak ürün ekle veya listeyi başkalarıyla paylaş. Paylaşılan listeler gerçek zamanlı güncellenir.</span>
         </div>
         <div class="section-heading">
           <div>
@@ -726,7 +726,7 @@
                     <div class="barcode-viewfinder" aria-hidden="true"></div>
                   </div>
                   <div class="barcode-scan-footer">
-                    <span id="barcodeScanStatus" class="barcode-scan-status">Kamera hazirlaniyor...</span>
+                    <span id="barcodeScanStatus" class="barcode-scan-status">Kamera hazırlanıyor...</span>
                     <button type="button" class="secondary-button" id="stopBarcodeScanBtn">Durdur</button>
                   </div>
                   <label class="scanner-upload">
@@ -1028,7 +1028,7 @@
               </div>
               <div>
                 <strong style="font-size: 15px; display: block; margin-bottom: 4px;">Barkod Okuma</strong>
-                <span style="font-size: 13px; color: var(--ink-light, #666);">Elinizdeki ürünün barkodunu kamerayla okutun — anında ürün bilgisi ve fiyat karşılaştırması.</span>
+                <span style="font-size: 13px; color: var(--ink-light, #666);">Elindeki ürünün barkodunu kamerayla okut — anında ürün bilgisi ve fiyat karşılaştırması.</span>
               </div>
             </div>
           </div>
