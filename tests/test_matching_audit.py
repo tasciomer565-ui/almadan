@@ -400,3 +400,13 @@ def test_outliers_use_unit_price_for_multipacks():
 def test_book_titles_detected_as_media(title, media):
     from app.comparator import is_media_product
     assert is_media_product({"title": title}) is media
+
+
+@pytest.mark.parametrize("query,title,ok", [
+    ("logitech mouse", "Logitech Speed Mini Oyuncu Mouse Pad 18 X 23 Cm", False),
+    ("mouse pad", "Logitech Oyuncu Mouse Pad 40 X 30 Cm", True),
+    ("xiaomi tablet", "Xiaomi Pad 6 Tablet 256 GB", True),
+])
+def test_mouse_pad_is_accessory(query, title, ok):
+    from app.comparator import is_logical_product
+    assert is_logical_product(query, title) is ok

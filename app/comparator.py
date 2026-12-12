@@ -1605,6 +1605,8 @@ def is_logical_product(query: str, product_title: str) -> bool:
         "temizleyici", "koruyucu", "kutusu", "çantası", "çanta",
         "kordonu", "kordon", "kılıfı", "askı aparatı", "temizleme mendili",
         "taşıyıcı", "taşıyıcısı", "vantuz",
+        "mouse pad", "mousepad", "mouse padi", "bileklik destekli pad",
+        "klavye kılıfı", "tuş takımı sticker",
     ]
     
     # Kelime sınırıyla: eskiden alt dize eşleşmesiydi -- "kapak" "kapaklı"
