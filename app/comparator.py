@@ -156,6 +156,77 @@ def _heuristic_price_card_scan(soup: "BeautifulSoup", source: str, base_url: str
     return results
 
 
+def _jsonld_products(soup: "BeautifulSoup", source: str, page_url: str = "") -> list[dict]:
+    """Sayfadaki JSON-LD'den ürünleri çıkarır: ItemList, @graph ve tekil/çoklu
+    Product blokları. Fiyat merkezi ayrıştırıcıdan geçer ("1.299,90" eskiden
+    float() ile okunamayıp ürün atlanıyordu)."""
+    from app.price_utils import parse_price_strict
+
+    def _iter_nodes(data):
+        if isinstance(data, list):
+            for d in data:
+                yield from _iter_nodes(d)
+            return
+        if not isinstance(data, dict):
+            return
+        if "@graph" in data:
+            yield from _iter_nodes(data["@graph"])
+        t = data.get("@type")
+        types = t if isinstance(t, list) else [t]
+        if "ItemList" in types:
+            for el in data.get("itemListElement", []) or []:
+                node = el.get("item", el) if isinstance(el, dict) else None
+                if isinstance(node, dict):
+                    yield node
+        elif "Product" in types:
+            yield data
+
+    out: list[dict] = []
+    seen: set[str] = set()
+    for script in soup.find_all("script", type="application/ld+json"):
+        try:
+            # strict=False: bazi magazalar (orn. madamecoco) JSON-LD icine
+            # kacissiz kontrol karakteri (ham newline/tab) gomuyor.
+            data = json.loads(script.string or script.get_text() or "{}", strict=False)
+        except Exception:
+            continue
+        for prod in _iter_nodes(data):
+            name = " ".join(str(prod.get("name") or "").split())
+            if not name:
+                continue
+            offers = prod.get("offers") or {}
+            if isinstance(offers, list):
+                offers = offers[0] if offers else {}
+            if not isinstance(offers, dict):
+                continue
+            raw_price = offers.get("price", offers.get("lowPrice"))
+            price = parse_price_strict(raw_price)
+            if not price:
+                continue
+            prod_url = prod.get("url") or offers.get("url") or ""
+            if prod_url and prod_url.startswith("/") and page_url:
+                prod_url = urllib.parse.urljoin(page_url, prod_url)
+            if not prod_url or prod_url in seen:
+                continue
+            seen.add(prod_url)
+            img = prod.get("image", "")
+            if isinstance(img, list):
+                img = img[0] if img else ""
+            if isinstance(img, dict):
+                img = img.get("url", "")
+            avail = str(offers.get("availability") or "").lower()
+            out.append({
+                "title": name, "price": price, "original_price": None,
+                "image_url": img, "source": source, "url": prod_url,
+                "labels": ["Önerilen"],
+                "extra_info": {"out_of_stock": "outofstock" in avail or "soldout" in avail},
+                "verified": True,  # JSON-LD -- mağazanın kendi yapılandırılmış verisi
+            })
+            if len(out) >= 12:
+                return out
+    return out
+
+
 def _scrape_jsonld_itemlist(url: str, source: str, render_js: bool = False, timeout: int = 10) -> list[dict]:
     """JSON-LD ItemList olan sayfalardan ürün çeker. ScrapingBee varsa proxy kullanır.
     JSON-LD bulunamazsa (modern JS-SPA'larda sık) fiyat-deseni sezgisel taramasına düşer."""
@@ -172,43 +243,7 @@ def _scrape_jsonld_itemlist(url: str, source: str, render_js: bool = False, time
     if not html:
         return []
     soup = BeautifulSoup(html, "html.parser")
-    results = []
-    for script in soup.find_all("script", type="application/ld+json"):
-        try:
-            # strict=False: bazi magazalar (orn. madamecoco) JSON-LD icine
-            # kacissiz kontrol karakteri (ham newline/tab) gomuyor -- spec
-            # disi ama Python'un strict modu bu yuzden tum bloğu reddediyor.
-            data = json.loads(script.string or "{}", strict=False)
-            if data.get("@type") != "ItemList":
-                continue
-            for item in data.get("itemListElement", [])[:10]:
-                prod = item.get("item", item)
-                name = prod.get("name", "")
-                if not name:
-                    continue
-                offers = prod.get("offers", {})
-                if isinstance(offers, list):
-                    offers = offers[0]
-                try:
-                    price = float(str(offers.get("price", 0)).replace(",", "."))
-                except Exception:
-                    continue
-                if price <= 0:
-                    continue
-                prod_url = prod.get("url", "")
-                img = prod.get("image", "")
-                if isinstance(img, list):
-                    img = img[0] if img else ""
-                results.append({
-                    "title": name, "price": price, "original_price": None,
-                    "image_url": img, "source": source, "url": prod_url,
-                    "labels": ["Önerilen"], "extra_info": {"out_of_stock": False},
-                    "verified": True,  # JSON-LD -- mağazanın kendi yapılandırılmış verisi
-                })
-            if results:
-                return results
-        except Exception:
-            continue
+    results = _jsonld_products(soup, source, url)
     if not results:
         try:
             results = _heuristic_price_card_scan(soup, source, url)
@@ -978,6 +1013,64 @@ _TITLE_SAFE_TRAILING_TOKENS = {
 }
 
 
+# Türkçe yerelde yanlış büyük/küçük harf dönüşümünden bozulan yaygın
+# kelimeler (audit #19): "DISNEY".lower() Türkçe kuralla "dısney" olur.
+_CASE_FIXES = {
+    "dısney": "Disney", "lılo": "Lilo", "stıtch": "Stitch", "mınecraft": "Minecraft",
+    "nıke": "Nike", "adıdas": "adidas", "prıma": "Prima", "phılıps": "Philips",
+    "nıvea": "Nivea", "sılver": "Silver", "whıte": "White", "pınk": "Pink",
+    "black": "Black", "blıss": "Bliss", "mını": "Mini", "maxı": "Maxi", "kıds": "Kids",
+    "classıc": "Classic", "orıgınal": "Original", "orıgınals": "Originals",
+    "edıtıon": "Edition", "lımıted": "Limited", "premıum": "Premium", "ıphone": "iPhone",
+    "ıpad": "iPad", "aırpods": "AirPods", "maırpods": "AirPods", "xıaomı": "Xiaomi",
+    "vıtamın": "Vitamin", "chıno": "Chino", "marvel": "Marvel", "spıderman": "Spiderman", "frozen": "Frozen",
+}
+_CASE_FIX_RE = re.compile(r"(?<![\wçğıöşü])(" + "|".join(map(re.escape, _CASE_FIXES)) + r")(?![\wçğıöşü])", re.I)
+
+
+_CAMEL_KEEP = {w.casefold() for w in (
+    "PlayStation", "MacBook", "AirPods", "AirTag", "SmartWatch", "PowerBank", "ThinkPad",
+    "IdeaPad", "ThinkBook", "TravelMate", "KitchenAid", "PowerShot", "SuperStep", "MagSafe",
+    "FaceTime", "WhatsApp", "YouTube", "OnePlus", "BabyLiss", "CoolMax", "DryFit", "AquaFresh",
+    "GoPro", "ZenBook", "VivoBook", "ProBook", "EliteBook", "PlayStation5", "SmartTV",
+    "PowerAde", "HomePod", "AppleCare", "SteelSeries", "HyperX", "ROGStrix", "RedMagic",
+    "SoundCore", "PowerCore", "LiveWire", "TurboFlex", "EcoBoost", "SilverCrest", "PureVac",
+    "Purevac", "MultiCooker", "AirFryer", "CrossFit", "FlexFit", "SoftTouch", "SuperFlex",
+    "BlackFriday", "TrueTone", "DualSense", "DualShock", "NutriBullet", "BioNatural",
+)}
+
+
+def sanitize_product_title(title: str) -> str:
+    """Mağaza HTML'inden gelen başlıkları normalize eder (audit #18, #19).
+
+    - fazla boşluk / görünmez karakterler
+    - yapışık kelimeler: "SportswearIndigo" → "Sportswear Indigo",
+      "Tişört%100" → "Tişört %100", "Dri-FITErkek" → "Dri-FIT Erkek"
+    - bozuk Türkçe büyük/küçük harf: "Dısney Lılo & Stıtch" → "Disney Lilo & Stitch",
+      "U.s. Polo Assn." → "U.S. Polo Assn.", "2'Li" → "2'li"
+    """
+    if not title:
+        return title
+    t = str(title).replace("\u00a0", " ").replace("\u200b", "").replace("\ufeff", "")
+    t = re.sub(r"\s+", " ", t).strip()
+    # küçük harf + Büyük harf yapışması: "SportswearIndigo". CamelCase marka/
+    # ürün adları (PlayStation, MacBook, SmartWatch...) korunur.
+    def _split_camel(m: "re.Match") -> str:
+        word = m.group(0)
+        if word.casefold() in _CAMEL_KEEP:
+            return word
+        return re.sub(r"(?<=[a-zçğıöşü]{5})(?=[A-ZÇĞİÖŞÜ][a-zçğıöşü]{2,})", " ", word)
+    t = re.sub(r"[A-Za-zÇĞİÖŞÜçğıöşü]+", _split_camel, t)
+    # tamamen büyük kısaltma + Kelime: "Dri-FITErkek" → "Dri-FIT Erkek"
+    t = re.sub(r"(?<=[A-ZÇĞİÖŞÜ]{3})(?=[A-ZÇĞİÖŞÜ][a-zçğıöşü]{2,})", " ", t)
+    # harf + % : "Tişört%100" → "Tişört %100"
+    t = re.sub(r"(?<=[A-Za-zçğıöşüÇĞİÖŞÜ])%(?=\d)", " %", t)
+    t = _CASE_FIX_RE.sub(lambda m: _CASE_FIXES[m.group(1).lower().replace("i̇", "i")] if m.group(1).lower() in _CASE_FIXES else m.group(1), t)
+    t = re.sub(r"\bU\.s\. Polo", "U.S. Polo", t)
+    t = re.sub(r"(\d)\s*'\s*(Li|Lı|Lu|Lü|LI|LU)\b", lambda m: f"{m.group(1)}'{m.group(2).lower().replace('ı', 'ı')}", t)
+    return re.sub(r"\s+", " ", t).strip()
+
+
 def _clean_scraped_title(title: str) -> str:
     """Kaynak mağazadan (n11 vb.) gelen, listeleme kartında kendi kırpma
     limitleriyle yarım kelimede kesilmiş başlıkları temizler (ör. "...İki A").
@@ -989,7 +1082,7 @@ def _clean_scraped_title(title: str) -> str:
     """
     if not title:
         return title
-    title = title.strip()
+    title = sanitize_product_title(title)
     tokens = title.split(" ")
     if len(tokens) > 1 and len(tokens[-1]) == 1 and tokens[-1].isalpha():
         # "Makarna 500 g" / "Su 5 L": sayidan sonra gelen tek harf olcu
@@ -2210,9 +2303,39 @@ def search_rossmann(query: str) -> list[dict]:
     return _scrape_jsonld_helper(query, "rossmann", "https://www.rossmann.com.tr/catalogsearch/result/?q={}", render_js=True, timeout=15)
 
 def search_supplementler(query: str) -> list[dict]:
-    """Supplementler.com — URL doğru, eski selector'lar sitenin güncel
-    yapısıyla eşleşmiyordu — paylaşılan sezgisel tarayıcıya geçirildi."""
-    return _scrape_jsonld_helper(query, "supplementler", "https://www.supplementler.com/search/?q={}", render_js=False, timeout=12)
+    """Supplementler.com — sunucu tarafı ürün kartları (.product-wrapper);
+    ad/fiyat/link data-* özniteliklerinde. Eski sezgisel tarayıcı yalnızca
+    doğrulanmamış (gösterilmeyen) sonuç üretiyordu."""
+    try:
+        url = f"https://www.supplementler.com/search/?q={urllib.parse.quote_plus(query)}"
+        r = requests.get(url, headers=_STD_HEADERS, timeout=10)
+        if not r.ok:
+            return []
+        soup = BeautifulSoup(r.text, "html.parser")
+        results = []
+        for card in soup.select(".product-wrapper")[:15]:
+            a = card.select_one("a.product-name")
+            if not a:
+                continue
+            name = " ".join((a.get("data-name") or a.get_text(" ", strip=True)).split())
+            price_el = card.select_one(".product-price-productbox")
+            price = parse_price(a.get("data-price") or "") or (
+                parse_price(price_el.get_text(" ", strip=True).replace("SEPETE EKLE", "")) if price_el else None)
+            if not name or not price:
+                continue
+            href = a.get("href", "")
+            img_el = card.select_one("img")
+            img = (img_el.get("data-src") or img_el.get("src") or "") if img_el else ""
+            results.append({
+                "title": name, "price": price, "original_price": None,
+                "image_url": img if img.startswith("http") else "",
+                "source": "supplementler",
+                "url": urllib.parse.urljoin("https://www.supplementler.com", href),
+                "labels": ["Önerilen"], "extra_info": {"out_of_stock": False},
+            })
+        return results
+    except Exception:
+        return []
 
 
 def search_englishhome(query: str) -> list[dict]:
@@ -3155,9 +3278,47 @@ def search_itopya(query: str) -> list[dict]:
 
 
 def search_casper(query: str) -> list[dict]:
-    """casper — URL doğru, eski selector'lar sitenin güncel
-    yapısıyla eşleşmiyordu — paylaşılan sezgisel tarayıcıya geçirildi."""
-    return _scrape_jsonld_helper(query, "casper", "https://www.casper.com.tr/arama?q={}", render_js=False, timeout=12)
+    """Casper — .v-product-card kartları; ürün verisi data-product JSON'unda
+    (eski sezgisel tarayıcı "6 taksit" rozetini başlık sanıyordu)."""
+    try:
+        url = f"https://www.casper.com.tr/arama?q={urllib.parse.quote_plus(query)}"
+        r = requests.get(url, headers=_STD_HEADERS, timeout=10)
+        if not r.ok:
+            return []
+        soup = BeautifulSoup(r.text, "html.parser")
+        results = []
+        for card in soup.select(".v-product-card")[:15]:
+            title_el = card.select_one(".v-title")
+            code_el = card.select_one(".v-code")
+            parts = [li.get_text(" ", strip=True) for li in card.select(".v-part-list li")[:4]]
+            base = title_el.get_text(" ", strip=True) if title_el else ""
+            if not base:
+                continue
+            spec = ", ".join(p for p in parts if p)
+            name = " ".join(f"{base} {code_el.get_text(strip=True) if code_el else ''}".split())
+            if spec:
+                name = f"{name} ({spec})"
+            price = parse_price(card.get("data-price") or "")
+            if price:
+                price = round(price, 2)
+            if not price:
+                pe = card.select_one(".v-product-campaign-price, .v-product-price")
+                price = parse_price(pe.get_text(" ", strip=True)) if pe else None
+            if not price:
+                continue
+            link = card.select_one("a[href*='-p-']")
+            img_el = card.select_one("img.product-image")
+            results.append({
+                "title": name, "price": price, "original_price": None,
+                "image_url": (img_el.get("src") or "") if img_el else "",
+                "source": "casper",
+                "url": urllib.parse.urljoin("https://www.casper.com.tr", link.get("href", "")) if link else url,
+                "labels": ["Önerilen"],
+                "extra_info": {"out_of_stock": card.get("data-sellable") == "0"},
+            })
+        return results
+    except Exception:
+        return []
 
 
 # KİTAP EK

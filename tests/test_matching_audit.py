@@ -105,3 +105,49 @@ def test_live_kasik_noise(query, title, ok):
 def test_yenilio_is_refurbished():
     from app.comparator import is_refurbished_title
     assert is_refurbished_title("iPhone 15 128GB MTP53TU/A - Yenilio B Kalite")
+
+
+@pytest.mark.parametrize("raw,clean", [
+    ("Nike SportswearIndigo Erkek", "Nike Sportswear Indigo Erkek"),
+    ("BrooklynAtlet", "Brooklyn Atlet"),
+    ("Nike VictoryDri-FIT Tişört", "Nike Victory Dri-FIT Tişört"),
+    ("Pamuklu Tişört%100 Pamuk", "Pamuklu Tişört %100 Pamuk"),
+    ("Dısney Lılo & Stıtch Tişört", "Disney Lilo & Stitch Tişört"),
+    ("U.s. Polo Assn. Erkek", "U.S. Polo Assn. Erkek"),
+    ("Çorap 2'Li Paket", "Çorap 2'li Paket"),
+    ("Chıno   Erkek Natural Jean", "Chino Erkek Natural Jean"),
+    ("Apple iPhone 15 128GB", "Apple iPhone 15 128GB"),
+    ("AirPods Pro", "AirPods Pro"),
+    ("Kırmızı Elbise", "Kırmızı Elbise"),
+])
+def test_sanitize_product_title(raw, clean):
+    from app.comparator import sanitize_product_title
+    assert sanitize_product_title(raw) == clean
+
+
+SUPP_HTML = """<div class="product-wrapper"><div class="product-names">
+<a class="product-name" data-name="Supplementler.com Whey Protein 2000 Gr" data-price="5499,0"
+ href="/urun/supplementlercom-whey-protein-2000-gr-8349">Supplementler.com Whey Protein 2000 Gr</a></div>
+<div class="product-price-productbox">5499 TL</div></div>"""
+
+CASPER_HTML = """<div class="v-product-card" data-price="57954.337078652" data-sellable="1">
+<a href="/casper-nirvana-s200-p-199-1"><img class="product-image" src="https://file.casper.com.tr/x.webp"></a>
+<div class="v-title">Casper Nirvana S200</div><div class="v-code">S200.1342</div>
+<ul class="v-part-list"><li>Intel Core i5</li><li>FreeDOS</li></ul>
+<img alt="6 taksit" src="/assets/installment-6.png"></div>"""
+
+
+@pytest.mark.parametrize("fn,html,title_part,price", [
+    ("search_supplementler", SUPP_HTML, "Whey Protein 2000 Gr", 5499.0),
+    ("search_casper", CASPER_HTML, "Casper Nirvana S200", 57954.34),
+])
+def test_rewritten_store_parsers(monkeypatch, fn, html, title_part, price):
+    import app.comparator as c
+
+    class R:
+        ok = True
+        text = html
+    monkeypatch.setattr(c.requests, "get", lambda *a, **k: R())
+    out = getattr(c, fn)("x")
+    assert out and title_part in out[0]["title"] and out[0]["price"] == price
+    assert "taksit" not in out[0]["title"]
