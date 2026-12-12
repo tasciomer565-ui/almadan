@@ -116,6 +116,8 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 
 
 ## Ek bulgular (listede yoktu, düzeltildi)
+- Arama (koli/tekli): "pınar süt 1 lt" yalnız 60–96'lık kolileri gösteriyordu. (1) Aykırı fiyat kalkanı toplam fiyatla çalıştığı için koliler medyanı şişirip tekli 1 L sütü "çok ucuz" diye atıyordu → birim (paket başı) fiyata geçildi; (2) "X 60 Adet" paket sayılmıyordu (2–48 sınırı) → "x N adet" her zaman paket; (3) "süt" aramasında Pınar Beyaz Peynir/Labne gibi başka gıda türleri eleniyor (`has_grocery_type_conflict`) · test: test_matching_audit
+- Gruplama (paket/sürüm): aynı mağazada "2. DualSense + PS5 Slim Digital" paketi düz "PS5 Slim 1 TB" (CD'li) konsolu yutuyordu → dijital/CD'li ve paket/tekil farkı birleştirmeyi engelliyor (`has_edition_conflict`)
 - Arama ("GPS + Cellular"): boşluklu "+" bağlacı "Plus" varyantı sanılıyordu; "apple watch series 10" Cellular modelleri eleniyordu (1 → 4 sonuç) · `app/brands.py`
 - Gruplama (RAM/depolama): "8 GB 256 GB" başlığında kapasite belirsiz sayılıyor, aynı mağazanın 128 GB ve 256 GB modelleri tek ürüne birleşiyordu. Küçük değer (≤24, "RAM" etiketli) RAM sayılıp depolama ayrıştırılıyor; "8/256GB" kısa yazımı destekleniyor · test: test_comparator, test_matching_audit
 - Arama (birimsiz kapasite): "iphone 16 pro max 256" 46 ham sonuçtan 1'e iniyordu — başlıktaki "256 GB" ölçü olarak token'lardan çıkarıldığı için birimsiz "256" eşleşmiyordu. Tipik depolama boyutları GB/TB ölçüsüyle eşleşiyor (`app/brands.py`); canlı: 1 → 11 sonuç · test: test_matching_audit

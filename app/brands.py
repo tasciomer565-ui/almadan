@@ -167,7 +167,14 @@ _PACK_RE = re.compile(r"(?<![a-z0-9])(\d{1,2})\s*(?:'\s*l[iu]\b|l[iu]\b|adet\b)"
 
 def extract_pack_count(title: str) -> int | None:
     """Başlıktaki çoklu paket adedi (2-48); tekli/belirsizse None."""
-    m = _PACK_RE.search(_norm(title))
+    text = _norm(title)
+    # "1 Lt X 60 Adet", "x 96 adet (8 koli)": "x" ile yazılan adet her zaman
+    # çoklu pakettir (eskiden 48 üstü yok sayılıyor, 24'lük koli paket, 60'lık
+    # koli tekli sanılıyordu).
+    mx = re.search(r"(?<![a-z0-9])x\s*(\d{1,3})\s*adet\b", text)
+    if mx and 2 <= int(mx.group(1)) <= 500:
+        return int(mx.group(1))
+    m = _PACK_RE.search(text)
     if m:
         n = int(m.group(1))
         if 2 <= n <= 48:

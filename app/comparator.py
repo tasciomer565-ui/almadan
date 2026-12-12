@@ -1340,7 +1340,21 @@ _GROCERY_PRODUCT_NOUNS = (
     "peynir", "yogurt", "ayran", "kefir", "tereyag", "cikolata", "gofret",
     "biskuvi", "krema", "puding", "dondurma", "kahve", "cay", "sut", "makarna",
     "yumurta", "ekmek", "cips", "kraker", "sabun", "deterjan", "sampuan",
+    "labne",
 )
+
+
+def has_grocery_type_conflict(query: str, title: str) -> bool:
+    """Sorgu bir gıda türü istiyor (süt), başlık BAŞKA bir türde ve sorgudaki
+    türü hiç anmıyor (Pınar Beyaz Peynir, Pınar Labne) -> alakasız.
+    "Sütlü Çikolata" gibi sorgu türünü de içeren başlıklar elenmez (yalnız
+    sıralamada geriye düşer, bkz. is_secondary_item)."""
+    qn, tn = normalize_turkish(query or ""), normalize_turkish(title or "")
+    q_nouns = _grocery_nouns(qn)
+    if not q_nouns:
+        return False
+    t_nouns = _grocery_nouns(tn)
+    return bool(t_nouns) and not (t_nouns & q_nouns)
 
 
 def _grocery_head_noun(text_norm: str) -> str | None:
@@ -1493,6 +1507,8 @@ def is_logical_product(query: str, product_title: str) -> bool:
     if is_holder_or_organizer(query, product_title):
         return False
     if is_part_or_accessory(query, product_title):
+        return False
+    if has_grocery_type_conflict(query, product_title):
         return False
 
     query_lower = query.lower()
@@ -4399,7 +4415,14 @@ def reject_price_outliers(products: list[dict]) -> list[dict]:
             if isinstance(orig, (int, float)) and (orig > price * 20 or orig > MAX_SANE_PRICE):
                 p["original_price"] = None
         kept.append(p)
-    prices = sorted(p["price"] for p in kept if isinstance(p.get("price"), (int, float)) and p["price"] > 0)
+    # Birim (paket başı) fiyatla karşılaştır: "1 Lt X 96 Adet" kolileri
+    # medyanı şişirip tekli 1 L sütü "medyanın %10'undan ucuz" diye atıyordu.
+    from app.brands import extract_pack_count
+
+    def _unit(p: dict) -> float:
+        return p["price"] / (extract_pack_count(str(p.get("title") or "")) or 1)
+
+    prices = sorted(_unit(p) for p in kept if isinstance(p.get("price"), (int, float)) and p["price"] > 0)
     n = len(prices)
     if n < 4:
         return kept
@@ -4410,9 +4433,10 @@ def reject_price_outliers(products: list[dict]) -> list[dict]:
     for p in kept:
         price = p.get("price")
         if isinstance(price, (int, float)) and price > 0:
-            if price > median * OUTLIER_HIGH_FACTOR:
+            unit = _unit(p)
+            if unit > median * OUTLIER_HIGH_FACTOR:
                 continue
-            if n >= 5 and price < median * OUTLIER_LOW_FACTOR:
+            if n >= 5 and unit < median * OUTLIER_LOW_FACTOR:
                 continue
         out.append(p)
     return out

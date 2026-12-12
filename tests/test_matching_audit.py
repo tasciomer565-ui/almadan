@@ -363,3 +363,30 @@ def test_console_editions_and_bundles_not_merged_in_store():
     ]
     titles = {p["title"] for p in postprocess_search_products("ps5 slim", items)}
     assert "SONY Playstation 5 Slim 1 TB Resmi Distribütör Garantili Konsol Beyaz" in titles
+
+
+@pytest.mark.parametrize("query,title,ok", [
+    ("pınar süt 1 lt", "Pınar Beyaz Peynir 180 g", False),
+    ("pınar süt", "Pınar Organik Labne 180 g", False),
+    ("süt", "Sütaş Ayran 1 L", True),
+    ("çikolata", "Ülker Çikolatalı Gofret", True),
+    ("pınar süt", "Pınar Süt 1 L", True),
+])
+def test_grocery_type_conflict(query, title, ok):
+    from app.comparator import is_logical_product
+    assert is_logical_product(query, title) is ok
+
+
+def test_pack_count_x_adet_over_48():
+    from app.brands import extract_pack_count
+    assert extract_pack_count("Pınar Süt Tam Yağlı 1 Lt  X 60 Adet (5 Koli)") == 60
+    assert extract_pack_count("Pınar Süt Tam Yağlı 1 Lt X 24 Adet (2 Koli)") == 24
+    assert extract_pack_count("Islak Mendil 90 Adet") is None
+
+
+def test_outliers_use_unit_price_for_multipacks():
+    from app.comparator import reject_price_outliers
+    items = [{"title": "Pınar Süt 1 L", "price": 86.0}]
+    items += [{"title": f"Pınar Süt 1 Lt X {n} Adet", "price": 95.0 * n} for n in (24, 36, 48, 60, 72, 84, 96)]
+    kept = reject_price_outliers(items)
+    assert any(p["title"] == "Pınar Süt 1 L" for p in kept)
