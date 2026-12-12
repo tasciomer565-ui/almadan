@@ -337,6 +337,28 @@ def public_image_url(url: str) -> bool:
     return True
 
 
+_CANONICAL_HOST = "www.almadan.app"
+_NO_SLASH_STRIP_PREFIXES = ("/static/", "/api/", "/cron/", "/auth/", "/.well-known/")
+
+
+@app.middleware("http")
+async def canonical_url_middleware(request: Request, call_next):
+    """Kanonik URL kuralları (#48), yalnız GET/HEAD:
+    - çıplak alan adı almadan.app → https://www.almadan.app (301)
+    - sondaki eğik çizgi: /fiyat/nohut/ → /fiyat/nohut (301; Starlette'in
+      varsayılanı 307 idi, arama motoru için kalıcı yönlendirme gerekir)
+    onrender.com alan adına dokunulmaz (alan adı sorununda yedek erişim)."""
+    if request.method in ("GET", "HEAD"):
+        host = (request.headers.get("host") or "").split(":")[0].lower()
+        path = request.url.path
+        query = f"?{request.url.query}" if request.url.query else ""
+        if host == "almadan.app":
+            return RedirectResponse(f"https://{_CANONICAL_HOST}{path}{query}", status_code=301)
+        if len(path) > 1 and path.endswith("/") and not path.startswith(_NO_SLASH_STRIP_PREFIXES):
+            return RedirectResponse(f"{path.rstrip('/') or '/'}{query}", status_code=301)
+    return await call_next(request)
+
+
 @app.middleware("http")
 async def _auth_wall(request: Request, call_next):
     return await auth_wall_middleware(request, call_next)
