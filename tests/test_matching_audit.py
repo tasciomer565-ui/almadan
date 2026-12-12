@@ -1,0 +1,92 @@
+"""Eşleştirme/kategori kilidi regresyonları (audit #3-#7, #70, #71)."""
+import pytest
+
+from app.comparator import (
+    extract_volume_info,
+    has_age_group_conflict,
+    has_garment_conflict,
+    is_holder_or_organizer,
+    is_logical_product,
+    postprocess_search_products,
+)
+
+
+def _mk(titles):
+    return [{"title": t, "price": 100 + i * 10, "source": f"s{i % 4}", "url": f"https://x{i}.com/{i}"}
+            for i, t in enumerate(titles)]
+
+
+@pytest.mark.parametrize("query,title,ok", [
+    # 20+ gerçek vaka: kategori kilidi ve negatif kurallar
+    ("erkek jeans", "Örgü Erkek Bere", False),
+    ("erkek jeans", "Mavi Jeans Erkek Tişört", False),
+    ("erkek jeans", "Mavi Jeans Erkek Eşofman Altı", False),
+    ("erkek jeans", "Erkek Kot Ceket", False),
+    ("erkek jeans", "Levi's 501 Erkek Jean Pantolon", True),
+    ("erkek jeans", "Mavi Marcus Erkek Jeans", True),
+    ("pembe elbise", "Kız Çocuk Pembe Elbise", False),
+    ("pembe elbise", "Bebek Pembe Elbise Tüllü", False),
+    ("pembe elbise", "Pembe Elbise 5-6 Yaş", False),
+    ("pembe elbise", "Kadın Pembe Midi Elbise", True),
+    ("kız çocuk elbise", "Kız Çocuk Pembe Elbise", True),
+    ("kız çocuk elbise", "Kadın Pembe Midi Elbise", False),
+    ("kaşık", "Bambu Kaşıklık", False),
+    ("kaşık", "Kaşık Organizer", False),
+    ("kaşık", "Paslanmaz Çelik Yemek Kaşığı 6'lı", True),
+    ("kaşık", "Tatlı Kaşığı 12'li", True),
+    ("tuz", "Seramik Tuzluk", False),
+    ("kitap", "Kitaplık 5 Raflı", False),
+    ("kitap", "Suç ve Ceza Kitabı", True),
+    ("iphone 15", "iPhone 15 Kılıf Şeffaf", False),
+    ("iphone 15", "iPhone 15 Ekran Koruyucu", False),
+    ("iphone 15", "iPhone 15 Şarj Kablosu", False),
+    ("kadın sneaker", "Kız Çocuk Sneaker", False),
+    ("erkek mont", "Erkek Şişme Mont", True),
+])
+def test_category_lock(query, title, ok):
+    assert is_logical_product(query, title) is ok
+
+
+def test_postprocess_keeps_softened_nouns():
+    out = postprocess_search_products("kaşık", _mk([
+        "Paslanmaz Çelik Yemek Kaşığı 6'lı", "Bambu Kaşıklık", "Kaşık Organizer", "Tatlı Kaşığı 12'li",
+    ]))
+    titles = [p["title"] for p in out]
+    assert "Paslanmaz Çelik Yemek Kaşığı 6'lı" in titles
+    assert "Tatlı Kaşığı 12'li" in titles
+    assert "Bambu Kaşıklık" not in titles
+
+
+def test_helpers_direct():
+    assert has_garment_conflict("erkek jeans", "Mavi Jeans Tişört")
+    assert not has_garment_conflict("tişört", "Mavi Jeans Tişört")
+    assert has_age_group_conflict("elbise", "Kız Çocuk Elbise")
+    assert not has_age_group_conflict("bebek bezi", "Prima Bebek Bezi")  # giyim değil
+    assert is_holder_or_organizer("kalem", "Metal Kalemlik")
+    assert not is_holder_or_organizer("kalem", "Kalemlik ve 12 Kalem Seti")
+
+
+@pytest.mark.parametrize("title,expected", [
+    ("Sütaş Süt 6x1 L", (6.0, "L")),
+    ("Erikli Su 12x0,5 L", (6.0, "L")),
+    ("Ülker Çikolata 4x80 g", (0.32, "kg")),
+    ("Fairy 1,5 L 2'li Paket", (3.0, "L")),
+    ("Ariel 40 Yıkama", (40.0, "yıkama")),
+    ("Selpak Tuvalet Kağıdı 32 Rulo", (32.0, "rulo")),
+    ("Prima Bebek Bezi 4 Numara 60 Adet", (60.0, "adet")),
+    ("Yumurta 30'lu", (30.0, "adet")),
+    ("Samsung Galaxy A17 5G 128GB", (128.0, "GB")),
+])
+def test_unit_engine(title, expected):
+    v = extract_volume_info(title)
+    assert v[1] == expected[1] and v[0] == pytest.approx(expected[0])
+
+
+def test_unit_price_fields_exposed():
+    out = postprocess_search_products("süt", [
+        {"title": "Sütaş Süt 6x1 L", "price": 180, "source": "a", "url": "https://a.com/1"},
+        {"title": "Pınar Süt 1 L", "price": 35, "source": "b", "url": "https://b.com/1"},
+    ])
+    assert all(p.get("unit_label") == "₺/L" for p in out)
+    six = next(p for p in out if "6x1" in p["title"])
+    assert six["unit_price"] == pytest.approx(30.0)

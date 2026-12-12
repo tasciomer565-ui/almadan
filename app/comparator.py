@@ -818,6 +818,145 @@ def has_tech_conflict(title1: str, title2: str) -> bool:
     return False
 
 
+_TR_SOFTENING = {"k": "ğ", "p": "b", "ç": "c", "t": "d"}
+
+
+def _soften_tr(word: str) -> str | None:
+    """Türkçe ünsüz yumuşaması kökü: kaşık→kaşığ, kitap→kitab, ağaç→ağac."""
+    if len(word) >= 4 and word[-1] in _TR_SOFTENING:
+        soft = _TR_SOFTENING[word[-1]]
+        if soft == "ğ" and word.isascii():
+            soft = "g"  # normalize edilmiş (ASCII) token: kasik→kasig(i)
+        return word[:-1] + soft
+    return None
+
+
+# Giyim türleri (audit #3/#4/#5): "erkek jeans" aramasında bere/tişört/eşofman,
+# "pembe elbise" aramasında çocuk elbisesi çıkmasın.
+_GARMENT_TYPES: dict[str, tuple[str, ...]] = {
+    "jean": ("jean", "jeans", "denim", "kot"),
+    "pantolon": ("pantolon", "chino", "jogger"),
+    "tisort": ("tişört", "tisort", "t-shirt", "tshirt", "polo yaka", "atlet"),
+    "gomlek": ("gömlek", "gomlek", "bluz"),
+    "elbise": ("elbise",),
+    "etek": ("etek",),
+    "ceket": ("ceket", "blazer"),
+    "mont": ("mont", "kaban", "parka", "yağmurluk", "pardösü", "trençkot"),
+    "kazak": ("kazak", "hırka", "hirka", "süveter", "triko"),
+    "sweatshirt": ("sweatshirt", "hoodie", "kapüşonlu"),
+    "esofman": ("eşofman", "esofman"),
+    "sort": ("şort", "bermuda"),
+    "bere": ("bere", "şapka", "sapka", "kasket"),
+    "atki": ("atkı", "atki", "boyunluk", "eldiven"),
+    "tayt": ("tayt",),
+    "yelek": ("yelek",),
+    "pijama": ("pijama", "gecelik"),
+    "mayo": ("mayo", "bikini"),
+    "corap": ("çorap", "corap"),
+    "ic": ("külot", "boxer", "sütyen", "fanila"),
+    "ayakkabi": ("ayakkabı", "ayakkabi", "sneaker", "spor ayakkabı", "bot", "çizme", "terlik", "sandalet", "babet", "loafer"),
+    "canta": ("çanta", "canta", "sırt çantası", "cüzdan"),
+}
+# Ürün türünü taşıyan marka adları: "Mavi Jeans Tişört" bir jean değildir.
+_BRAND_PHRASES_WITH_TYPE = (
+    "mavi jeans", "pepe jeans", "ltb jeans", "loft jeans", "lee cooper",
+    "jack & jones", "jack and jones", "calvin klein jeans", "tommy jeans",
+    "guess jeans", "levi's", "levis", "u.s. polo assn", "us polo assn",
+    "u.s. polo", "polo garage", "dockers",
+)
+_MATERIAL_GARMENTS = {"jean"}
+_KID_TERMS_RE = re.compile(
+    r"\b(çocuk|cocuk|bebek|kız|kiz|kids|kid|junior|baby|toddler|genç kız|erkek çocuk)\b"
+    r"|\b\d{1,2}\s*-\s*\d{1,2}\s*(yaş|yas|ay)\b|\b\d{1,2}\s*(yaş|yas)\b"
+)
+_ADULT_TERMS_RE = re.compile(r"\b(kadın|kadin|bayan|erkek|yetişkin|yetiskin)\b")
+
+
+def _garment_types(text: str) -> set[str]:
+    t = " " + re.sub(r"\s+", " ", (text or "").lower()) + " "
+    found = set()
+    for key, words in _GARMENT_TYPES.items():
+        for w in words:
+            if re.search(r"(?<![a-zçğıöşü])" + re.escape(w) + r"(?:[a-zçğıöşü]{0,4})(?![a-zçğıöşü])", t):
+                found.add(key)
+                break
+    return found
+
+
+def _strip_type_brands(title: str) -> str:
+    t = (title or "").lower()
+    for b in _BRAND_PHRASES_WITH_TYPE:
+        t = t.replace(b, " ")
+    return t
+
+
+def has_garment_conflict(query: str, title: str) -> bool:
+    """Sorgudaki giyim türüyle başlıktaki giyim türü uyuşmuyorsa True."""
+    q_types = _garment_types(query)
+    if not q_types:
+        return False
+    t_types = _garment_types(_strip_type_brands(title))
+    if not t_types:
+        return False
+    compat = set(q_types)
+    if q_types <= _MATERIAL_GARMENTS:
+        compat.add("pantolon")
+    if not (t_types & compat):
+        return True
+    # "Jean ceket" bir ceket: sorguda olmayan asıl giysi türü varsa reddet.
+    extra = (t_types - _MATERIAL_GARMENTS) - compat
+    if extra and not ((q_types - _MATERIAL_GARMENTS) & t_types):
+        return True
+    return False
+
+
+def has_age_group_conflict(query: str, title: str) -> bool:
+    """Yetişkin giyim/ayakkabı aramasında çocuk/bebek ürünü (ve tersi)."""
+    q = (query or "").lower()
+    t = (title or "").lower()
+    if not _garment_types(q):
+        return False
+    q_kid = bool(_KID_TERMS_RE.search(q))
+    t_kid = bool(_KID_TERMS_RE.search(t))
+    if not q_kid and t_kid:
+        return True
+    if q_kid and not t_kid and _ADULT_TERMS_RE.search(t):
+        return True
+    return False
+
+
+# Bir eşyanın kendisi değil onu tutan/saklayan ürün: kaşık→kaşıklık,
+# tuz→tuzluk, kalem→kalemlik, ekmek→ekmeklik (audit #7).
+_HOLDER_SUFFIXES = ("lık", "lik", "luk", "lük", "lığı", "liği", "luğu", "lüğü")
+_HOLDER_WORDS = (
+    "organizer", "organizeri", "organizatör", "düzenleyici", "duzenleyici",
+    "standı", "standi", "askılık", "askilik", "sepeti", "rafı", "rafi",
+)
+
+
+def is_holder_or_organizer(query: str, title: str) -> bool:
+    q_tokens = re.findall(r"[a-zçğıöşü]+", (query or "").lower())
+    t_tokens = re.findall(r"[a-zçğıöşü]+", (title or "").lower())
+    if not q_tokens or not t_tokens:
+        return False
+    tl = " ".join(t_tokens)
+    ql = " ".join(q_tokens)
+    if any(w in t_tokens for w in _HOLDER_WORDS) and not any(w in q_tokens for w in _HOLDER_WORDS):
+        return True
+    for qt in q_tokens:
+        if len(qt) < 3:
+            continue
+        holders = {qt + suf for suf in _HOLDER_SUFFIXES}
+        if any(tt in holders for tt in t_tokens) and not any(h in ql for h in holders):
+            # Başlıkta eşyanın kendisi de ayrı kelime olarak geçiyorsa
+            # (ör. "Kaşıklık ve 6'lı Kaşık Seti") set kabul edilir.
+            soft = _soften_tr(qt)
+            plain = [tt for tt in t_tokens if tt == qt or (soft and tt.startswith(soft)) or tt in {qt + "ı", qt + "i", qt + "u", qt + "ü", qt + "lar", qt + "ler"}]
+            if not plain:
+                return True
+    return False
+
+
 def has_gender_conflict(query: str, title: str) -> bool:
     """Checks if there is a gender mismatch between query and title (e.g. erkek vs kadın)."""
     import re as _re
@@ -906,6 +1045,9 @@ def has_meaningful_overlap(query: str, title: str) -> bool:
             return True
         if any(qt in tt or tt in qt for tt in title_tokens):
             return True
+        # Ünsüz yumuşaması + iyelik eki: "kaşık"~"kaşığı", "kitap"~"kitabı"
+        if _token_in_title(qt, title_tokens):
+            return True
     return False
 
 
@@ -913,6 +1055,9 @@ def _token_in_title(qt: str, title_tokens: set[str]) -> bool:
     """Turkce ek toleransli kelime eslesmesi: "makinesi"~"makine"~"makinasi",
     "yumurta"~"yumurtasi", "sut"~"sutu"."""
     if qt in title_tokens:
+        return True
+    soft = _soften_tr(qt)
+    if soft and any(tt.startswith(soft) for tt in title_tokens):
         return True
     for tt in title_tokens:
         if len(qt) >= 3 and (qt in tt or (len(tt) >= 4 and tt in qt)):
@@ -1018,6 +1163,12 @@ def is_logical_product(query: str, product_title: str) -> bool:
     if has_tech_conflict(query, product_title):
         return False
     if has_gender_conflict(query, product_title):
+        return False
+    if has_garment_conflict(query, product_title):
+        return False
+    if has_age_group_conflict(query, product_title):
+        return False
+    if is_holder_or_organizer(query, product_title):
         return False
 
     query_lower = query.lower()
@@ -3879,7 +4030,12 @@ def postprocess_search_products(query: str, all_products: list) -> list[dict]:
     # bir maskara) diger gercek eslesmeler yuzunden gozden kaciyordu.
     query_words = [w.strip() for w in corrected_query.lower().split() if len(w.strip()) > 2]
     if query_words:
-        matching = [p for p in filtered_products if any(w in p["title"].lower() for w in query_words)]
+        # Ünsüz yumuşaması: "kaşık" kelimesi "Yemek Kaşığı"nda "kaşığ" olarak geçer.
+        _qw_forms = [(w, _soften_tr(w)) for w in query_words]
+        matching = [
+            p for p in filtered_products
+            if any(w in p["title"].lower() or (sw and sw in p["title"].lower()) for w, sw in _qw_forms)
+        ]
         # Hicbiri eslesmiyorsa (bogus sorgu) tum listeyi degil, orijinali koru
         # -- eslesen varsa sadece eslesmeyenleri disarida birak.
         if matching:
@@ -4075,7 +4231,7 @@ def postprocess_search_products(query: str, all_products: list) -> list[dict]:
                 p["extra_info"]["volume_val"] = val
 
     # Label the best unit price product and identify price risks
-    for unit_type in ("L", "kg", "GB", "servis", "adet"):
+    for unit_type in ("L", "kg", "GB", "servis", "adet", "yıkama", "rulo", "yaprak"):
         same_unit_products = [
             p for p in output 
             if not p["extra_info"].get("out_of_stock") 
@@ -4111,7 +4267,7 @@ def postprocess_search_products(query: str, all_products: list) -> list[dict]:
                 p["extra_info"]["unit"] = unit
                 p["extra_info"]["volume_val"] = val
 
-    for unit_type in ("L", "kg", "GB", "servis", "adet"):
+    for unit_type in ("L", "kg", "GB", "servis", "adet", "yıkama", "rulo", "yaprak"):
         comparable = [
             p for p in output
             if p["extra_info"].get("unit") == unit_type
@@ -4137,6 +4293,11 @@ def postprocess_search_products(query: str, all_products: list) -> list[dict]:
     for p in output:
         p.pop("_coverage", None)
         p.pop("_secondary", None)
+        # Üst seviye birim fiyat alanları (audit #71) -- API tüketicileri için.
+        _ei = p.get("extra_info") or {}
+        if _ei.get("unit_price") and _ei.get("unit"):
+            p["unit_price"] = _ei["unit_price"]
+            p["unit_label"] = unit_label(_ei["unit"])
 
     return output
 
@@ -4426,6 +4587,22 @@ def extract_volume_info(title: str) -> tuple[float, str] | None:
     # fiyat 4 kat sisiyordu (649,90 TL "1 L" sanilip 649,90 TL/L gibi).
     from app.brands import extract_pack_count
     pack = extract_pack_count(title) or 1
+    # "6x1 L", "12 x 0,5 L", "4x80 g": çarpanlı paket (audit #6/#71).
+    _mx = re.search(r"\b(\d{1,2})\s*[x×]\s*(\d+(?:[\.,]\d+)?)\s*(l|lt|litre|ml|kg|g|gr|gram)\b", title_lower)
+    if _mx:
+        try:
+            _cnt = int(_mx.group(1)); _amt = float(_mx.group(2).replace(",", "."))
+            _u = _mx.group(3)
+            if 2 <= _cnt <= 48 and _amt > 0:
+                if _u in ("l", "lt", "litre"):
+                    return _cnt * _amt, "L"
+                if _u == "ml":
+                    return _cnt * _amt / 1000.0, "L"
+                if _u == "kg":
+                    return _cnt * _amt, "kg"
+                return _cnt * _amt / 1000.0, "kg"
+        except ValueError:
+            pass
 
     # 1. Litre/ML eşlemeleri
     match_l = re.search(r"(\d+(?:[\.,]\d+)?)\s*(?:l|lt|litre)\b", title_lower)
@@ -4503,17 +4680,42 @@ def extract_volume_info(title: str) -> tuple[float, str] | None:
         except ValueError:
             pass
 
-    # 5. Adet/Çoklu Paket eşlemeleri (Giyim/Moda, Kozmetik)
-    match_pack = re.search(r"(\d+)\s*(?:'li|'lü|lu|lü|li)\s*(?:paket|set|adet|ürün)\b", title_lower)
+    # 5. Sayılabilir birimler: yıkama, rulo, yaprak, adet.
+    for _pat, _unit in (
+        (r"(\d+)\s*(?:yıkama|yikama)\b", "yıkama"),
+        (r"(\d+)\s*rulo\b", "rulo"),
+        (r"(\d+)\s*(?:yaprak|çekim|cekim)\b", "yaprak"),
+        (r"(\d+)\s*(?:adet|ad\.|pcs|parça|parca|tablet|kapsül|kapsul)\b", "adet"),
+    ):
+        _m = re.search(_pat, title_lower)
+        if _m:
+            val = float(_m.group(1))
+            if val > 0:
+                # "3'lü paket 100 yaprak" = 300 yaprak; "60 adet" kendi başına adettir.
+                mult = pack if (_unit in ("rulo", "yaprak", "yıkama") and pack > 1 and pack != val) else 1
+                return val * mult, _unit
+
+    # 6. Adet/Çoklu Paket eşlemeleri (Giyim/Moda, Kozmetik, mutfak setleri)
+    match_pack = re.search(r"(\d+)\s*(?:'li|'lı|'lu|'lü|’li|’lı|’lu|’lü|li|lı|lu|lü)\b(?:\s*(?:paket|set|adet|ürün|takım))?", title_lower)
     if match_pack:
         try:
             val = float(match_pack.group(1))
-            if val > 0:
+            if 2 <= val <= 500:
                 return val, "adet"
         except ValueError:
             pass
 
     return None
+
+
+_UNIT_LABELS = {
+    "L": "₺/L", "kg": "₺/kg", "GB": "₺/GB", "servis": "₺/servis",
+    "adet": "₺/adet", "yıkama": "₺/yıkama", "rulo": "₺/rulo", "yaprak": "₺/yaprak",
+}
+
+
+def unit_label(unit: str | None) -> str | None:
+    return _UNIT_LABELS.get(unit or "")
 
 
 BARCODE_DATABASE = {
