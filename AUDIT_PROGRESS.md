@@ -116,6 +116,9 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 
 
 ## Ek bulgular (listede yoktu, düzeltildi)
+- Arama (tüketim ürünü ↔ aparat): "bebek maması", "kahve", "çay", "süt", "su" aramalarında aparat/aksesuar ("Mama Koltuğu", "Mama Saklama Termosu", "Kahve Makinesi", "Çaydanlık", "Su Isıtıcı", "Süt Köpürtücü") sorgu istemedikçe elenir; Türkçe büyük I/İ için çift küçük harf karşılaştırması. Canlı: "bebek maması" önce 5 sonucun 4'ü aparattı (1 mağaza) → 12 gerçek mama/bebek sütü (4 mağaza)
+- Arama (tüketim ürünü ↔ oyuncak): "bebek maması"/"bebek şampuanı" aramasında oyuncak bebek/figür sonuçları elenir. Son kelimeyi zorunlu kılan daha genel kural denendi, doğru ürünleri ("Aptamil Bebek Sütü") de elediği için uygulanmadı
+- Arama (askı/organizer): Türkçe iyelik + ünsüz yumuşaması — "tuvalet kağıdı" aramasında "Tuvalet Kağıtlığı" artık elenir
 - Arama (yazım düzeltici): 5 harften kısa ve rakamlı kelimeler artık "düzeltilmiyor" — "ps5 kol" → "ps5 kola", "kask" → "kaşık", "kol saati" → "kola saat" oluyordu; "kreatin" → "keratin" (bilinen doğru kelimeler listesi). Gerçek yazım hataları (samsng, iphne, telfon, airfrayer) düzeltilmeye devam ediyor; 213 gerçek ürün kelimesiyle yanlış düzeltme taraması yapıldı · test: test_matching_audit
 - Arama (konsol aksesuarı): "kol" aksesuar sayılıyor; aksesuar aranırken ("ps5 kol", "xbox kulaklık") konsolun kendisi elenir. Canlı: "ps5 kol" önceden 5 konsol, şimdi 6 gerçek oyun kolu
 

@@ -1322,8 +1322,79 @@ _BRAND_LOCKED_LINES = (
 )
 
 
+# Tüketim ürünü sorgusu (mama, süt, kahve…) → ürünün kendisi istenir; aynı
+# kelimeyi taşıyan aparat/aksesuar ("Mama Koltuğu", "Bebek Maması
+# Hazırlayıcı", "Süt Pompası", "Kahve Makinesi") sorgu bunu açıkça
+# istemedikçe elenir. Canlı: "bebek maması" 5 sonucun 4'ü aparattı.
+_CONSUMABLE_QUERY_RE = re.compile(
+    r"(?<![\wçğıöşü])(mama|maması|mamasi|süt|sütü|sut|sutu|kahve|kahvesi|çay|çayı|cay|su|bal|deterjan|deterjanı)(?![\wçğıöşü])"
+)
+_CONSUMABLE_APPARATUS_RE = re.compile(
+    r"(?<![\wçğıöşü])(koltuk|koltuğu|koltugu|oturak|oturağı|oturagi|sandalye|sandalyesi|termos|termosu|"
+    r"hazırlayıcı|hazırlayıcısı|hazirlayici|pişirici|pisirici|mikser|blender|saklama|kabı|kabi|kasesi|"
+    r"önlüğü|onlugu|makinesi|makinası|makinasi|makine|dispenser|dispenseri|sebil|sebili|kaşığı|kasigi|"
+    r"ısıtıcı|ısıtıcısı|isitici|sterilizatör|sterilizator|köpürtücü|kopurtucu|pompası|pompasi|pompa|"
+    r"demlik|demliği|çaydanlık|caydanlik|kupa|kupası|fincan|fincanı|bardak|bardağı|matara|arıtma|aritma|"
+    r"filtresi|öğütücü|ogutucu|değirmeni|degirmeni|dozaj|topu|kutusu)(?![\wçğıöşü])"
+)
+
+
+def _tr_lower(text: str) -> str:
+    # Python lower() "I"yı "i" yapar; Türkçede "ı" olmalı ("Isıtıcı" → "ısıtıcı").
+    return (text or "").replace("I", "ı").replace("İ", "i").lower()
+
+
+def _lower_variants(text: str) -> str:
+    # Hem standart hem Türkçe küçük harf: "Isıtıcı" (Türkçe) ve "IPHONE"
+    # (İngilizce) aynı anda doğru eşleşsin.
+    return f"{(text or '').lower()} {_tr_lower(text)}"
+
+
+def has_consumable_apparatus_conflict(query: str, title: str) -> bool:
+    ql = _lower_variants(query)
+    tl = _lower_variants(title)
+    if not _CONSUMABLE_QUERY_RE.search(ql) or _CONSUMABLE_APPARATUS_RE.search(ql):
+        return False
+    return bool(_CONSUMABLE_APPARATUS_RE.search(tl))
+
+
+# Tüketim ürünü aramasında ("bebek maması", "bebek şampuanı", "kedi
+# maması") oyuncak/figür sonuçları: "bebek" kelimesi yüzünden D&R'dan
+# "Monster High ... Bebek" oyuncak bebeği geliyordu. (Son kelimeyi zorunlu
+# tutan genel kural denendi; "Aptamil Bebek Sütü", "Royal Canin Kitten" gibi
+# doğru ürünleri de elediği için bilerek uygulanmadı.)
+_CONSUMABLE_HEADS = {
+    "mama", "bez", "kagit", "mendil", "sampuan", "deterjan", "parfum", "krem",
+    "sut", "yag", "sabun", "macun", "losyon", "kolonya", "ped", "kum", "yagi",
+}
+_TOY_TITLE_RE = re.compile(
+    r"(?<![\wçğıöşü])(oyuncak|oyuncağı|figür|figur|koleksiyon|barbie|monster high|lol surprise|"
+    r"peluş|pelus|puzzle|yapboz|lego|playmobil|hot wheels)(?![\wçğıöşü])"
+)
+
+
+def is_toy_for_consumable_query(query: str, title: str) -> bool:
+    words = re.findall(r"[a-zçğıöşü]+", (query or "").lower())
+    if not words:
+        return False
+    stems = {_normalize_tr_simple(st) for st in _tr_noun_stems(words[-1])}
+    if not stems & _CONSUMABLE_HEADS:
+        return False
+    if _TOY_TITLE_RE.search(_lower_variants(query)):
+        return False
+    return bool(_TOY_TITLE_RE.search(_lower_variants(title)))
+
+
+def _normalize_tr_simple(text: str) -> str:
+    return (text or "").translate(str.maketrans("şğıöüçŞĞİÖÜÇ", "sgioucsgiouc")).lower()
+
+
 def is_logical_product(query: str, product_title: str) -> bool:
     if has_physical_conflict(query, product_title):
+        return False
+    if has_consumable_apparatus_conflict(query, product_title):
+        return False
+    if is_toy_for_consumable_query(query, product_title):
         return False
     if has_tech_conflict(query, product_title):
         return False

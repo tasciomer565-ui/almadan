@@ -250,3 +250,32 @@ def test_console_accessory_queries_exclude_consoles(query, title, ok):
 def test_holder_filter_handles_turkish_possessive_and_softening(query, title, holder):
     from app.comparator import is_holder_or_organizer
     assert is_holder_or_organizer(query, title) is holder
+
+
+@pytest.mark.parametrize("query,title,ok", [
+    ("bebek maması", "Hipp 2 Organik Combiotic Devam Sütü 350GR Bebek Maması", True),
+    ("bebek maması", "TommyBaby Oyun Piknik Mama Koltuğu Bebek Mama Oturağı", False),
+    ("bebek maması", "baby plus Vakumlu Çift Taraflı Bebek Mama Saklama Termosu 450 ml", False),
+    ("mama sandalyesi", "Mama Sandalyesi Ahşap", True),
+    ("kahve", "Kiwi Filtre Kahve Makinesi", False),
+    ("kahve makinesi", "Kiwi Filtre Kahve Makinesi", True),
+    ("su", "Arzum Su Isıtıcı", False),
+    ("SU", "ERİKLİ SU 5 L", True),
+    ("çay", "Karaca Çaydanlık Seti", False),
+    ("süt", "Philips Süt Köpürtücü", False),
+])
+def test_consumable_queries_exclude_apparatus(query, title, ok):
+    from app.comparator import is_logical_product
+    assert is_logical_product(query, title) is ok
+
+
+@pytest.mark.parametrize("query,title,ok", [
+    ("bebek maması", "Monster High Koleksiyon - Wednesday Addams Bebek JNJ91", False),
+    ("bebek maması", "Aptamil 1 Bebek Sütü 350 Gr", True),
+    ("bebek şampuanı", "Barbie Oyuncak Bebek Saç Bakım Seti", False),
+    ("oyuncak bebek", "Barbie Bebek", True),
+    ("zeytin yağı", "Komili Riviera Zeytinyağı 1 L", True),
+])
+def test_consumable_queries_exclude_toys(query, title, ok):
+    from app.comparator import is_logical_product
+    assert is_logical_product(query, title) is ok
