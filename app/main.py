@@ -555,6 +555,11 @@ async def unhandled_error_handler(request: Request, exc: Exception):
         "path": request.url.path[:200], "method": request.method, "type": type(exc).__name__,
     })
     del _RECENT_ERRORS[:-_RECENT_ERRORS_MAX]
+    try:  # SENTRY_DSN tanımlıysa Sentry'ye de gider (yoksa no-op)
+        from app.observability import capture_exception as _capture
+        _capture(exc, extra={"path": request.url.path[:200], "method": request.method})
+    except Exception:  # noqa: BLE001 -- izleme hatası yanıtı bozmasın; ana hata zaten loglandı
+        _logging.getLogger("almadan.errors").warning("sentry iletimi basarisiz", exc_info=True)
     accepts_html = "text/html" in (request.headers.get("accept") or "")
     if accepts_html and not any(request.url.path.startswith(p) for p in ("/api/", "/cron/", "/auth/", "/static/")):
         return HTMLResponse(_SERVER_ERROR_HTML, status_code=500, headers={"Retry-After": "30"})
@@ -9722,7 +9727,11 @@ def price_landing_page(slug: str):
                 "price": round(float(price), 2),
                 "priceCurrency": "TRY",
                 "priceValidUntil": _price_valid_until,
-                "availability": "https://schema.org/InStock",
+                "availability": (
+                    "https://schema.org/OutOfStock"
+                    if (p.get("extra_info") or {}).get("out_of_stock")
+                    else "https://schema.org/InStock"
+                ),
                 "url": url,
             },
         }
@@ -9746,7 +9755,10 @@ def price_landing_page(slug: str):
             "itemListElement": item_list_elements,
         },
     ]
-    priced = [p for p in products[:15] if p.get("price")]
+    # JSON-LD'ye giden aralık da aykırı değerlerden arındırılır (#43); ürün
+    # listesi postprocess'ten geçse de eski/elle eklenen kayıtlara karşı.
+    from app.comparator import reject_price_outliers as _reject_outliers
+    priced = _reject_outliers([p for p in products[:15] if p.get("price")])
     if len(priced) >= 2:
         agg_low = round(float(min(p["price"] for p in priced)), 2)
         agg_high = round(float(max(p["price"] for p in priced)), 2)
@@ -9797,6 +9809,15 @@ def price_landing_page(slug: str):
             },
         ],
     }, ensure_ascii=False)
+    # Dinamik OG görseli (#45): sayfadaki en ucuz ürünün görseli (https),
+    # yoksa marka ikonu. Paylaşımlarda her terim kendi ürününü gösterir.
+    _og_img = next(
+        (p.get("image_url") for p in sorted(products, key=lambda x: x.get("price") or 1e12)
+         if str(p.get("image_url") or "").startswith("https://")),
+        "",
+    )
+    og_image_is_product = bool(_og_img)
+    og_image_escaped = _html.escape(_og_img or "https://www.almadan.app/static/icon-512.png")
     page = f"""<!doctype html>
 <html lang="tr">
   <head>
@@ -9822,9 +9843,11 @@ def price_landing_page(slug: str):
     <meta property="og:title" content="{seo_title_escaped}">
     <meta property="og:description" content="{intro_escaped}">
     <meta property="og:url" content="https://www.almadan.app/fiyat/{slug}">
-    <meta property="og:image" content="https://www.almadan.app/static/icon-512.png">
+    <meta property="og:image" content="{og_image_escaped}">
+    <meta property="og:image:alt" content="{seo_title_escaped}">
     <meta property="og:locale" content="tr_TR">
-    <meta name="twitter:card" content="summary">
+    <meta name="twitter:card" content="{"summary_large_image" if og_image_is_product else "summary"}">
+    <meta name="twitter:image" content="{og_image_escaped}">
     <meta name="twitter:title" content="{seo_title_escaped}">
     <meta name="twitter:description" content="{intro_escaped}">
     <link rel="preconnect" href="https://fonts.googleapis.com">

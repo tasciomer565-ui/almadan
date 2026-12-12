@@ -166,3 +166,19 @@ def test_topic_cluster_links_parent_and_children():
         assert main._price_cluster("bosch süpürge", "bosch-supurge") == ("supurge", [])
         assert "Tüm Süpürge Fiyatları" in main._price_cluster_html("bosch süpürge", "bosch-supurge")
         assert main._price_cluster_html("nohut", "nohut") == ""
+
+
+def test_og_image_uses_cheapest_product_image_and_jsonld_availability():
+    prods = _products()
+    prods[0]["image_url"] = "https://img.example/nohut.jpg"  # en ucuz (40)
+    prods[1]["image_url"] = "https://img.example/pahali.jpg"
+    prods[1]["extra_info"] = {"out_of_stock": True}
+    resp, _, _ = _get((prods, True, 0.2), prods)
+    assert '<meta property="og:image" content="https://img.example/nohut.jpg">' in resp.text
+    assert 'summary_large_image' in resp.text
+    assert "https://schema.org/OutOfStock" in resp.text
+
+
+def test_og_image_falls_back_to_icon():
+    resp, _, _ = _get((_products(), True, 0.2), _products())
+    assert "static/icon-512.png" in resp.text
