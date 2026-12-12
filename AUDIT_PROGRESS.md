@@ -81,7 +81,7 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [ ] **#74** Vision/arama rate-limit + kota
 - [ ] **#75** Barkod OCR fallback
 - [ ] **#76** WhatsApp vaadinin kontrolü
-- [ ] **#77** Ortak liste paylaşım güvenliği
+- [x] **#77** Ortak liste paylaşım güvenliği — yeni kimlikler `secrets.token_urlsafe(12)` (16 karakter; eskiden kripto olmayan `random` ile 6 karakter, linki bilen okuyup YAZABİLİYORDU); eski kimlikler okunmaya devam eder; GET/PUT 90/dk, oluşturma 10/10 dk, bulunamayan kimlik denemesi 20/10 dk (tarama engeli); en fazla 300 öğe, ad ≤200 karakter, birleştirme sonrası da 300 sınırı · test: test_shared_list_security_audit, test_cart_optimization
 - [~] **#78** Hata loglama — yakalanmamış hatalar `almadan.errors` logger'ına traceback ile + son 50 hata `/api/admin/health/errors` (admin). Harici izleme (Sentry vb.) hesap gerektirir → MANUAL_ACTIONS
 - [ ] **#79** B2B X-API-Key kota/rotasyon
 - [x] **#80** PWA / SW / Web Push — KRİTİK: app.min.js window load'dan sonra yüklendiği için `load` dinleyicisi hiç tetiklenmiyor, SW HİÇ kaydolmuyordu (offline + push çalışmıyordu). readyState kontrolü eklendi; kayıt `/static/sw.js` (kapsam /static/, 7 gün önbellek) → `/sw.js` kapsam `/` (no-cache). Eski kayıttaki push aboneliği yeni kayda taşınıyor. SW artık SSR/image-proxy yanıtlarını sınırsız önbelleğe yazmıyor. Headless Chrome (CDP) ile doğrulandı: kayıt + kontrol + çevrimdışı açılış OK · test: test_canonical_audit

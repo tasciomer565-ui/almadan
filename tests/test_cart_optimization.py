@@ -248,9 +248,12 @@ class CartOptimizationTests(unittest.TestCase):
         self.assertTrue(len(db["notifications"]) > 0)
         self.assertEqual(db["notifications"][0]["type"], "cosmetic_expiration_alert")
 
+    @patch("app.security.check_rate_limit")
     @patch("app.main.save_db")
     @patch("app.main.load_db")
-    def test_shared_lists_crud(self, mock_load_db, mock_save_db) -> None:
+    def test_shared_lists_crud(self, mock_load_db, mock_save_db, _rate) -> None:
+        from types import SimpleNamespace
+        req = SimpleNamespace()  # hız sınırı yamalı; istek nesnesi kullanılmıyor
         db = {"shared_lists": {}}
         mock_load_db.return_value = db
 
@@ -261,14 +264,14 @@ class CartOptimizationTests(unittest.TestCase):
                 SharedListItem(id="2", name="Ekmek", checked=True)
             ]
         )
-        res_create = create_shared_list(payload)
+        res_create = create_shared_list(payload, req)
         list_id = res_create["id"]
         self.assertIsNotNone(list_id)
         self.assertEqual(len(res_create["items"]), 2)
         self.assertEqual(res_create["version"], 1)
 
         # Get List
-        res_get = get_shared_list(list_id)
+        res_get = get_shared_list(list_id, req)
         self.assertEqual(res_get["id"], list_id)
         self.assertEqual(res_get["items"][0]["name"], "Süt")
         self.assertFalse(res_get["items"][0]["checked"])
@@ -280,7 +283,7 @@ class CartOptimizationTests(unittest.TestCase):
                 SharedListItem(id="2", name="Ekmek", checked=True)
             ]
         )
-        res_update = update_shared_list(list_id, update_payload)
+        res_update = update_shared_list(list_id, update_payload, req)
         self.assertTrue(res_update["items"][0]["checked"])
         self.assertEqual(res_update["version"], 2)
 

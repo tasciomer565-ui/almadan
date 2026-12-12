@@ -3353,16 +3353,35 @@ def daily_deals(
 
 
 class SharedListItem(BaseModel):
-    id: str | None = None
-    name: str
+    id: str | None = Field(default=None, max_length=80)
+    name: str = Field(max_length=200)
     checked: bool = False
     quantity: str | int | None = None
-    updated_at: str | None = None
+    updated_at: str | None = Field(default=None, max_length=40)
 
 
 class SharedListPayload(BaseModel):
-    items: list[SharedListItem]
+    # Sınırsız liste depolamayı şişirmeye açıktı (#77).
+    items: list[SharedListItem] = Field(max_length=300)
     base_version: int | None = None
+
+
+_SHARED_LIST_ID_RE = re.compile(r"^[A-Za-z0-9_-]{4,40}$")
+
+
+def _shared_list_guard(request: Request, list_id: str, db: dict) -> dict:
+    """Ortak liste erişimi (#77): biçim kontrolü + hız sınırı. Bulunamayan
+    kimlik denemeleri ayrı ve sıkı sınırlanır -- eski 6 karakterlik
+    kimliklerin taranmasını (enumeration) pratikte imkânsız kılar."""
+    from app.security import check_rate_limit
+    check_rate_limit(request, "shared_list", limit=90, window_seconds=60)
+    if not _SHARED_LIST_ID_RE.match(list_id or ""):
+        raise HTTPException(status_code=404, detail="Paylaşılan liste bulunamadı")
+    shared = db.get("shared_lists", {}).get(list_id)
+    if not shared:
+        check_rate_limit(request, "shared_list_miss", limit=20, window_seconds=600)
+        raise HTTPException(status_code=404, detail="Paylaşılan liste bulunamadı")
+    return shared
 
 
 class WrongMatchFeedback(BaseModel):
@@ -5113,18 +5132,19 @@ def delete_receipt(
 
 
 @app.post("/api/lists")
-def create_shared_list(payload: SharedListPayload) -> dict:
+def create_shared_list(payload: SharedListPayload, request: Request) -> dict:
+    import secrets
+    from app.security import check_rate_limit
+    check_rate_limit(request, "shared_list_create", limit=10, window_seconds=600)
     db = load_db()
-    import string
-    import random
-    chars = string.ascii_lowercase + string.digits
-    for _ in range(10):
-        list_id = "".join(random.choice(chars) for _ in range(6))
-        if list_id not in db["shared_lists"]:
-            break
-    else:
-        list_id = str(uuid4())[:8]
-        
+    db.setdefault("shared_lists", {})
+    # Eskiden random.choice ile 6 karakter (~2 milyar olasılık, kripto
+    # olmayan RNG) -- link bilen herkes okuyup yazabildiği için tahmin
+    # edilemez olmalı. Eski kimlikler okunmaya devam eder.
+    list_id = secrets.token_urlsafe(12)
+    while list_id in db["shared_lists"]:
+        list_id = secrets.token_urlsafe(12)
+
     db["shared_lists"][list_id] = {
         "items": [
             {
@@ -5147,11 +5167,9 @@ def create_shared_list(payload: SharedListPayload) -> dict:
 
 
 @app.get("/api/lists/{id}")
-def get_shared_list(id: str) -> dict:
+def get_shared_list(id: str, request: Request) -> dict:
     db = load_db()
-    shared = db.get("shared_lists", {}).get(id)
-    if not shared:
-        raise HTTPException(status_code=404, detail="Paylaşılan liste bulunamadı")
+    shared = _shared_list_guard(request, id, db)
     return {
         "id": id,
         "items": shared["items"],
@@ -5162,12 +5180,9 @@ def get_shared_list(id: str) -> dict:
 
 
 @app.put("/api/lists/{id}")
-def update_shared_list(id: str, payload: SharedListPayload) -> dict:
+def update_shared_list(id: str, payload: SharedListPayload, request: Request) -> dict:
     db = load_db()
-    if id not in db.get("shared_lists", {}):
-        raise HTTPException(status_code=404, detail="Paylaşılan liste bulunamadı")
-    
-    shared = db["shared_lists"][id]
+    shared = _shared_list_guard(request, id, db)
     current_version = int(shared.get("version", 1))
     incoming = [item.model_dump() for item in payload.items]
 
@@ -5192,7 +5207,7 @@ def update_shared_list(id: str, payload: SharedListPayload) -> dict:
     shared["items"] = [
         {**item, "updated_at": item.get("updated_at") or now}
         for item in incoming
-    ]
+    ][:300]
     shared["updated_at"] = now
     shared["version"] = current_version + 1
     save_db(db)
