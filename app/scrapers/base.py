@@ -279,22 +279,13 @@ class BaseScraper(ABC):
         "1.299,00" → 1299.0
         "1299"     → 1299.0
         """
-        if raw is None:
+        from app.price_utils import parse_price as _central_parse_price
+        if isinstance(raw, bool):
             return None
-        if isinstance(raw, (int, float)):
-            return float(raw) if raw > 0 else None
-        text = str(raw).strip()
-        # Binlik ayracı nokta, ondalık virgül (Türkçe format)
-        if re.search(r"\d\.\d{3}", text):      # 1.299 → 1299
-            text = text.replace(".", "")
-        text = text.replace(",", ".").replace("₺", "").replace("TL", "").replace("TRY", "").strip()
-        m = _PRICE_RE.search(text)
-        if m:
-            try:
-                return float(m.group(1).replace(",", "."))
-            except ValueError:
-                return None
-        return None
+        value = _central_parse_price(raw)
+        if value is None or value <= 0:
+            return None
+        return value
 
     def _normalize_product(
         self,

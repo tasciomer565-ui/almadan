@@ -315,37 +315,8 @@ def detect_source(url: str) -> str:
 
 
 def parse_price(value: Any) -> float | None:
-    if value is None:
-        return None
-
-    if isinstance(value, int | float):
-        return float(value)
-
-    text = str(value)
-    text = text.replace("\xa0", " ")
-    text = re.sub(r"[^\d,\.]", "", text)
-
-    if not text:
-        return None
-
-    if "," in text and "." in text:
-        if text.rfind(",") > text.rfind("."):
-            text = text.replace(".", "").replace(",", ".")
-        else:
-            text = text.replace(",", "")
-    elif "," in text:
-        text = text.replace(".", "").replace(",", ".")
-    else:
-        parts = text.split(".")
-        if len(parts) > 2:
-            text = "".join(parts)
-        elif len(parts) == 2 and len(parts[1]) == 3:
-            text = "".join(parts)
-
-    try:
-        return float(text)
-    except ValueError:
-        return None
+    from app.price_utils import parse_price as _central_parse_price
+    return _central_parse_price(value)
 
 
 def first_meta(soup: BeautifulSoup, names: list[str]) -> str | None:

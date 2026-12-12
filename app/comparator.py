@@ -1196,28 +1196,10 @@ def extract_corrected_query(html_content: str, default_query: str) -> str:
     return default_query
 
 def parse_price(val_str: str) -> float | None:
-    if not val_str:
-        return None
-    val_str = re.sub(r"[^\d,\.]", "", val_str)
-    if not val_str:
-        return None
-    if "," in val_str and "." in val_str:
-        if val_str.rfind(",") > val_str.rfind("."):
-            val_str = val_str.replace(".", "").replace(",", ".")
-        else:
-            val_str = val_str.replace(",", "")
-    elif "," in val_str:
-        val_str = val_str.replace(".", "").replace(",", ".")
-    else:
-        parts = val_str.split(".")
-        if len(parts) > 2:
-            val_str = "".join(parts)
-        elif len(parts) == 2 and len(parts[1]) == 3:
-            val_str = "".join(parts)
-    try:
-        return float(val_str)
-    except ValueError:
-        return None
+    # Merkezi ayrıştırıcı: birleşmiş eski+yeni fiyatları ve yüzdeleri ayırır
+    # (bkz. app/price_utils.py -- Evidea "1.019.991.799 ₺" hatası).
+    from app.price_utils import parse_price as _central_parse_price
+    return _central_parse_price(val_str)
 
 def _fetch_aol_urls(query: str) -> list[str]:
     # AOL is a reliable Yahoo proxy for finding product details across multiple stores
@@ -2040,11 +2022,8 @@ def search_bim(query: str) -> list[dict]:
             price_el = item.select_one("[class*='price'], .price, .item-price")
             if not price_el:
                 continue
-            raw = price_el.get_text(strip=True).replace("TL","").replace("₺","").replace(".","").replace(",",".").strip()
-            raw = re.sub(r"[^\d.]","", raw)
-            try:
-                price = float(raw)
-            except Exception:
+            price = parse_price(price_el.get_text(" ", strip=True))
+            if price is None:
                 continue
             if price <= 0:
                 continue
@@ -2266,11 +2245,8 @@ def search_ciceksepeti(query: str) -> list[dict]:
             price_el = item.select_one("[class*='price'], .price")
             if not price_el:
                 continue
-            raw = price_el.get_text(strip=True).replace("TL","").replace("₺","").replace(".","").replace(",",".").strip()
-            raw = re.sub(r"[^\d.]","", raw)
-            try:
-                price = float(raw)
-            except Exception:
+            price = parse_price(price_el.get_text(" ", strip=True))
+            if price is None:
                 continue
             if price <= 0:
                 continue
@@ -2334,11 +2310,8 @@ def search_evkur(query: str) -> list[dict]:
             price_el = item.select_one("[class*='price'], .price")
             if not price_el:
                 continue
-            raw = price_el.get_text(strip=True).replace("TL","").replace("₺","").replace(".","").replace(",",".").strip()
-            raw = re.sub(r"[^\d.]","", raw)
-            try:
-                price = float(raw)
-            except Exception:
+            price = parse_price(price_el.get_text(" ", strip=True))
+            if price is None:
                 continue
             if price <= 0:
                 continue
@@ -2404,11 +2377,8 @@ def search_nike(query: str) -> list[dict]:
             price_el = item.select_one("[class*='price']")
             if not price_el:
                 continue
-            raw = price_el.get_text(strip=True).replace("TL","").replace("₺","").replace(".","").replace(",",".").strip()
-            raw = re.sub(r"[^\d.]","", raw)
-            try:
-                price = float(raw)
-            except Exception:
+            price = parse_price(price_el.get_text(" ", strip=True))
+            if price is None:
                 continue
             if price <= 0:
                 continue
@@ -2544,9 +2514,8 @@ def search_kitapyurdu(query: str) -> list[dict]:
             price_els = item.select("[class*=price]")
             price = None
             for pel in price_els:
-                raw = re.sub(r"[^\d,.]", "", pel.get_text(strip=True)).replace(",", ".")
                 try:
-                    v = float(raw)
+                    v = parse_price(pel.get_text(" ", strip=True)) or 0.0
                     if v > 0:
                         price = v
                         break
@@ -2709,11 +2678,8 @@ def search_arnica(query: str) -> list[dict]:
             price_el = item.select_one("[class*='price']")
             if not price_el:
                 continue
-            raw = price_el.get_text(strip=True)
-            raw = re.sub(r"[^\d,.]", "", raw).replace(",", ".")
-            try:
-                price = float(raw.split(".")[0] + ("." + raw.split(".")[-1] if raw.count(".") == 1 else ""))
-            except Exception:
+            price = parse_price(price_el.get_text(" ", strip=True))
+            if price is None:
                 continue
             if price <= 0:
                 continue
@@ -2766,11 +2732,8 @@ def search_fakir(query: str) -> list[dict]:
             price_el = item.select_one("[class*='price']")
             if not price_el:
                 continue
-            raw = price_el.get_text(strip=True)
-            raw = re.sub(r"[^\d,.]", "", raw).replace(",", ".")
-            try:
-                price = float(raw.split(".")[0] + ("." + raw.split(".")[-1] if raw.count(".") == 1 else ""))
-            except Exception:
+            price = parse_price(price_el.get_text(" ", strip=True))
+            if price is None:
                 continue
             if price <= 0:
                 continue
@@ -2829,19 +2792,26 @@ def search_evidea(query: str) -> list[dict]:
             title_words = set(re.findall(r"\w+", name.lower().translate(_tr)))
             if query_words and not query_words.issubset(title_words):
                 continue
-            price_el = item.select_one("[class*='price']")
+            # Fiyat düğümü indirim yüzdesi + eski + yeni fiyatı birlikte
+            # içeriyor; yalnızca güncel fiyat düğümünü oku (eskiden hepsi
+            # birleşip "1.019.991.799 ₺" oluyordu).
+            price_el = item.select_one(".price__new") or item.select_one("[class*='price']")
             if not price_el:
                 continue
-            price = parse_price(price_el.get_text(strip=True))
+            price = parse_price(price_el.get_text(" ", strip=True))
             if not price or price <= 0:
                 continue
+            old_el = item.select_one(".price__old")
+            original_price = parse_price(old_el.get_text(" ", strip=True)) if old_el else None
+            if original_price and original_price <= price:
+                original_price = None
             link_el = item.select_one("a[href]")
             href = link_el.get("href", "") if link_el else ""
             prod_url = f"https://www.evidea.com{href}" if href.startswith("/") else href
             img_el = item.select_one("img")
             img = (img_el.get("data-src") or img_el.get("src", "")) if img_el else ""
             results.append({
-                "title": name, "price": price, "original_price": None,
+                "title": name, "price": price, "original_price": original_price,
                 "image_url": img, "source": "evidea", "url": prod_url,
                 "labels": ["Önerilen"], "extra_info": {"out_of_stock": False},
             })
@@ -2957,11 +2927,8 @@ def search_pierrecardin(query: str) -> list[dict]:
             price_el = item.select_one("[class*='price']")
             if not price_el:
                 continue
-            raw = price_el.get_text(strip=True)
-            raw = re.sub(r"[^\d,.]", "", raw).replace(",", ".")
-            try:
-                price = float(raw.split(".")[0] + ("." + raw.split(".")[-1] if raw.count(".") == 1 else ""))
-            except Exception:
+            price = parse_price(price_el.get_text(" ", strip=True))
+            if price is None:
                 continue
             if price <= 0:
                 continue
@@ -3125,11 +3092,8 @@ def search_tarimkredi(query: str) -> list[dict]:
             price_el = item.select_one("[class*='price']")
             if not price_el:
                 continue
-            raw = price_el.get_text(strip=True)
-            raw = re.sub(r"[^\d,.]", "", raw).replace(",", ".")
-            try:
-                price = float(raw.split(".")[0] + ("." + raw.split(".")[-1] if raw.count(".") == 1 else ""))
-            except Exception:
+            price = parse_price(price_el.get_text(" ", strip=True))
+            if price is None:
                 continue
             if price <= 0:
                 continue
@@ -3223,10 +3187,8 @@ def search_kutahyaporselen(query: str) -> list[dict]:
             price_el = item.select_one("[class*='price'], .price")
             if not price_el:
                 continue
-            raw = re.sub(r"[^\d,.]", "", price_el.get_text(strip=True)).replace(",", ".")
-            try:
-                price = float(raw)
-            except Exception:
+            price = parse_price(price_el.get_text(" ", strip=True))
+            if price is None:
                 continue
             if price <= 0:
                 continue
@@ -3284,10 +3246,8 @@ def search_network(query: str) -> list[dict]:
             price_el = item.select_one("[class*='price'], .price")
             if not price_el:
                 continue
-            raw = re.sub(r"[^\d,.]", "", price_el.get_text(strip=True)).replace(",", ".")
-            try:
-                price = float(raw)
-            except Exception:
+            price = parse_price(price_el.get_text(" ", strip=True))
+            if price is None:
                 continue
             if price <= 0:
                 continue
@@ -3353,10 +3313,8 @@ def search_miniso(query: str) -> list[dict]:
             price_el = item.select_one("[class*='price'], .price")
             if not price_el:
                 continue
-            raw = re.sub(r"[^\d,.]", "", price_el.get_text(strip=True)).replace(",", ".")
-            try:
-                price = float(raw)
-            except Exception:
+            price = parse_price(price_el.get_text(" ", strip=True))
+            if price is None:
                 continue
             if price <= 0:
                 continue
@@ -3396,10 +3354,8 @@ def search_action(query: str) -> list[dict]:
             price_el = item.select_one("[class*='price'], .price")
             if not price_el:
                 continue
-            raw = re.sub(r"[^\d,.]", "", price_el.get_text(strip=True)).replace(",", ".")
-            try:
-                price = float(raw)
-            except Exception:
+            price = parse_price(price_el.get_text(" ", strip=True))
+            if price is None:
                 continue
             if price <= 0:
                 continue
@@ -3445,10 +3401,8 @@ def search_hopi(query: str) -> list[dict]:
             price_el = item.select_one("[class*='price'], .price")
             if not price_el:
                 continue
-            raw = re.sub(r"[^\d,.]", "", price_el.get_text(strip=True)).replace(",", ".")
-            try:
-                price = float(raw)
-            except Exception:
+            price = parse_price(price_el.get_text(" ", strip=True))
+            if price is None:
                 continue
             if price <= 0:
                 continue
@@ -3512,10 +3466,8 @@ def search_namet(query: str) -> list[dict]:
             price_el = item.select_one("[class*='price'], .price")
             if not price_el:
                 continue
-            raw = re.sub(r"[^\d,.]", "", price_el.get_text(strip=True)).replace(",", ".")
-            try:
-                price = float(raw)
-            except Exception:
+            price = parse_price(price_el.get_text(" ", strip=True))
+            if price is None:
                 continue
             if price <= 0:
                 continue
@@ -3555,10 +3507,8 @@ def search_dardanel(query: str) -> list[dict]:
             price_el = item.select_one("[class*='price'], .price")
             if not price_el:
                 continue
-            raw = re.sub(r"[^\d,.]", "", price_el.get_text(strip=True)).replace(",", ".")
-            try:
-                price = float(raw)
-            except Exception:
+            price = parse_price(price_el.get_text(" ", strip=True))
+            if price is None:
                 continue
             if price <= 0:
                 continue
@@ -3598,10 +3548,8 @@ def search_shein(query: str) -> list[dict]:
             price_el = item.select_one("[class*='price'], .price")
             if not price_el:
                 continue
-            raw = re.sub(r"[^\d,.]", "", price_el.get_text(strip=True)).replace(",", ".")
-            try:
-                price = float(raw)
-            except Exception:
+            price = parse_price(price_el.get_text(" ", strip=True))
+            if price is None:
                 continue
             if price <= 0:
                 continue
@@ -3666,10 +3614,8 @@ def search_metro(query: str) -> list[dict]:
             price_el = item.select_one("[class*='price']")
             if not price_el:
                 continue
-            raw = re.sub(r"[^\d,.]", "", price_el.get_text(strip=True)).replace(",", ".")
-            try:
-                price = float(raw)
-            except Exception:
+            price = parse_price(price_el.get_text(" ", strip=True))
+            if price is None:
                 continue
             if price <= 0:
                 continue
@@ -4576,10 +4522,8 @@ def search_gamegaraj(query: str) -> list[dict]:
             price_el = item.select_one("[class*='price'], .price")
             if not price_el:
                 continue
-            raw = re.sub(r"[^\d,.]", "", price_el.get_text(strip=True)).replace(",", ".")
-            try:
-                price = float(raw)
-            except Exception:
+            price = parse_price(price_el.get_text(" ", strip=True))
+            if price is None:
                 continue
             if price <= 0:
                 continue
@@ -4615,10 +4559,8 @@ def search_ofissepeti(query: str) -> list[dict]:
             price_el = item.select_one("[class*='price'], .price")
             if not price_el:
                 continue
-            raw = re.sub(r"[^\d,.]", "", price_el.get_text(strip=True)).replace(",", ".")
-            try:
-                price = float(raw)
-            except Exception:
+            price = parse_price(price_el.get_text(" ", strip=True))
+            if price is None:
                 continue
             if price <= 0:
                 continue
@@ -4654,10 +4596,8 @@ def search_muzikdunyasi(query: str) -> list[dict]:
             price_el = item.select_one("[class*='price'], .price")
             if not price_el:
                 continue
-            raw = re.sub(r"[^\d,.]", "", price_el.get_text(strip=True)).replace(",", ".")
-            try:
-                price = float(raw)
-            except Exception:
+            price = parse_price(price_el.get_text(" ", strip=True))
+            if price is None:
                 continue
             if price <= 0:
                 continue
@@ -4701,10 +4641,8 @@ def search_ulker(query: str) -> list[dict]:
             price_el = item.select_one("[class*='price'], .price")
             if not price_el:
                 continue
-            raw = re.sub(r"[^\d,.]", "", price_el.get_text(strip=True)).replace(",", ".")
-            try:
-                price = float(raw)
-            except Exception:
+            price = parse_price(price_el.get_text(" ", strip=True))
+            if price is None:
                 continue
             if price <= 0:
                 continue
@@ -4829,9 +4767,8 @@ def search_oyundeposu(query: str) -> list[dict]:
             if not name: continue
             price_el = item.select_one("[class*='price'], .price")
             if not price_el: continue
-            raw = re.sub(r"[^\d,.]", "", price_el.get_text(strip=True)).replace(",", ".")
-            try: price = float(raw)
-            except ValueError: continue
+            price = parse_price(price_el.get_text(" ", strip=True))
+            if price is None: continue
             if price <= 0: continue
             link_el = item.select_one("a[href]")
             href = link_el.get("href", "") if link_el else ""
@@ -4871,9 +4808,8 @@ def search_melodika(query: str) -> list[dict]:
             if not name: continue
             price_el = item.select_one("[class*='price'], .price")
             if not price_el: continue
-            raw = re.sub(r"[^\d,.]", "", price_el.get_text(strip=True)).replace(",", ".")
-            try: price = float(raw)
-            except ValueError: continue
+            price = parse_price(price_el.get_text(" ", strip=True))
+            if price is None: continue
             if price <= 0: continue
             link_el = item.select_one("a[href]")
             href = link_el.get("href", "") if link_el else ""
@@ -4906,9 +4842,8 @@ def search_evpet(query: str) -> list[dict]:
             if not name: continue
             price_el = item.select_one("[class*='price'], .price")
             if not price_el: continue
-            raw = re.sub(r"[^\d,.]", "", price_el.get_text(strip=True)).replace(",", ".")
-            try: price = float(raw)
-            except ValueError: continue
+            price = parse_price(price_el.get_text(" ", strip=True))
+            if price is None: continue
             if price <= 0: continue
             link_el = item.select_one("a[href]")
             href = link_el.get("href", "") if link_el else ""
@@ -4936,9 +4871,8 @@ def search_zopet(query: str) -> list[dict]:
             if not name: continue
             price_el = item.select_one("[class*='price'], .price")
             if not price_el: continue
-            raw = re.sub(r"[^\d,.]", "", price_el.get_text(strip=True)).replace(",", ".")
-            try: price = float(raw)
-            except ValueError: continue
+            price = parse_price(price_el.get_text(" ", strip=True))
+            if price is None: continue
             if price <= 0: continue
             link_el = item.select_one("a[href]")
             href = link_el.get("href", "") if link_el else ""
@@ -4966,9 +4900,8 @@ def search_petbis(query: str) -> list[dict]:
             if not name: continue
             price_el = item.select_one("[class*='price'], .price")
             if not price_el: continue
-            raw = re.sub(r"[^\d,.]", "", price_el.get_text(strip=True)).replace(",", ".")
-            try: price = float(raw)
-            except ValueError: continue
+            price = parse_price(price_el.get_text(" ", strip=True))
+            if price is None: continue
             if price <= 0: continue
             link_el = item.select_one("a[href]")
             href = link_el.get("href", "") if link_el else ""
