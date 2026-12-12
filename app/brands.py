@@ -388,7 +388,10 @@ def title_matches_query(query: str, title: str) -> bool:
 
     if q_sig.brand and t_sig.brand and q_sig.brand != t_sig.brand:
         return False
-    if _specs_conflict(q_sig, t_sig):
+    # Sorgu hiçbir ölçü belirtmiyorsa ("tuvalet kağıdı", "selpak peçete")
+    # tekli/paket asimetrisi uygulanmaz: aksi halde paketsiz TEK bir başlık
+    # bulunca 32'li/40'lı bütün paketler eleniyordu (47 → 1 sonuç).
+    if q_sig.specs and _specs_conflict(q_sig, t_sig):
         return False
 
     specific = bool(q_sig.models or q_numbers)

@@ -435,3 +435,11 @@ def test_shoe_size_stripped_from_matching_query(query, expected):
 def test_accessory_tail_and_adult_queries(query, title, ok):
     from app.comparator import is_logical_product
     assert is_logical_product(query, title) is ok
+
+
+def test_generic_query_keeps_multipacks():
+    from app.brands import title_matches_query
+    assert title_matches_query("tuvalet kağıdı", "Selpak Tuvalet Kağıdı 32'li")
+    assert title_matches_query("selpak peçete", "Selpak Peçete 12li Paket")
+    # Ölçü belirten sorguda tekli/paket ayrımı korunur
+    assert not title_matches_query("pınar süt 1 lt", "Pınar %1 Yağlı Süt 1 Lt X 6 Adet")
