@@ -3011,8 +3011,10 @@ function showSearchResults(response) {
               <i data-lucide="info" style="width:12px; height:12px;"></i>
             </span>`;
 
-          const wrongMatchHtml = `<button type="button" class="wrong-match-link" onclick="event.stopPropagation(); reportWrongMatch(${index});">
+          const wrongMatchHtml = `<button type="button" class="wrong-match-link" onclick="event.stopPropagation(); reportWrongMatch(${index}, 'match');">
               Bu eşleşme yanlış
+            </button><button type="button" class="wrong-match-link" onclick="event.stopPropagation(); reportWrongMatch(${index}, 'price');">
+              Fiyat yanlış
             </button>`;
 
           const buttonHtml = isOutOfStock
@@ -3434,20 +3436,24 @@ window.applySearchSortAndFilter = function(storeFilter, sortMode) {
 })();
 
 
-async function reportWrongMatch(index) {
+async function reportWrongMatch(index, kind = "match") {
   const item = state.searchResults ? state.searchResults[index] : null;
   if (!item) return;
   try {
     await api("/api/feedback/wrong-match", {
       method: "POST",
       body: JSON.stringify({
+        kind,
+        shown_price: Number(item.price) || null,
         query: window._lastSearchQuery || "",
         product_title: item.title || "",
         product_source: item.source || "",
         product_url: item.url || "",
       }),
     });
-    showToast("Bildirdiğin için teşekkürler, eşleşmeyi inceleyeceğiz.");
+    showToast(kind === "price"
+      ? "Teşekkürler! Bu fiyatı mağazadan tekrar kontrol edeceğiz."
+      : "Bildirdiğin için teşekkürler, eşleşmeyi inceleyeceğiz.");
   } catch (e) {
     showToast("Geri bildirim gönderilemedi, lütfen tekrar dene.");
   }

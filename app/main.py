@@ -3365,6 +3365,9 @@ class WrongMatchFeedback(BaseModel):
     product_source: str | None = None
     product_url: str | None = None
     note: str | None = None
+    # "match" (alakasız ürün), "price" (fiyat yanlış), "stock" (stok yok) -- #64
+    kind: str | None = None
+    shown_price: float | None = None
 
 
 class BasketItemPayload(BaseModel):
@@ -5195,12 +5198,25 @@ def update_shared_list(id: str, payload: SharedListPayload) -> dict:
     }
 
 
+_FEEDBACK_KINDS = {"match", "price", "stock"}
+
+
 @app.post("/api/feedback/wrong-match")
-def report_wrong_match(payload: WrongMatchFeedback) -> dict:
+@app.post("/api/v1/feedback/price-report")
+def report_wrong_match(payload: WrongMatchFeedback, request: Request) -> dict:
+    """Kullanıcı bildirimi: yanlış eşleşme / yanlış fiyat / stok yok (#64).
+    Cihaz/IP başına dakikada 10 bildirimle sınırlı (spam koruması)."""
+    from app.security import check_rate_limit
+    check_rate_limit(request, "feedback_report", limit=10, window_seconds=60)
+    kind = (payload.kind or "match").lower()
+    if kind not in _FEEDBACK_KINDS:
+        raise HTTPException(status_code=422, detail="Geçersiz bildirim türü.")
     db = load_db()
     entries = db.setdefault("wrong_match_feedback", [])
     entries.append({
         "id": str(uuid4())[:8],
+        "kind": kind,
+        "shown_price": payload.shown_price if (payload.shown_price or 0) > 0 else None,
         "query": (payload.query or "")[:300],
         "product_title": (payload.product_title or "")[:300],
         "product_source": (payload.product_source or "")[:100],
@@ -5213,6 +5229,24 @@ def report_wrong_match(payload: WrongMatchFeedback) -> dict:
         db["wrong_match_feedback"] = entries[-5000:]
     save_db(db)
     return {"status": "ok"}
+
+
+@app.get("/api/admin/feedback/reports")
+def admin_feedback_reports(kind: str | None = None, limit: int = 200, user=Depends(require_admin)) -> dict:
+    """Kullanıcı bildirimlerinin (eşleşme/fiyat/stok) son kayıtları + mağaza
+    bazında sayım -- hangi scraper'ın yanlış fiyat ürettiğini görmek için."""
+    entries = list(load_db().get("wrong_match_feedback") or [])
+    if kind:
+        entries = [e for e in entries if (e.get("kind") or "match") == kind]
+    by_source: dict[str, int] = {}
+    for e in entries:
+        src = e.get("product_source") or "?"
+        by_source[src] = by_source.get(src, 0) + 1
+    return {
+        "total": len(entries),
+        "by_source": dict(sorted(by_source.items(), key=lambda kv: -kv[1])),
+        "latest": list(reversed(entries))[: max(1, min(limit, 1000))],
+    }
 
 
 # ══════════════════════════════════════════════════════════════
