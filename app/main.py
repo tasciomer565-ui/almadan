@@ -2145,6 +2145,9 @@ async def api_warm_slow_stores(payload: WarmSlowStoresRequest, request: Request)
 def parse_url(payload: UrlParseRequest, request: Request) -> dict:
     import hashlib, time
     from functools import lru_cache
+    from app.security import check_rate_limit
+    # Dış siteyi (proxy kredisiyle) çeken uç -- sınırsızdı (#74).
+    check_rate_limit(request, "parse_url", limit=20, window_seconds=60)
 
     raw_url = (payload.url or "").strip()
     url_match = re.search(r"((?:https?|trendyol|hepsiburada|n11)://[^\s\"'<>]+)", raw_url, re.IGNORECASE)
@@ -3411,7 +3414,9 @@ class BasketOptimizePayload(BaseModel):
 
 
 class ReceiptOcrRequest(BaseModel):
-    image_base64: str | None = None
+    # İstemci 1600 px JPEG'e küçültüyor (~1-2 MB); üst sınır bellek/ücretli
+    # OCR kötüye kullanımına karşı (#74).
+    image_base64: str | None = Field(default=None, max_length=12_000_000)
     category_hint: Literal["grocery", "cosmetics", "electronics"] | None = None
 
 
@@ -4908,7 +4913,11 @@ def receipt_summary(receipts: list[dict], month: str | None = None) -> dict:
 
 
 @app.post("/api/ocr/receipt")
-def ocr_receipt(payload: ReceiptOcrRequest) -> dict:
+def ocr_receipt(payload: ReceiptOcrRequest, request: Request) -> dict:
+    from app.security import check_rate_limit
+    # Ücretli OCR (OCR.space/OpenAI) çağıran uç -- sınırsızdı (#74).
+    check_rate_limit(request, "ocr_receipt", limit=10, window_seconds=60)
+    check_rate_limit(request, "ocr_receipt_daily", limit=60, window_seconds=86400)
     img = payload.image_base64 or ""
     default_date = datetime.now(timezone.utc).date().isoformat()
 
@@ -5951,6 +5960,15 @@ async def get_price_forecast(
 
 # ── Buzdolabı Analizi (Computer Vision) ──────────────────────
 
+def _vision_quota(request: Request, user: dict, bucket: str) -> None:
+    """Görsel analiz (ücretli vision API) için IP + kullanıcı başına kota (#74)."""
+    from app.security import check_rate_limit, check_rate_limit_key
+    check_rate_limit(request, bucket, limit=10, window_seconds=60)
+    uid = str((user or {}).get("id") or (user or {}).get("sub") or "")
+    if uid:
+        check_rate_limit_key(f"{bucket}:user:{uid}", 30, 86400)
+
+
 class FridgeAnalysisRequest(BaseModel):
     image_url: str = Field(..., max_length=500)
 
@@ -5965,6 +5983,7 @@ async def analyze_fridge(
     Buzdolabı fotoğrafından eksik ürün listesi oluşturur.
     Döndürür: detected_items + shopping_list
     """
+    _vision_quota(request, user, "analyze_fridge")
     from app.vision_analyzer import vision_analyzer
 
     user_id   = user.get("id") or user.get("sub")
@@ -5993,6 +6012,7 @@ async def analyze_receipt(
     user=Depends(require_login),
 ):
     """Fiş/fatura fotoğrafından ürün-fiyat listesi çıkarır."""
+    _vision_quota(request, user, "analyze_receipt")
     from app.vision_analyzer import vision_analyzer
 
     user_id = user.get("id") or user.get("sub")

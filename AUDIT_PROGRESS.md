@@ -78,7 +78,7 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [x] **#71** Birim/paket normalizasyon motoru (unit_price/unit_label) — yıkama/rulo/yaprak/adet birimleri, ürünlerde `unit_price` + `unit_label` · testler
 - [ ] **#72** Mağaza bazlı timeout / aşamalı sonuç
 - [ ] **#73** /fiyat stale-while-revalidate
-- [ ] **#74** Vision/arama rate-limit + kota
+- [x] **#74** Vision/arama rate-limit + kota — `/parse-url` (dış siteyi proxy kredisiyle çeker) 20/dk; `/api/ocr/receipt` (ücretli OCR) 10/dk + 60/gün, görsel ≤12 MB; `/api/vision/fridge|receipt` 10/dk IP + 30/gün kullanıcı (`_vision_quota`). Arama zaten 30/dk. Hepsi daha önce sınırsızdı · test: test_rate_limit_audit
 - [ ] **#75** Barkod OCR fallback
 - [ ] **#76** WhatsApp vaadinin kontrolü
 - [x] **#77** Ortak liste paylaşım güvenliği — yeni kimlikler `secrets.token_urlsafe(12)` (16 karakter; eskiden kripto olmayan `random` ile 6 karakter, linki bilen okuyup YAZABİLİYORDU); eski kimlikler okunmaya devam eder; GET/PUT 90/dk, oluşturma 10/10 dk, bulunamayan kimlik denemesi 20/10 dk (tarama engeli); en fazla 300 öğe, ad ≤200 karakter, birleştirme sonrası da 300 sınırı · test: test_shared_list_security_audit, test_cart_optimization

@@ -20,6 +20,18 @@ from app.main import (
     receipt_store_from_text,
 )
 
+
+def _fake_request():
+    """Hız sınırlı uçları doğrudan çağıran testler için sahte istek (her
+    çağrıda farklı IP: modül düzeyi rate-limit sayacına takılmasın)."""
+    import itertools
+    from unittest.mock import MagicMock
+    _fake_request.counter = getattr(_fake_request, "counter", itertools.count(1))
+    req = MagicMock()
+    req.client.host = f"10.9.{next(_fake_request.counter) % 250}.1"
+    req.headers = {}
+    return req
+
 class CartOptimizationTests(unittest.TestCase):
     def test_extract_volume_info(self) -> None:
         # Test Litres
@@ -127,7 +139,7 @@ class CartOptimizationTests(unittest.TestCase):
 
 
     def test_ocr_receipt_simulation(self) -> None:
-        response = ocr_receipt(ReceiptOcrRequest(image_base64="mock_data"))
+        response = ocr_receipt(ReceiptOcrRequest(image_base64="mock_data"), _fake_request())
         self.assertEqual(response["store"], "migros")
         self.assertTrue(len(response["detected_items"]) > 0)
         self.assertEqual(response["detected_items"][0]["title"], "Yudum Ayçiçek Yağı 5 L")
@@ -135,12 +147,12 @@ class CartOptimizationTests(unittest.TestCase):
 
     def test_ocr_receipt_multi_category(self) -> None:
         # Cosmetics receipt
-        response_cos = ocr_receipt(ReceiptOcrRequest(image_base64="data:image/png;base64,cosmetics_receipt"))
+        response_cos = ocr_receipt(ReceiptOcrRequest(image_base64="data:image/png;base64,cosmetics_receipt"), _fake_request())
         self.assertEqual(response_cos["store"], "gratis")
         self.assertTrue(any("İpana" in x["title"] for x in response_cos["detected_items"]))
 
         # Electronics receipt
-        response_elec = ocr_receipt(ReceiptOcrRequest(image_base64="data:image/png;base64,electronics_receipt"))
+        response_elec = ocr_receipt(ReceiptOcrRequest(image_base64="data:image/png;base64,electronics_receipt"), _fake_request())
         self.assertEqual(response_elec["store"], "vatanbilgisayar")
         self.assertTrue(any("SSD" in x["title"] for x in response_elec["detected_items"]))
 
@@ -152,7 +164,8 @@ class CartOptimizationTests(unittest.TestCase):
                 ReceiptOcrRequest(
                     image_base64="data:image/jpeg;base64,real-photo",
                     category_hint="grocery",
-                )
+                ),
+                _fake_request(),
             )
         self.assertEqual(raised.exception.status_code, 422)
 
