@@ -23,6 +23,7 @@ LOCAL_SOURCES = {"migros", "carrefoursa", "sokmarket", "metro"}
 # asyncio'nun varsayılan executor'ı (~CPU sayısı+4) bu kadar isteği paralel
 # çalıştıramaz, sıraya girip toplam süreyi katlar. Kendi geniş havuzumuzu kullanıyoruz.
 _SCAN_EXECUTOR = ThreadPoolExecutor(max_workers=48, thread_name_prefix="scan")
+from app.store_health import guarded_call  # noqa: E402  (devre kesici)
 
 YAHOO_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 
@@ -646,13 +647,13 @@ async def marketplace_scan(query: str, fallback: bool = False, forced_category: 
 
     # Pazaryerleri her kategoride çalışır
     base_tasks = [
-        loop.run_in_executor(_SCAN_EXECUTOR, search_n11_direct, query),
-        loop.run_in_executor(_SCAN_EXECUTOR, search_amazon_tr, query),
-        loop.run_in_executor(_SCAN_EXECUTOR, search_trendyol_direct, query),
-        loop.run_in_executor(_SCAN_EXECUTOR, search_hepsiburada_direct, query),
-        loop.run_in_executor(_SCAN_EXECUTOR, search_ciceksepeti, query),
+        loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, search_n11_direct, query),
+        loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, search_amazon_tr, query),
+        loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, search_trendyol_direct, query),
+        loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, search_hepsiburada_direct, query),
+        loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, search_ciceksepeti, query),
         # Pazarama: genel pazaryeri, SSR kartlar (~1s) -- 2026-12 onarildi.
-        loop.run_in_executor(_SCAN_EXECUTOR, search_pazarama, query),
+        loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, search_pazarama, query),
     ]
 
     # Kategoriye göre uzman mağazalar
@@ -664,13 +665,13 @@ async def marketplace_scan(query: str, fallback: bool = False, forced_category: 
         for fn in (search_mediamarkt, search_teknosa, search_vatanbilgisayar,
                    search_itopya, search_casper, search_lg, search_turkcell):
             if is_store_relevant(fn.__name__, query):
-                extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, fn, query))
+                extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, fn, query))
     elif category == "BEBEK":
         # search_toyzz/search_bebek render_js=True gerektiriyor (10-20s),
         # canli taramadan cikarildi -- bkz. app/slow_store_cache_warmer.py
         for fn in (search_ebebek, search_lego, search_frigg):
             if is_store_relevant(fn.__name__, query):
-                extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, fn, query))
+                extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, fn, query))
     elif category in ("EV", "MOBİLYA"):
         # search_koctas/bauhaus/korkmaz/bosch/istikbal render_js=True
         # gerektiriyor (10-20s), canli taramadan cikarildi -- bkz.
@@ -679,12 +680,12 @@ async def marketplace_scan(query: str, fallback: bool = False, forced_category: 
                    search_bellona, search_dogtas, search_kelebek,
                    search_schafer, search_tefal, search_arzum, search_fakir):
             if is_store_relevant(fn.__name__, query):
-                extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, fn, query))
+                extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, fn, query))
         # Elektrikli ev aletleri / beyaz esya (kahve makinesi, airfryer,
         # supurge...) en genis yelpazeyle elektronik zincirlerinde satiliyor.
         if _is_appliance_query(query):
             for fn in (search_mediamarkt, search_vatanbilgisayar):
-                extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, fn, query))
+                extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, fn, query))
     elif category in ("MODA", "SPOR"):
         # search_boyner/hm/bershka/vakko/twist/penti/derimod/damattween/
         # decathlon/adidas/puma/newbalance/sportive/lescon/pandora
@@ -696,7 +697,7 @@ async def marketplace_scan(query: str, fallback: bool = False, forced_category: 
                    search_altinyildiz, search_shein, search_modanisa,
                    search_bigjoy, search_nike, search_reebok):
             if is_store_relevant(fn.__name__, query):
-                extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, fn, query))
+                extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, fn, query))
     elif category == "KOZMETİK":
         # search_gratis/watsons/sephora/goldenrose/farmasi canli taramadan
         # cikarildi: render_js=True ScrapingBee istegi 10-20s surebiliyor,
@@ -706,7 +707,7 @@ async def marketplace_scan(query: str, fallback: bool = False, forced_category: 
         # olmayan cron ile onceden taranip cache'e yaziliyor.
         for fn in (search_rossmann, search_flormar):
             if is_store_relevant(fn.__name__, query):
-                extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, fn, query))
+                extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, fn, query))
     elif category == "GIDA":
         # search_a101 canli taramadan cikarildi: render_js=True ScrapingBee
         # istegi 10-20s surebiliyor, Vercel Hobby'nin kesin 10s fonksiyon
@@ -719,7 +720,7 @@ async def marketplace_scan(query: str, fallback: bool = False, forced_category: 
                    search_bizimtoptan, search_tazedirekt,
                    search_migros_proxy, search_carrefoursa):
             if is_store_relevant(fn.__name__, query):
-                extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, fn, query))
+                extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, fn, query))
     elif category in ("GENEL", "KİTAP"):
         # search_muzikdunyasi/ofissepeti/petbis/evpet/zopet: domainleri
         # artik parking/satis sayfasina yonleniyor (GoDaddy/HugeDomains) --
@@ -729,11 +730,11 @@ async def marketplace_scan(query: str, fallback: bool = False, forced_category: 
         for fn in (search_kitapyurdu, search_dr, search_remzi,
                    search_proteinocean, search_supplementler, search_runnutrition):
             if is_store_relevant(fn.__name__, query):
-                extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, fn, query))
+                extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, fn, query))
     else:
         # GENEL/bilinmeyen → MediaMarkt + Teknosa da dene
-        extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, search_mediamarkt, query))
-        extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, search_teknosa, query))
+        extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, search_mediamarkt, query))
+        extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, search_teknosa, query))
 
     all_tasks = base_tasks + extra_tasks
     try:
@@ -804,7 +805,7 @@ async def slow_store_scan(query: str, category: str, timeout: float = 25.0) -> l
     if not fns:
         return []
 
-    tasks = [loop.run_in_executor(_SCAN_EXECUTOR, fn, query) for fn in fns]
+    tasks = [loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, fn, query) for fn in fns]
     try:
         results_raw = await asyncio.wait_for(
             asyncio.gather(*tasks, return_exceptions=True), timeout=timeout

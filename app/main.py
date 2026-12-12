@@ -5358,9 +5358,17 @@ def admin_system_health(user=Depends(require_admin)):
 
 
 @app.get("/api/admin/health/scrapers")
+@app.get("/api/v1/health/scrapers")
 def admin_scraper_health(user=Depends(require_admin)):
+    """Yetkili scraper sağlık raporu: analitik + devre kesici + proxy kredisi."""
     from app.analytics_engine import analytics_engine
-    return {"scrapers": analytics_engine.get_system_health()}
+    from app.scraping_proxy import proxy_stats
+    from app.store_health import snapshot
+    try:
+        legacy = analytics_engine.get_system_health()
+    except Exception as exc:  # analitik tablosu yoksa rapor yine dönsün
+        legacy = {"error": str(exc)[:200]}
+    return {"scrapers": legacy, "circuit_breaker": snapshot(), "proxy": proxy_stats()}
 
 
 @app.get("/api/admin/deploy-info")
