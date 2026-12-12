@@ -12,7 +12,7 @@ from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal
-from urllib.parse import urlparse
+from urllib.parse import quote_plus, urlparse
 from uuid import uuid4
 
 import requests
@@ -2001,7 +2001,9 @@ def search_products(
     cache_key = make_cache_key(gendered_query, category)
 
     uid = getattr(request.state, "user_id", None)
-    _log_event(uid, "url_search", {
+    # Test/URL/anlamsız girdiler trend verisini kirletmesin (#12): yine de
+    # loglanır ama ayrı olay tipiyle, popüler aramalara karışmaz.
+    _log_event(uid, "url_search" if is_publishable_search_term(query) else "url_search_unlisted", {
         "query": query,
         "category": category,
         "result_count": len(products),
@@ -8337,7 +8339,40 @@ def brand_page(slug: str):
     return HTMLResponse(_brand_page_shell(title, desc, path, body))
 
 
-def _read_search_terms(max_lines: int = 20000) -> list[tuple[str, int]]:
+_JUNK_TERM_RE = re.compile(r"(\.html?\b|https?:|www\.|/|\\|<|>|\{|\}|=|\.(php|aspx?|jsp)\b)", re.I)
+
+
+def normalize_search_term(q: str) -> str:
+    """'8Gb', '8 GB', '8 gb' ve büyük/küçük harf/boşluk farklarını tekilleştirir (#14)."""
+    t = " ".join((q or "").split()).replace("İ", "i").replace("I", "ı").lower()
+    t = re.sub(r"(\d)\s*(gb|tb|mb|ml|lt|l|kg|gr|g|cm|mm|inç|inc|w|mah)\b", r"\1 \2", t)
+    return t
+
+
+def is_publishable_search_term(q: str) -> bool:
+    """Trend/öneri listelerine girebilecek gerçek bir ürün araması mı? (#12)
+
+    Geliştirici test girdileri (1234567, 1234567.htm), URL parçaları, tek
+    karakter, rakam ağırlıklı ve kesik/bozuk metinler elenir."""
+    if not q or not isinstance(q, str):
+        return False
+    t = " ".join(q.split())
+    if not (2 < len(t) <= 60):
+        return False
+    if _JUNK_TERM_RE.search(t):
+        return False
+    letters = sum(ch.isalpha() for ch in t)
+    digits = sum(ch.isdigit() for ch in t)
+    if letters < 3 or digits > letters:
+        return False
+    if re.fullmatch(r"(.)\1{2,}", t.replace(" ", "")):
+        return False  # "aaaa", "xxxx"
+    if re.search(r"(?i)\b(test|deneme|asdf|qwerty|lorem)\b", t):
+        return False
+    return True
+
+
+def _read_search_terms(max_lines: int = 20000, min_distinct: int = 1) -> list[tuple[str, int]]:
     """data/user_activity_logs.jsonl içinden gerçek arama terimlerini sayar.
 
     event_type == "url_search" olaylarının payload.query alanını kullanır
@@ -8352,6 +8387,8 @@ def _read_search_terms(max_lines: int = 20000) -> list[tuple[str, int]]:
         return []
 
     counter: Counter[str] = Counter()
+    buckets: dict[str, set[str]] = {}
+    display: dict[str, str] = {}
     try:
         with log_file.open("r", encoding="utf-8") as f:
             lines = f.readlines()[-max_lines:]
@@ -8366,14 +8403,19 @@ def _read_search_terms(max_lines: int = 20000) -> list[tuple[str, int]]:
             if entry.get("event_type") != "url_search":
                 continue
             query = (entry.get("payload") or {}).get("query")
-            if query and isinstance(query, str):
-                clean = query.strip()
-                if 1 < len(clean) <= 80:
-                    counter[clean] += 1
+            if query and isinstance(query, str) and is_publishable_search_term(query):
+                key = normalize_search_term(query)
+                counter[key] += 1
+                display.setdefault(key, " ".join(query.split()))
+                # Benzersizlik vekili: kullanıcı + saat dilimi (session_id loglanmıyor)
+                ts = str(entry.get("timestamp") or "")[:13]
+                buckets.setdefault(key, set()).add(f"{entry.get('user_id')}|{ts}")
     except OSError:
         return []
 
-    return counter.most_common(50)
+    rows = [(display[k], c) for k, c in counter.most_common(200)
+            if len(buckets.get(k, ())) >= min_distinct]
+    return rows[:50]
 
 
 @app.get("/api/search-suggestions", include_in_schema=False)
@@ -8388,16 +8430,17 @@ async def trend_page():
     """En çok aranan terimler -- SEO sayfası. Gerçek arama logundan üretilir."""
     import html as _html
 
-    terms = _read_search_terms()
+    terms = _read_search_terms(min_distinct=2)
 
     if terms:
         rows_html = "".join(
-            f'<div class="bp-feature"><h3>{i + 1}. {_html.escape(term)}</h3>'
+            f'<div class="bp-feature"><h3><a href="/ara?q={quote_plus(term)}">{i + 1}. {_html.escape(term)}</a></h3>'
             f'<p>{count} arama</p></div>'
             for i, (term, count) in enumerate(terms[:30])
         )
     else:
-        rows_html = '<p class="bp-body">Henüz yeterli arama verisi birikmedi. Yakında burada en popüler aramalar listelenecek.</p>'
+        rows_html = '<p class="bp-body">Bu liste en az iki farklı ziyaretçinin yaptığı aramalardan oluşur; şu an bu eşiği geçen arama yok.</p>'
+    _trend_robots = "index, follow" if terms else "noindex, follow"
 
     seo_title = "Popüler Aramalar — En Çok Aranan Ürünler — Almadan"
     seo_desc = "Almadan kullanıcılarının en çok fiyat karşılaştırdığı ürünler ve aramalar."
@@ -8411,7 +8454,7 @@ async def trend_page():
     <title>{_html.escape(seo_title)}</title>
     <meta name="description" content="{_html.escape(seo_desc)}">
     <link rel="canonical" href="https://www.almadan.app/trend">
-    <meta name="robots" content="index, follow">
+    <meta name="robots" content="{_trend_robots}">
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
     <link rel="stylesheet" href="/static/brand-pages.css?v=2">
@@ -8467,18 +8510,36 @@ def price_records_page():
 
     movers = get_biggest_movers(limit=24)
 
+    def _tr_date(iso: str) -> str:
+        try:
+            d = datetime.fromisoformat((iso or "").replace("Z", "+00:00"))
+            return d.strftime("%d.%m.%Y")
+        except ValueError:
+            return ""
+
     if movers:
-        cards_html = "".join(
-            f'<div class="bp-feature"><h3>{_html.escape(_truncate_title(m["title"]) or "Ürün")}</h3>'
-            f'<p>{_html.escape(_format_store_name(m["source"]))} · %{m["change_pct"]} düşüş · '
-            f'En düşük ₺{m["min_price"]:.2f} · Şimdi ₺{m["last_price"]:.2f}</p></div>'
-            for m in movers if m["change_pct"] > 0
-        )
+        cards = []
+        for m in movers:
+            if m.get("change_pct", 0) <= 0 or not m.get("previous_price"):
+                continue
+            prev_date = _tr_date(m.get("previous_at", ""))
+            last_date = _tr_date(m.get("last_at", ""))
+            cards.append(
+                f'<div class="bp-feature"><h3>{_html.escape(_truncate_title(m["title"]) or "Ürün")}</h3>'
+                f'<p><strong>{_tr_price(m["last_price"])} ₺</strong> · '
+                f'{_html.escape(_format_store_name(m["source"]))} · '
+                f'%{_tr_pct(m["change_pct"])} düşüş</p>'
+                f'<p style="font-size:13px;opacity:.8;">Önceki fiyat: <s>{_tr_price(m["previous_price"])} ₺</s>'
+                f'{f" ({prev_date})" if prev_date else ""}'
+                f'{f" · Son kontrol: {last_date}" if last_date else ""}</p></div>'
+            )
+        cards_html = "".join(cards)
     else:
         cards_html = ""
 
     if not cards_html:
-        cards_html = '<p class="bp-body">Henüz yeterli fiyat geçmişi verisi birikmedi. Fiyatlar izlendikçe rekortmenler burada listelenecek.</p>'
+        cards_html = '<p class="bp-body">Şu an kayıtlı en düşük seviyesine inmiş, gerçek bir fiyat düşüşü yaşayan ürün yok. Fiyatlar izlendikçe bu liste kendiliğinden dolacak.</p>'
+    _records_robots = "index, follow" if "<s>" in cards_html else "noindex, follow"
 
     seo_title = "Fiyat Geçmişi Rekortmenleri — En Büyük Fiyat Düşüşleri — Almadan"
     seo_desc = "Gerçek fiyat geçmişi verisine göre en çok fiyatı düşen ve en stabil ürünler."
@@ -8492,7 +8553,7 @@ def price_records_page():
     <title>{_html.escape(seo_title)}</title>
     <meta name="description" content="{_html.escape(seo_desc)}">
     <link rel="canonical" href="https://www.almadan.app/rekortmenler">
-    <meta name="robots" content="index, follow">
+    <meta name="robots" content="{_records_robots}">
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
     <link rel="stylesheet" href="/static/brand-pages.css?v=2">
@@ -8896,6 +8957,11 @@ def _tr_price(value: float) -> str:
     daha once meta description'da {cheapest:.2f} (nokta ondalik, binlik yok)
     kullanilirken govde bu fonksiyonla TR bicimindeydi, ikisi birbirini tutmuyordu."""
     return f"{value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _tr_pct(value: float) -> str:
+    """59.2 -> '59,2' (TR ondalık virgül)."""
+    return f"{value:.1f}".rstrip("0").rstrip(".").replace(".", ",")
 
 
 def _nice_price(value: float) -> int:
