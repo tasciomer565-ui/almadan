@@ -195,3 +195,15 @@ def test_book_results_dropped_for_product_queries_but_kept_for_book_queries():
     assert not any("Kitabı" in t for t in titles) and len(titles) == 2
     book_only = pp("kedi maması kitabı", _raw(rows[:1]))
     assert len(book_only) == 1
+
+
+@pytest.mark.parametrize("query,title,ok", [
+    ("airpods", "Movenchy - 340 - Airpods Tesna Pro 2 Aktif Gürültü Engelleyici", False),
+    ("airpods", "Apple AirPods 4 Bluetooth Kulaklık", True),
+    ("airpods", "Apple AirPods Pro Uyumlu Şarj Kutusu", False),
+    ("airpods uyumlu kulaklık", "Movenchy Airpods Tesna Pro 2 Kulaklık", True),
+    ("galaxy buds", "Samsung Galaxy Buds3 Pro", True),
+])
+def test_brand_locked_lines_reject_replicas(query, title, ok):
+    from app.comparator import is_logical_product
+    assert is_logical_product(query, title) is ok

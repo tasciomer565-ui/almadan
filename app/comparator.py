@@ -1293,6 +1293,15 @@ _CONSOLE_ACCESSORY_RE = re.compile(
 )
 
 
+# Ürün serisi → başlıkta bulunması gereken marka (orijinal ürün için).
+_BRAND_LOCKED_LINES = (
+    ("airpods", "apple"),
+    ("apple watch", "apple"),
+    ("galaxy buds", "samsung"),
+    ("galaxy watch", "samsung"),
+)
+
+
 def is_logical_product(query: str, product_title: str) -> bool:
     if has_physical_conflict(query, product_title):
         return False
@@ -1366,6 +1375,15 @@ def is_logical_product(query: str, product_title: str) -> bool:
     if any(t in query_lower for t in console_terms) and not _CONSOLE_ACCESSORY_RE.search(query_lower):
         if _CONSOLE_ACCESSORY_RE.search(title_lower) and "konsol" not in title_lower:
             return False
+
+    # Marka adını taşıyan taklit/uyumlu ürünler: "Movenchy Airpods Tesna Pro 2",
+    # "AirPods Pro Uyumlu ..." gibi başlıklar orijinal ürün araması için
+    # elenir. Sorgu "uyumlu"/"muadil" istiyorsa filtre çalışmaz.
+    if not any(w in query_lower for w in ("uyumlu", "muadil", "replika", "compatible")):
+        for line_word, brand_word in _BRAND_LOCKED_LINES:
+            if line_word in query_lower and line_word in title_lower:
+                if brand_word not in title_lower or any(w in title_lower for w in ("uyumlu", "muadil", "replika", "compatible", "görünümlü")):
+                    return False
 
     # Balıkçılık yemleri "kaşık" adıyla satılıyor (Lüfer Kaşığı, Jig Kaşık).
     fishing_terms = ("jig", "lüfer", "lufer", "olta", "rapala", "sahte yem", "suni yem", "spin ", "balıkçı", "balikci", "levrek")
