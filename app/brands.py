@@ -362,6 +362,9 @@ def is_specific_query(query: str) -> bool:
     return bool(sig.models or _query_numbers(query))
 
 
+_STORAGE_SIZES = frozenset({"16", "32", "64", "128", "256", "512", "1024"})
+
+
 def title_matches_query(query: str, title: str) -> bool:
     """Başlık, sorgunun istediği model/varyant/ölçüyü taşıyor mu."""
     q_sig, t_sig = product_signature(query), product_signature(title)
@@ -381,7 +384,16 @@ def title_matches_query(query: str, title: str) -> bool:
     if not specific:
         return True  # genel sorgu ("nike air max"): mevcut süzgeçlere bırak
 
-    if not q_sig.models <= tokens or not q_numbers <= tokens:
+    # Birimsiz depolama boyutu ("iphone 16 pro max 256"): başlıktaki "256 GB"
+    # ifadesi _SPEC_RE ile token'lardan çıkarıldığı için eşleşmiyordu (46 ham
+    # sonuçtan 1'i kalıyordu). Yalnız tipik depolama boyutları ve GB/TB için:
+    # "iphone 15" sorgusu "15 W" gibi ölçülerle eşleşmesin.
+    storage_vals = {str(int(v)) for kind, v in t_sig.specs if kind in ("gb", "tb") and float(v).is_integer()}
+    numbers_ok = all(
+        n in tokens or (n in _STORAGE_SIZES and n in storage_vals)
+        for n in q_numbers
+    )
+    if not q_sig.models <= tokens or not numbers_ok:
         return False
     if q_sig.variants != t_sig.variants:
         return False

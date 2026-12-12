@@ -314,3 +314,14 @@ def test_accessory_terms_use_word_boundaries(query, title, ok):
 def test_sanitizer_removes_repeated_phrases(raw, clean):
     from app.comparator import sanitize_product_title
     assert sanitize_product_title(raw) == clean
+
+
+@pytest.mark.parametrize("query,title,ok", [
+    ("iphone 16 pro max 256", "Apple iPhone 16 Pro Max 256 GB (Apple Türkiye Garantili)", True),
+    ("iphone 16 pro max 256", "İphone 16 Pro Max 256gb Myww3tu/a", True),
+    ("iphone 16 pro max 256", "Apple iPhone 16 Pro Max 512 GB", False),
+    ("iphone 15", "iPhone 14 Pro 15 W Şarj", False),
+])
+def test_bare_storage_number_matches_gb_spec(query, title, ok):
+    from app.brands import title_matches_query
+    assert title_matches_query(query, title) is ok
