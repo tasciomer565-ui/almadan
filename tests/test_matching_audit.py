@@ -239,3 +239,14 @@ def test_query_corrector_keeps_short_and_known_words(query, expected):
 def test_console_accessory_queries_exclude_consoles(query, title, ok):
     from app.comparator import is_logical_product
     assert is_logical_product(query, title) is ok
+
+
+@pytest.mark.parametrize("query,title,holder", [
+    ("tuvalet kağıdı", "Tuvalet Kağıtlığı", True),
+    ("tuvalet kağıdı", "Papia 3 Katlı Tuvalet Kağıdı 32 Rulo", False),
+    ("tuvalet kağıtlığı", "Tuvalet Kağıtlığı", False),
+    ("diş macunu", "Diş Macunluğu", True),
+])
+def test_holder_filter_handles_turkish_possessive_and_softening(query, title, holder):
+    from app.comparator import is_holder_or_organizer
+    assert is_holder_or_organizer(query, title) is holder

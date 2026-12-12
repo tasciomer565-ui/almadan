@@ -973,6 +973,26 @@ _HOLDER_WORDS = (
 )
 
 
+_TR_HARDEN = {"d": "t", "b": "p", "c": "ç", "ğ": "k", "g": "k"}
+
+
+def _tr_noun_stems(word: str) -> set[str]:
+    """Sorgu kelimesinin olası yalın kökleri: "kağıdı" → {kağıdı, kağıd,
+    kağıt}; "kalemi" → {kalemi, kalem}. Türkçe iyelik eki (-ı/-i/-u/-ü,
+    -sı/-si…) ve ünsüz yumuşaması (t→d, k→ğ, p→b, ç→c) nedeniyle
+    "tuvalet kağıdı" ile "Tuvalet Kağıtlığı" eşleşmiyordu."""
+    stems = {word}
+    base = word
+    if len(word) > 4 and word[-2:] in ("sı", "si", "su", "sü"):
+        base = word[:-2]
+    elif len(word) > 3 and word[-1] in "ıiuü":
+        base = word[:-1]
+    stems.add(base)
+    if base and base[-1] in _TR_HARDEN:
+        stems.add(base[:-1] + _TR_HARDEN[base[-1]])
+    return {st for st in stems if len(st) >= 3}
+
+
 def is_holder_or_organizer(query: str, title: str) -> bool:
     q_tokens = re.findall(r"[a-zçğıöşü]+", (query or "").lower())
     t_tokens = re.findall(r"[a-zçğıöşü]+", (title or "").lower())
@@ -985,7 +1005,7 @@ def is_holder_or_organizer(query: str, title: str) -> bool:
     for qt in q_tokens:
         if len(qt) < 3:
             continue
-        holders = {qt + suf for suf in _HOLDER_SUFFIXES}
+        holders = {stem + suf for stem in _tr_noun_stems(qt) for suf in _HOLDER_SUFFIXES}
         if any(tt in holders for tt in t_tokens) and not any(h in ql for h in holders):
             # Başlıkta eşyanın kendisi de ayrı kelime olarak geçiyorsa
             # (ör. "Kaşıklık ve 6'lı Kaşık Seti") set kabul edilir.
