@@ -58,7 +58,7 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [ ] **#51** Tekrarlanan barkod modülü
 - [ ] **#52** Mağaza listesi ilk 12 + tümünü gör
 - [x] **#53** Logo "Aalmadan" okunması — Logo harfi `aria-hidden`, bağlantıya `aria-label` (SSR sayfaları)
-- [ ] **#54** Takılı kalan yükleme alanları (skeleton/timeout/tekrar dene)
+- [~] **#54** Takılı kalan yükleme alanları — arama isteklerine 45 sn zaman aşımı (`api(..., {timeoutMs})`, AbortController); ağ/zaman aşımı hatasında 'yakın alternatifler getiriliyor' + boş sonuç yerine dürüst hata kutusu + 'Tekrar dene' (`showSearchError`), otomatik SEO araması dahil. Tarayıcıda fetch hatası taklit edilerek doğrulandı. Skeleton kartlar yapılmadı
 - [x] **#55** Kamera yalnızca kullanıcı isteyince — doğrulandı: Html5Qrcode yalnız barkod butonu/`toggleScannerArea` tıklamasıyla başlıyor; sayfa açılışında getUserMedia çağrısı yok
 - [~] **#56** 81 il ilçe seçici — İnceleme: seçicideki 5 ilçenin mesafeleri sabit tablo + MD5 hash ile UYDURULUYORDU ('simulate branch coordinates'). Sahte km değerleri ve seçici kaldırıldı (`get_store_distance` → None, mesafe filtresi etkisiz). Gerçek şube koordinat verisi gelince 81 il seçici eklenebilir (MANUAL_ACTIONS #10) · `app/shopping.py`, index(.min).html · test: test_cart_optimization, test_canonical_audit
 - [ ] **#57** Fiş OCR doğrulama tablosu

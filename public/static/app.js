@@ -897,11 +897,33 @@ function requestHeaders(extra = {}, method = "GET") {
 
 async function api(path, options = {}) {
   const method = String(options.method || "GET").toUpperCase();
-  const response = await fetch(path, {
-    ...options,
-    credentials: "same-origin",
-    headers: requestHeaders(options.headers || {}, method),
-  });
+  const { timeoutMs, ...fetchOptions } = options;
+  // timeoutMs: sunucu takılırsa yükleme ekranı sonsuza dek açık kalmasın.
+  let timer = null;
+  if (timeoutMs && !fetchOptions.signal) {
+    const controller = new AbortController();
+    fetchOptions.signal = controller.signal;
+    timer = setTimeout(() => controller.abort(), timeoutMs);
+  }
+  let response;
+  try {
+    response = await fetch(path, {
+      ...fetchOptions,
+      credentials: "same-origin",
+      headers: requestHeaders(fetchOptions.headers || {}, method),
+    });
+  } catch (error) {
+    if (error?.name === "AbortError" && timer) {
+      const err = new Error("Sunucu zamanında yanıt vermedi.");
+      err.timeout = true;
+      throw err;
+    }
+    const err = new Error(navigator.onLine === false ? "İnternet bağlantın yok gibi görünüyor." : "Sunucuya ulaşılamadı.");
+    err.network = true;
+    throw err;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 
   const contentType = response.headers.get("content-type") || "";
   const data = contentType.includes("application/json")
@@ -2431,17 +2453,9 @@ async function parseProduct(event) {
       } catch (error) {
         console.error("parseProduct hatası:", error);
 
-        if (overlay && progressText) {
-          const header = overlay.querySelector("h3");
-          if (header) {
-            header.innerText = "Alternatif Sonuçlar Yükleniyor";
-          }
-          progressText.innerText = "Bağlantı yavaş, yakın alternatifler getiriliyor...";
-          await new Promise(resolve => setTimeout(resolve, 600));
-          showSearchResults({ products: [], query: val });
-        } else {
-          showToast("Bağlantı hatası. Lütfen tekrar dene.");
-        }
+        // Önceden "yakın alternatifler getiriliyor" deyip boş sonuç
+        // gösteriliyordu -- ağ hatası "ürün yok" gibi görünüyordu.
+        showSearchError(val, error);
       } finally {
         clearTimeout(t1);
         clearTimeout(t2);
@@ -2455,6 +2469,30 @@ async function parseProduct(event) {
 }
 
 // ── Admin Dashboard ─────────────────────────────────────────────────────────
+const SEARCH_TIMEOUT_MS = 45000;
+
+function showSearchError(query, error) {
+  const dialog = document.getElementById("productDialog");
+  const content = document.getElementById("dialogContent");
+  const reason = error?.timeout
+    ? "Mağazalar bu sefer geç yanıt verdi."
+    : (error?.network ? error.message : "Arama tamamlanamadı.");
+  if (!dialog || !content) { showToast(`${reason} Lütfen tekrar dene.`); return; }
+  content.innerHTML = `
+    <div class="dialog-body" style="text-align:center; padding:32px 20px; max-width:420px;" role="alert">
+      <i data-lucide="wifi-off" style="width:40px; height:40px; color:var(--muted); margin-bottom:12px;"></i>
+      <h2 style="margin-bottom:6px;">Sonuçlar getirilemedi</h2>
+      <p style="color:var(--muted); font-size:14px; margin-bottom:18px;">${escapeHtml(reason)} Bu, ürünün bulunamadığı anlamına gelmiyor.</p>
+      <button type="button" class="primary-button" id="searchRetryButton">Tekrar dene</button>
+    </div>`;
+  if (!dialog.open) dialog.showModal();
+  document.getElementById("searchRetryButton")?.addEventListener("click", () => {
+    closeDialog();
+    runTextProductSearch(query).catch((err) => showSearchError(query, err));
+  });
+  if (window.lucide) lucide.createIcons();
+}
+
 async function runTextProductSearch(query, options = {}) {
   document.getElementById("searchSuggestDropdown")?.classList.add("hidden");
   const q = String(query || "").trim();
@@ -2479,7 +2517,7 @@ async function runTextProductSearch(query, options = {}) {
   }
 
   try {
-    const results = await api(searchUrl, { signal: null });
+    const results = await api(searchUrl, { timeoutMs: SEARCH_TIMEOUT_MS });
     switchView("discover");
     showSearchResults(results);
   } finally {
@@ -2602,7 +2640,7 @@ async function forceRefreshSearch(query, cacheKey) {
     if (state.userCoords && mode !== "global") {
       searchUrl += `&lat=${state.userCoords.lat}&lon=${state.userCoords.lng}`;
     }
-    const results = await api(searchUrl, { signal: null });
+    const results = await api(searchUrl, { timeoutMs: SEARCH_TIMEOUT_MS });
     showSearchResults(results);
     showToast("Fiyatlar güncellendi.");
   } catch (err) {
@@ -5401,9 +5439,9 @@ function resolveClarificationSearch(query, category) {
     searchUrl += `&lat=${state.userCoords.lat}&lon=${state.userCoords.lng}`;
   }
 
-  api(searchUrl, { signal: null })
+  api(searchUrl, { timeoutMs: SEARCH_TIMEOUT_MS })
     .then(results => showSearchResults(results))
-    .catch(() => showToast("Arama başarısız, lütfen tekrar dene."))
+    .catch((err) => showSearchError(query, err))
     .finally(() => { if (overlay) overlay.style.display = "none"; });
 }
 
@@ -5424,9 +5462,9 @@ function triggerCategorySearch(query, category) {
     searchUrl += `&lat=${state.userCoords.lat}&lon=${state.userCoords.lng}`;
   }
 
-  api(searchUrl, { signal: null })
+  api(searchUrl, { timeoutMs: SEARCH_TIMEOUT_MS })
     .then(results => showSearchResults(results))
-    .catch(() => showToast("Arama başarısız, lütfen tekrar dene."))
+    .catch((err) => showSearchError(query, err))
     .finally(() => { if (overlay) overlay.style.display = "none"; });
 }
 
@@ -6707,6 +6745,7 @@ async function checkInitialSearchQuery() {
     window.setTimeout(() => {
       runTextProductSearch(query).catch((error) => {
         console.warn("İlk SEO araması başlatılamadı:", error.message);
+        showSearchError(query, error);
       });
     }, 250);
   }
