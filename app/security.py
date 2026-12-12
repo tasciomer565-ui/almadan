@@ -171,9 +171,23 @@ async def csrf_middleware(request: Request, call_next):
         # tarayıcı cookie'yi saldırgan isteğine de otomatik ekler. İstemci aynı
         # değeri açıkça header olarak göndermek zorunda (double-submit).
         token = request.headers.get("x-csrf-token")
-        # Token üretimindeki fallback ile aynı: cookie yoksa "anonymous"
-        session_id = getattr(request.state, "device_id", None) or request.cookies.get("almadan_device_id", "anonymous")
-        if not verify_csrf_token(token or "", session_id):
+        # Token, sayfa ilk yuklenirken (X-Device-ID basligi olmayan HTML
+        # istegi) cerezdeki cihaz kimligine baglanip uretiliyor; JS ise
+        # POST'larda localStorage'daki kimligi X-Device-ID ile gonderiyor ve
+        # ensure_device_id basligi cereze tercih ediyor. Yeni ziyaretcide bu
+        # ikisi farkli oldugu icin ilk POST (oneriler, takip...) hep 403
+        # aliyordu. Iki aday kimlikten biriyle uyusan token gecerlidir --
+        # koruma, saldirganin okuyamadigi token'in basliga yazilmasina dayanir.
+        candidates = []
+        for cand in (
+            getattr(request.state, "device_id", None),
+            request.cookies.get("almadan_device_id"),
+        ):
+            if cand and cand not in candidates:
+                candidates.append(cand)
+        if not candidates:
+            candidates.append("anonymous")  # uretimdeki fallback ile ayni
+        if not any(verify_csrf_token(token or "", c) for c in candidates):
             response = JSONResponse(
                 status_code=status.HTTP_403_FORBIDDEN,
                 content={"detail": "CSRF token geçersiz veya eksik."},

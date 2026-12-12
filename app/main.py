@@ -259,6 +259,13 @@ def sitemap_xml() -> Response:
     raise HTTPException(status_code=404, detail="sitemap.xml bulunamadı")
 
 
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon_ico():
+    # Tarayicilar ve arama motorlari <link rel="icon"> olsa bile /favicon.ico'yu
+    # dogrudan istiyor; her ziyarette 404 log kirliligi yerine ikona yonlendir.
+    return RedirectResponse("/static/icon-192.png", status_code=301)
+
+
 @app.get("/robots.txt", include_in_schema=False)
 def robots_txt() -> Response:
     path = _PUBLIC_ROOT_DIR / "robots.txt"
@@ -1874,6 +1881,11 @@ def suggest_search_queries(q: str = "", limit: int = 8) -> dict:
         "La Roche Posay Güneş Kremi", "Maybelline Sky High Maskara",
         "Hardline Whey Protein Tozu", "PlayStation 5 Slim", "MacBook Air M3",
         "Stanley Termos 1.18 L", "Karaca Kahve Makinesi", "Tefal Titanium Tava",
+        "Tam Yağlı Süt 1 L", "Laktozsuz Süt 1 L", "Yumurta 30'lu", "Un 5 Kg",
+        "Baldo Pirinç 2,5 Kg", "Makarna 500 g", "Tuvalet Kağıdı 32'li",
+        "Çaykur Tiryaki Çay 1 Kg", "Türk Kahvesi 100 g", "Bebek Bezi 4 Numara",
+        "Kahve Makinesi", "Bulaşık Makinesi", "Çamaşır Makinesi", "Robot Süpürge",
+        "Samsung Galaxy S25", "iPhone 16 Pro 256 GB", "PlayStation 5 Slim",
     ]
     try:
         from app.catalog_crawler import _POPULAR_QUERIES
@@ -1905,7 +1917,25 @@ def suggest_search_queries(q: str = "", limit: int = 8) -> dict:
         if len(prefix_matches) >= cap:
             break
 
-    combined = (prefix_matches + substring_matches)[:cap]
+    # Daha uzun bir onerinin basindaki kisaltmayi tekrar gosterme: "aycicek"
+    # (SEO terimi) zaten "Ayçiçek Yağı 5 L" onerisinde var.
+    ordered = prefix_matches + substring_matches
+    norms = [normalize_turkish(x.lower()) for x in ordered]
+    has_tr_chars = norm_q != raw.lower()
+
+    def _keep(item: str, norm: str) -> bool:
+        ascii_only = item.lower() == norm
+        if norm == norm_q:
+            return False  # kullanicinin zaten yazdigi
+        # Turkce karakterle yazan kullaniciya ASCII'ye katlanmis SEO
+        # slug'larini ("sutlu", "suts") onerme.
+        if has_tr_chars and ascii_only:
+            return False
+        if ascii_only and any(o != norm and (o.startswith(norm + " ") or o.replace(" ", "") == norm) for o in norms):
+            return False
+        return True
+
+    combined = [item for item, norm in zip(ordered, norms) if _keep(item, norm)][:cap]
     return {"suggestions": combined}
 
 
@@ -3783,6 +3813,48 @@ def _clean_barcode_title(raw_title: str, barcode: str) -> str:
     return text
 
 
+_QTY_RE = re.compile(r"(?:\bx\s?\d+\b|\b\d+\s?x\b|\b\d+(?:[.,]\d+)?\s?(?:g|gr|kg|ml|l|lt|cl)\b)", re.IGNORECASE)
+
+
+def _simplify_barcode_query(title: str, brand: str = "", qty: str = "") -> str:
+    """Open Food Facts kaydindan magaza aramasina uygun kisa sorgu.
+
+    Eskiden "Ferrero Technical Services Srl Biscuits NUTELLA Biscuits
+    Noisettes et Cacao x22 - 304g 304 g" gibi (uretici sirket adi + tekrarli
+    kelime + iki kez miktar) bir sorgu uretip hic sonuc alamiyordu."""
+    text = _QTY_RE.sub(" ", title or "")
+    text = re.sub(r"[-–—|,;:/()]+", " ", text)
+    words: list[str] = []
+    seen: set[str] = set()
+    for w in text.split():
+        key = w.casefold()
+        if key in seen or len(w) < 2:
+            continue
+        seen.add(key)
+        words.append(w)
+    words = words[:5]
+    brand = (brand or "").strip()
+    # "Ferrero Technical Services Srl" gibi uzun uretici adlari marka degil.
+    if brand and len(brand.split()) <= 2 and brand.casefold() not in " ".join(words).casefold():
+        words = [brand] + words[:4]
+    m = _QTY_RE.search(qty or "") or _QTY_RE.search(title or "")
+    if m and not m.group(0).lower().startswith("x") and not m.group(0).lower().endswith("x"):
+        words.append(m.group(0).replace(" ", ""))
+    return " ".join(words).strip() or (title or "").strip()
+
+
+def _barcode_fallback_queries(search_query: str) -> list[str]:
+    """Ilk sorgu sonuc vermezse sirayla denenecek daha genel sorgular."""
+    words = [w for w in (search_query or "").split() if not _QTY_RE.fullmatch(w)]
+    out: list[str] = []
+    for n in (3, 2):
+        if len(words) > n:
+            q = " ".join(words[:n])
+            if q not in out and q != search_query:
+                out.append(q)
+    return out
+
+
 def _barcode_from_sources(barcode: str) -> dict | None:
     """
     Türkiye + Global Çok Katmanlı Barkod Çözümleyici (EAN-13 / 868-869 / EAN-8 / UPC).
@@ -3820,8 +3892,7 @@ def _barcode_from_sources(barcode: str) -> dict | None:
                         brand = str(p.get("brands") or "").split(",", 1)[0].strip()
                         qty = str(p.get("quantity") or "").strip()
                         img = str(p.get("image_front_url") or p.get("image_url") or "").strip()
-                        query_parts = [x for x in (brand, title, qty) if x and x.lower() not in title.lower()]
-                        search_q = " ".join([brand, title, qty] if brand and brand.lower() not in title.lower() else [title, qty]).strip()
+                        search_q = _simplify_barcode_query(title, brand, qty)
                         return {
                             "title": title,
                             "brand": brand,
@@ -3865,7 +3936,13 @@ def _barcode_from_sources(barcode: str) -> dict | None:
 
         def _try_store_ean(label: str, fn):
             try:
-                items = [it for it in (fn(barcode) or []) if isinstance(it, dict)]
+                # verified=False: JSON-LD olmayan sayfalarda sezgisel fiyat
+                # tahmini. Rossmann'da bu, menudeki "Rival Loves Me - 3 TL"
+                # kategori linkini HER barkod icin "kesin eslesme" yapiyordu.
+                items = [
+                    it for it in (fn(barcode) or [])
+                    if isinstance(it, dict) and it.get("verified", True)
+                ]
                 valid = []
                 for item in items:
                     cleaned_t = _clean_barcode_title(str(item.get("title") or ""), barcode)
@@ -4028,6 +4105,61 @@ def _barcode_from_sources(barcode: str) -> dict | None:
     return None
 
 
+# 2026-12 oncesi Rossmann sezgisel taramasi her barkodu "Rival Loves Me"
+# olarak cozup barcode_products'a kalici yaziyordu. Bu kaynaktan gelen
+# kayitlar guvenilmez: okunurken yok sayilir ve yeniden cozulur.
+_BAD_BARCODE_CACHE_SOURCES = {"rossmann_ean"}
+_BAD_BARCODE_CACHE_TITLES = {"rival loves me"}
+
+
+def _is_bad_barcode_cache(entry: dict) -> bool:
+    if not isinstance(entry, dict) or not entry.get("search_query"):
+        return True
+    if str(entry.get("source") or "") in _BAD_BARCODE_CACHE_SOURCES:
+        return True
+    return str(entry.get("title") or "").strip().lower() in _BAD_BARCODE_CACHE_TITLES
+
+
+def _validate_barcode_results(barcode_title: str, search_query: str, results: list[dict]) -> list[dict]:
+    """Barkodla bulunan urunle gercekten eslesen magaza sonuclarini secer.
+
+    Hem barkod kaynagindaki baslik (OFF'ta yabanci dilde olabilir) hem de
+    sadelestirilmis arama sorgusu ile kelime ortakligina bakilir. Hicbiri
+    eslesmezse eskiden ilk 10 alakasiz sonuc (Nutella Biscuits barkoduna
+    "Ferrero Rocher") "eslesme" diye donuyordu -- artik yalnizca en az bir
+    ayirt edici kelimeyi (marka vb.) paylasanlar, o da yoksa bos liste."""
+    from app.matching_engine import FuzzyMatcher
+
+    fm = FuzzyMatcher()
+
+    def _words(text: str) -> list[str]:
+        return [w for w in re.findall(r"[a-zçğıöşü0-9]+", (text or "").casefold())
+                if len(w) > 2 and not _QTY_RE.fullmatch(w) and not w.isdigit()]
+
+    word_sets = [ws for ws in (_words(barcode_title), _words(search_query)) if ws]
+    validated: list[dict] = []
+    weak: list[tuple[int, dict]] = []
+    for r in results:
+        candidate = r.get("title") or r.get("name") or ""
+        cand_lower = candidate.casefold()
+        score = fm.score(barcode_title, candidate)
+        ratios = [sum(1 for w in ws if w in cand_lower) / len(ws) for ws in word_sets]
+        ratio = max(ratios) if ratios else 0.0
+        if score >= 0.40 or ratio >= 0.5:
+            r["_match_score"] = max(score, ratio)
+            validated.append(r)
+        else:
+            strong_hits = sum(1 for ws in word_sets for w in ws if len(w) >= 4 and w in cand_lower)
+            if strong_hits:
+                weak.append((strong_hits, r))
+    if not validated and weak:
+        weak.sort(key=lambda x: -x[0])
+        for _, r in weak[:6]:
+            r["_match_score"] = 0
+            validated.append(r)
+    return validated
+
+
 @app.get("/api/barcode/{code}")
 def api_barcode_lookup(code: str) -> dict:
     from app.comparator import lookup_barcode, search_products_by_name, build_market_analysis, postprocess_search_products
@@ -4039,9 +4171,23 @@ def api_barcode_lookup(code: str) -> dict:
 
     db = load_db()
     cached = db.setdefault("barcode_products", {}).get(barcode)
+    if cached and _is_bad_barcode_cache(cached):
+        # Eski hatali cozumleme (bkz. _BAD_BARCODE_CACHE_SOURCES) -- yok say,
+        # asagida yeniden cozulup dogrusu kaydedilir.
+        cached = None
     if cached:
         suggested_category = cached.get("category", "general")
+        if str(cached.get("source") or "").startswith("open_"):
+            # Eski kayitlar uzun/tekrarli sorguyla yazilmisti -- sadelestir.
+            cached = {**cached, "search_query": _simplify_barcode_query(
+                cached.get("title", ""), cached.get("brand", ""), cached.get("quantity", ""))}
         results = search_products_by_name(cached["search_query"], category=suggested_category)
+        if not results:
+            for fq in _barcode_fallback_queries(cached["search_query"]):
+                results = search_products_by_name(fq, category=suggested_category)
+                if results:
+                    break
+        results = _validate_barcode_results(cached["title"], cached["search_query"], results)
         return {
             "found": True,
             "barcode": barcode,
@@ -4101,6 +4247,11 @@ def api_barcode_lookup(code: str) -> dict:
     save_db(db)
 
     results = search_products_by_name(match["search_query"], category=suggested_category)
+    if not results and not initial_results:
+        for fq in _barcode_fallback_queries(match["search_query"]):
+            results = search_products_by_name(fq, category=suggested_category)
+            if results:
+                break
     if initial_results:
         seen_urls = {r.get("url") for r in results if r.get("url")}
         for ir in initial_results:
@@ -4109,30 +4260,15 @@ def api_barcode_lookup(code: str) -> dict:
                 seen_urls.add(ir.get("url"))
         results = postprocess_search_products(match["search_query"], results)
 
-    # ── Fuzzy Match Kapısı (%40 eşik) ──────────────────────────────────────
-    from app.matching_engine import FuzzyMatcher
-    _fm = FuzzyMatcher()
-    barcode_title = match["title"]
+    validated_results = _validate_barcode_results(match["title"], match["search_query"], results)
 
-    barcode_words = [w.lower() for w in barcode_title.split() if len(w) > 2]
-    validated_results = []
-    for r in results:
-        candidate_title = r.get("title") or r.get("name") or ""
-        match_score = _fm.score(barcode_title, candidate_title)
-        candidate_lower = candidate_title.lower()
-        word_hits = sum(1 for w in barcode_words if w in candidate_lower)
-        word_ratio = word_hits / len(barcode_words) if barcode_words else 0
-        if match_score >= 0.40 or word_ratio >= 0.5:
-            r["_match_score"] = max(match_score, word_ratio)
-            validated_results.append(r)
-
-    if not validated_results:
-        for r in results[:10]:
-            r["_match_score"] = 0
-            validated_results.append(r)
-
-    # En ucuz fiyata göre sıralı tut (kullanıcı en ucuz mağazayı en üstte görsün)
-    validated_results.sort(key=lambda x: float(x.get("price") or 9999999))
+    # En ucuz fiyata göre sıralı tut (kullanıcı en ucuz mağazayı en üstte görsün);
+    # bardak/kupa gibi markali yan urunler en sona.
+    from app.comparator import is_secondary_item
+    validated_results.sort(key=lambda x: (
+        is_secondary_item(match["search_query"], x.get("title") or ""),
+        float(x.get("price") or 9999999),
+    ))
 
     return {
         "found": True,
@@ -8182,7 +8318,7 @@ def brand_page(slug: str):
       <p class="bp-eyebrow">MARKA</p>
       <h1>{name} Fiyat Karşılaştırma</h1>
       <p class="bp-hero-copy">{_html.escape(desc)}</p>
-      <a class="bp-cta" href="/?q={quote(brand['name'])}"><i data-lucide="scan-search"></i> {name} Ürünlerini Ara</a>
+      <a class="bp-cta" href="/ara?q={quote(brand['name'])}"><i data-lucide="scan-search"></i> {name} Ürünlerini Ara</a>
     </div></section>
     <main class="bp-main">
       {products_html}

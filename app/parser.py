@@ -871,6 +871,53 @@ def extract_extra_info(title: str, source: str, soup: BeautifulSoup = None) -> d
     return info
 
 
+_TITLE_STOPWORDS = {"ve", "ile", "icin", "için", "the", "and", "for", "adet", "urun", "ürün"}
+
+
+def _title_words(text: str) -> set[str]:
+    tr = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")
+    norm = (text or "").translate(tr).lower()
+    return {w for w in re.findall(r"[a-z0-9]+", norm) if len(w) >= 3 and w not in _TITLE_STOPWORDS}
+
+
+def _titles_share_words(a: str, b: str) -> bool:
+    wa, wb = _title_words(a), _title_words(b)
+    if not wa or not wb:
+        return True  # karar verecek veri yok -- sayfaya guven
+    return bool(wa & wb)
+
+
+_STORE_NAME_RE = (
+    r"teknosa|mediamarkt|media markt|hepsiburada|trendyol|n11(?:\.com)?|amazon(?:\.com)?\.tr|"
+    r"vatan bilgisayar|vatanbilgisayar|pazarama|karaca|migros|carrefoursa|a101|şok|sok market"
+)
+
+
+def clean_store_title(title: str) -> str:
+    """Mağaza <title>/og:title'larindaki SEO eklerini atar:
+    "X Fiyatları ve Özellikleri", "X fiyatı, teknik özellikleri, ... Vatan'da",
+    "X | Dijital ... : Amazon.com.tr: Mutfak", "X Fiyat & Özellik", "X - Teknosa"."""
+    original = (title or "").strip()
+    t = original
+    # Amazon: "... : Amazon.com.tr: Kategori"
+    t = re.sub(r"\s*:\s*amazon\.com\.tr\b.*$", "", t, flags=re.IGNORECASE)
+    # Sonda magaza adi: "X - Teknosa", "X | Hepsiburada"
+    t = re.sub(r"\s*[-|–:]\s*(" + _STORE_NAME_RE + r")(['’]?[a-zçğıöşü]*)?\s*$", "", t, flags=re.IGNORECASE)
+    # "X fiyatı/fiyatları/fiyat & özellik(leri) ..." -- ilk 12 karakterden sonra
+    m = re.search(
+        r"\s+(?:en uygun |en ucuz |uygun )?(fiyat(?:ı|i|ları|lari)?|özellik(?:leri)?|ozellik(?:leri)?)\b",
+        t, flags=re.IGNORECASE)
+    if m and m.start() >= 12:
+        t = t[: m.start()]
+    # Amazon tarzi " | aciklama, aciklama" -> ilk bolum urun adidir
+    if " | " in t:
+        head = t.split(" | ", 1)[0].strip()
+        if len(head) >= 12:
+            t = head
+    t = t.strip(" -|–,:;")
+    return t if len(t) >= 3 else original
+
+
 def is_generic_title(title_str: str | None) -> bool:
     if not title_str:
         return True
@@ -1044,12 +1091,23 @@ def parse_product_url(url: str) -> ParsedProduct:
 
     # Mağaza/pazarlama eklerini temizle: "... Fiyatı ve Özellikleri", "... | Teknosa" vb.
     if title:
-        title = re.sub(
-            r"\s*[-|–]\s*(teknosa|mediamarkt|hepsiburada|trendyol|n11|amazon\.com\.tr|vatan bilgisayar)\s*$",
-            "", title, flags=re.IGNORECASE)
-        title = re.sub(
-            r"\s+(fiyatı( ve özellikleri)?|fiyatları( ve modelleri)?|özellikleri( ve fiyatı)?)\s*$",
-            "", title, flags=re.IGNORECASE).strip() or title
+        title = clean_store_title(title)
+
+    # Kirik/yonlenen link: n11 gibi magazalar kaldirilmis urunun linkini
+    # kategori sayfasina yonlendiriyor; eskiden "Erkek Kol Saati Modelleri"
+    # gibi alakasiz bir sayfa %85 guvenle "urun" diye gosteriliyordu. Linkteki
+    # urun adi ile sayfadaki baslik hic ortak kelime icermiyorsa sayfayi
+    # guvenme, linkten cikan adi kullan (main.py fiyati coklu magaza
+    # aramasindan tamamlar).
+    slug_title = title_from_product_url(url)
+    if title and slug_title and not _titles_share_words(slug_title, title):
+        title = slug_title
+        price = None
+        image_url = None
+        warnings.append(
+            "Bu link artık ürün sayfasını göstermiyor (ürün kaldırılmış olabilir). "
+            "Ürün adı linkten çıkarıldı; güncel fiyatlar diğer mağazalardan getirildi."
+        )
 
     # Orijinal üstü çizili fiyatı çek
     original_price = extract_original_price(soup, source)
@@ -1105,6 +1163,8 @@ def parse_product_url(url: str) -> ParsedProduct:
 
     if price:
         confidence += 35
+    elif any("artık ürün sayfasını göstermiyor" in w for w in warnings):
+        pass  # kirik link uyarisi zaten verildi
     else:
         if is_challenge_page(soup):
             warnings.append("Mağaza otomatik erişimi engelledi. Fiyatı elle yazabilirsin.")

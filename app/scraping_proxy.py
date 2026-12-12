@@ -81,6 +81,11 @@ def _scrapingdog_get(target_url: str, render_js: bool, timeout: int) -> str | No
         "api_key": SCRAPINGDOG_KEY,
         "url": target_url,
         "dynamic": "true" if render_js else "false",
+        # ScrapingBee'deki country_code=tr'nin karsiligi: Turk magazalari
+        # yurt disi IP'lerine bos/engelli sayfa donuyor. Bu parametre
+        # eksikti -- ScrapingDog oncelikli saglayici oldugu icin proxy'li
+        # tum istekler rastgele ulkeden cikiyordu.
+        "country": "tr",
     }
     try:
         resp = requests.get(SCRAPINGDOG_URL, params=params, timeout=timeout + 5)

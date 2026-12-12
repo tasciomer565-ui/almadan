@@ -850,6 +850,12 @@ def _clean_scraped_title(title: str) -> str:
     title = title.strip()
     tokens = title.split(" ")
     if len(tokens) > 1 and len(tokens[-1]) == 1 and tokens[-1].isalpha():
+        # "Makarna 500 g" / "Su 5 L": sayidan sonra gelen tek harf olcu
+        # birimidir, yarim kalmis kelime degil (eskiden "g" siliniyor,
+        # birim fiyat hesabi da bu yuzden bozuluyordu).
+        prev = tokens[-2].replace(",", "").replace(".", "")
+        if prev.isdigit():
+            return title
         if tokens[-1].lower() not in _TITLE_SAFE_TRAILING_TOKENS:
             title = " ".join(tokens[:-1]).rstrip(" -,")
     return title
@@ -899,6 +905,109 @@ def has_meaningful_overlap(query: str, title: str) -> bool:
         if qt in title_tokens:
             return True
         if any(qt in tt or tt in qt for tt in title_tokens):
+            return True
+    return False
+
+
+def _token_in_title(qt: str, title_tokens: set[str]) -> bool:
+    """Turkce ek toleransli kelime eslesmesi: "makinesi"~"makine"~"makinasi",
+    "yumurta"~"yumurtasi", "sut"~"sutu"."""
+    if qt in title_tokens:
+        return True
+    for tt in title_tokens:
+        if len(qt) >= 3 and (qt in tt or (len(tt) >= 4 and tt in qt)):
+            return True
+        common = 0
+        for a, b in zip(qt, tt):
+            if a != b:
+                break
+            common += 1
+        if common >= 4 and common >= min(len(qt), len(tt)) - 3:
+            return True
+    return False
+
+
+def query_token_coverage(query: str, title: str) -> float:
+    """Sorgudaki ayirt edici kelimelerin basliktaki karsilanma orani (0..1).
+
+    Genel tanimlayicilar (sut, yag, deterjan...) ayirt edici kelime varken
+    sayilmaz; sorguda hic anlamli kelime yoksa 1.0 doner."""
+    q_tokens = _meaningful_tokens(query)
+    if not q_tokens:
+        return 1.0
+    distinctive = q_tokens - _GENERIC_DESCRIPTOR_TOKENS
+    check = distinctive or q_tokens
+    title_tokens = _meaningful_tokens(title)
+    hit = sum(1 for qt in check if _token_in_title(qt, title_tokens))
+    return hit / len(check)
+
+
+# Sorguda gecmiyorsa urunun kendisi degil, ona ait aksesuar/yan urun oldugunu
+# gosteren ifadeler -- elenmez ama siralamada geriye itilir (PS5 aramasinda
+# sarj istasyonu, kahve aramasinda filtre kagidi en ustte "En Ucuz" olmasin).
+_SECONDARY_ITEM_TERMS = (
+    "şarj istasyonu", "sarj istasyonu", "oyun kolu", "controller", "kumanda",
+    "yedek", "filtre kağıdı", "filtre kagidi", "zamanlayıcı", "zamanlayici",
+    "dilimleyici", "kalıbı", "kalibi", "sürpriz", "surpriz", "süpriz", "supriz",
+    "oyuncak", "oyuncaklı", "oyuncakli", "sticker", "etiket", "poster",
+    "kapsül tutucu", "kapsul tutucu", "temizleme tableti", "kireç çözücü",
+    "kirec cozucu", "parlatıcı", "parlatici", "tutucu", "fincan",
+    "bardak", "kupa", "magnet", "anahtarlık", "anahtarlik", "tişört", "tisort",
+    "kupa bardak", "hediyelik",
+)
+
+
+# Gida urun turu isimleri: sorgu bir turu ararken baslik baska bir ture
+# aitse (orn. "tam yagli sut" -> "...Sutunden Lor Peynir") yan urundur.
+_GROCERY_PRODUCT_NOUNS = (
+    "peynir", "yogurt", "ayran", "kefir", "tereyag", "cikolata", "gofret",
+    "biskuvi", "krema", "puding", "dondurma", "kahve", "cay", "sut", "makarna",
+    "yumurta", "ekmek", "cips", "kraker", "sabun", "deterjan", "sampuan",
+)
+
+
+def _grocery_head_noun(text_norm: str) -> str | None:
+    """Basliktaki SON gida urun turu ismi (Turkcede ana isim sonda gelir:
+    "Sutlu Cikolata" -> cikolata, "Sutunden ... Lor Peynir" -> peynir)."""
+    head = None
+    for w in re.findall(r"[a-z0-9]+", text_norm):
+        for n in _GROCERY_PRODUCT_NOUNS:
+            if w.startswith(n):
+                head = n
+                break
+    return head
+
+
+def _grocery_nouns(text_norm: str) -> set[str]:
+    words = re.findall(r"[a-z0-9]+", text_norm)
+    return {n for n in _GROCERY_PRODUCT_NOUNS for w in words if w.startswith(n)}
+
+
+def is_secondary_item(query: str, title: str) -> bool:
+    try:
+        from app.search_orchestrator import _is_appliance_query, _normalize_tr
+    except Exception:
+        return False
+    # Normalize (ş->s, İ->i ...): Python'un "İ".lower() sonucu "i̇" oldugu
+    # icin ham lower() ile "Şarj İstasyonu" hic eslesmiyordu.
+    qn, tn = _normalize_tr(query or ""), _normalize_tr(title or "")
+    tn = tn.replace("\u0307", "")
+    for term in _SECONDARY_ITEM_TERMS:
+        term_n = _normalize_tr(term)
+        # kelime basinda eslesme ("tutucu" evet, "standart" icindeki "stand" hayir)
+        if re.search(r"(?<![a-z0-9])" + re.escape(term_n), tn) and term_n not in qn:
+            return True
+    # Gida/temel urun aramasinda o urunle ilgili cihaz (yumurta pisirici,
+    # kahve degirmeni makinesi...) asil urun degildir.
+    if not _is_appliance_query(query) and _is_appliance_query(title):
+        return True
+    for term in ("pisirici", "organizer", "rafi"):
+        if term in tn and term[:3] not in qn:
+            return True
+    q_nouns = _grocery_nouns(qn)
+    if q_nouns:
+        head = _grocery_head_noun(tn)
+        if head and head not in q_nouns:
             return True
     return False
 
@@ -2057,7 +2166,12 @@ def search_sokmarket(query: str) -> list[dict]:
             name = name_el.get_text(strip=True) if name_el else ""
             if not name:
                 continue
-            price_el = item.select_one("[class*='CPriceBox-module_price']")
+            # 2026-12: fiyat artik CPriceBox-module_discountedLabel /
+            # data-testid="discountedPrice" icinde (eski ..._price sinifi yok).
+            price_el = item.select_one(
+                "[data-testid='discountedPrice'], [class*='CPriceBox-module_discountedLabel'], "
+                "[class*='CPriceBox-module_price']"
+            )
             if not price_el:
                 continue
             price = parse_price(price_el.get_text(strip=True))
@@ -2084,8 +2198,51 @@ def search_temu(query: str) -> list[dict]:
 
 
 def search_pazarama(query: str) -> list[dict]:
-    """pazarama — paylaşılan sezgisel tarayıcıya geçirildi."""
-    return _scrape_jsonld_helper(query, "pazarama", "https://www.pazarama.com/search?q={}", render_js=True, timeout=15)
+    """Pazarama ürün araması — SSR ürün kartları (2026-12 doğrulandı).
+
+    Eski /search?q= yolu 404 dönüyordu; arama /arama?q= altında ve kartlar
+    data-testid="product-card-title" / "base-product-card-price-container"
+    ile işaretli (JS render gerekmiyor)."""
+    try:
+        url = f"https://www.pazarama.com/arama?q={urllib.parse.quote_plus(query)}"
+        r = requests.get(url, headers=_STD_HEADERS, timeout=10)
+        if not r.ok:
+            return []
+        soup = BeautifulSoup(r.text, "html.parser")
+        results = []
+        for card in soup.select("div.product-card")[:12]:
+            title_el = card.select_one("[data-testid='product-card-title']")
+            name = title_el.get_text(" ", strip=True) if title_el else ""
+            if not name:
+                continue
+            price_box = card.select_one("[data-testid='base-product-card-price-container']")
+            if not price_box:
+                continue
+            prices = [parse_price(m) for m in re.findall(r"\d[\d.]*(?:,\d{1,2})?\s*TL", price_box.get_text(" ", strip=True))]
+            prices = [p for p in prices if p and p > 0]
+            if not prices:
+                continue
+            price = min(prices)
+            original = max(prices) if max(prices) > price else None
+            link_el = card.select_one("a[href]")
+            href = (link_el.get("href") or "") if link_el else ""
+            prod_url = f"https://www.pazarama.com{href}" if href.startswith("/") else href
+            img_el = card.select_one("img")
+            img = ""
+            if img_el:
+                img = img_el.get("data-src") or img_el.get("src") or ""
+                if img.startswith("data:"):
+                    img = ""
+            results.append({
+                "title": name, "price": price, "original_price": original,
+                "image_url": img, "source": "pazarama", "url": prod_url,
+                "labels": ["Önerilen"], "extra_info": {"out_of_stock": False},
+            })
+            if len(results) >= 10:
+                break
+        return results
+    except Exception:
+        return []
 
 
 def search_ciceksepeti(query: str) -> list[dict]:
@@ -2696,7 +2853,9 @@ def search_evidea(query: str) -> list[dict]:
 def search_vivense(query: str) -> list[dict]:
     """Vivense ürün araması — data-product-name/price attribute."""
     try:
-        url = f"https://www.vivense.com/ara?q={urllib.parse.quote_plus(query)}"
+        # 2026-12: /ara?q= kategori sayfasina yonleniyor ve urun kartlari
+        # gelmiyordu; arama yolu /arama?q= (data-product-* attribute'lari ayni).
+        url = f"https://www.vivense.com/arama?q={urllib.parse.quote_plus(query)}"
         headers = {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36",
             "Accept-Language": "tr-TR,tr;q=0.9",
@@ -2825,7 +2984,41 @@ def search_pierrecardin(query: str) -> list[dict]:
 def search_vatanbilgisayar(query: str) -> list[dict]:
     """vatanbilgisayar — URL doğru, eski selector'lar sitenin güncel
     yapısıyla eşleşmiyordu — paylaşılan sezgisel tarayıcıya geçirildi."""
-    return _scrape_jsonld_helper(query, "vatanbilgisayar", "https://www.vatanbilgisayar.com/?s={}", render_js=False, timeout=12)
+    # 2026-12: /?s= ana sayfayi donduruyordu (her sorguda ayni alakasiz
+    # "iPhone ..." karti). Gercek arama /arama/{sorgu}/ altinda, SSR kartlar.
+    try:
+        url = f"https://www.vatanbilgisayar.com/arama/{urllib.parse.quote(query.strip())}/"
+        r = requests.get(url, headers=_STD_HEADERS, timeout=10)
+        if not r.ok:
+            return []
+        soup = BeautifulSoup(r.content, "html.parser")
+        results = []
+        for card in soup.select("div.product-list.product-list--list-page")[:12]:
+            name_el = card.select_one(".product-list__product-name h3, .product-list__product-name")
+            name = name_el.get_text(" ", strip=True) if name_el else ""
+            if not name:
+                continue
+            price_el = card.select_one(".product-list__price")
+            price = parse_price((price_el.get_text(strip=True) + " TL") if price_el else "")
+            if not price or price <= 0:
+                continue
+            link_el = card.select_one("a.product-list-link[href]") or card.select_one("a[href]")
+            href = (link_el.get("href") or "") if link_el else ""
+            prod_url = f"https://www.vatanbilgisayar.com{href}" if href.startswith("/") else href
+            img_el = card.select_one("img[data-src]") or card.select_one("img")
+            img = (img_el.get("data-src") or img_el.get("src") or "") if img_el else ""
+            if "placeHolder" in img:
+                img = ""
+            results.append({
+                "title": name, "price": price, "original_price": None,
+                "image_url": img, "source": "vatanbilgisayar", "url": prod_url,
+                "labels": ["Önerilen"], "extra_info": {"out_of_stock": False},
+            })
+            if len(results) >= 10:
+                break
+        return results
+    except Exception:
+        return []
 
 
 def search_itopya(query: str) -> list[dict]:
@@ -3698,6 +3891,20 @@ def postprocess_search_products(query: str, all_products: list) -> list[dict]:
         else:
             filtered_products = []
 
+    # Tum ayirt edici kelimeleri iceren urunler yeterince varsa sadece onlari
+    # goster: "kahve makinesi" aramasinda "Bulasik Makinesi Parlaticisi" ya
+    # da "Turk Kahvesi 100 g" listeye girmesin. Uzun sorgularda (4+ kelime)
+    # bir kelime eksigine tolerans var (magaza basliklari kisaltilabiliyor).
+    if filtered_products:
+        n_check = len((_meaningful_tokens(corrected_query) - _GENERIC_DESCRIPTOR_TOKENS)
+                      or _meaningful_tokens(corrected_query))
+        need = 1.0 if n_check <= 3 else (n_check - 1) / n_check
+        for p in filtered_products:
+            p["_coverage"] = query_token_coverage(corrected_query, p.get("title", ""))
+        strict = [p for p in filtered_products if p["_coverage"] >= need - 1e-9]
+        if len(strict) >= 3 or (strict and len(strict) * 2 >= len(filtered_products)):
+            filtered_products = strict
+
     # Arama kelimeleri (marka/urun turu) her sonucta var -- ayni urun mu
     # kararinda sayilmamali (bkz. same_product).
     dedup_ignore = set(corrected_query.lower().split()) | set(query.lower().split())
@@ -3736,9 +3943,15 @@ def postprocess_search_products(query: str, all_products: list) -> list[dict]:
             p.setdefault("extra_info", {})["refurbished"] = True
             p["condition"] = "refurbished"
 
-    def _sort_key(item: dict) -> tuple[int, float]:
+    for p in in_stock + out_of_stock:
+        p["_secondary"] = is_secondary_item(corrected_query, p.get("title", ""))
+
+    def _sort_key(item: dict) -> tuple[int, int, float]:
         refurb_pen = 1 if (not query_is_refurb and item.get("extra_info", {}).get("refurbished")) else 0
-        return (refurb_pen, float(item.get("price") or 9999999.0))
+        # Asil urun once, aksesuar/yan urun ve kismi eslesmeler sonra; her
+        # grubun icinde en ucuzdan pahaliya.
+        relevance_pen = (1 if item.get("_secondary") else 0) + (1 if item.get("_coverage", 1.0) < 1.0 else 0)
+        return (relevance_pen, refurb_pen, float(item.get("price") or 9999999.0))
 
     # 7. Generic vs Specific Query details limit
     has_model = bool(re.search(r"\d", corrected_query)) or any(
@@ -3823,6 +4036,10 @@ def postprocess_search_products(query: str, all_products: list) -> list[dict]:
             if non_refurb:
                 non_suspicious_in_stock = non_refurb
         cheapest_pool = non_suspicious_in_stock if non_suspicious_in_stock else output_in_stock
+        # Aksesuar/yan urun (orn. PS5 sarj istasyonu) "En Ucuz" etiketini almasin.
+        _primary_pool = [p for p in cheapest_pool if not p.get("_secondary")]
+        if _primary_pool:
+            cheapest_pool = _primary_pool
         cheapest = min(cheapest_pool, key=lambda x: x["price"])
         for r in output:
             if r["url"] == cheapest["url"] and not r["extra_info"].get("out_of_stock"):
@@ -3920,6 +4137,10 @@ def postprocess_search_products(query: str, all_products: list) -> list[dict]:
                         p["labels"].append("Birim Fiyat Riski")
                         if "Önerilen" in p["labels"] and len(p["labels"]) > 1:
                             p["labels"].remove("Önerilen")
+
+    for p in output:
+        p.pop("_coverage", None)
+        p.pop("_secondary", None)
 
     return output
 
@@ -4024,6 +4245,50 @@ def build_market_analysis(
     score = max(18, min(98, score))
 
     cheapest_store_name = str(cheapest_item.get("source") or "Mağaza").upper()
+
+    # Genel aramada ("kahve makinesi") liste farkli modelleri/boylari icerir:
+    # 699 TL'lik cezve makinesini 9.499 TL'lik espresso makinesinin
+    # medyaniyla kiyaslayip "Gercek Firsat 98/100" demek yaniltici. En
+    # pahali, en ucuzun 3 katindan fazlaysa ayni urun karsilastirmasi
+    # degildir -- firsat iddiasi yerine model secimine yonlendir.
+    heterogeneous = (
+        not (reference_price and reference_price > 0)
+        and n >= 3
+        and cheapest_price > 0
+        and highest_price > cheapest_price * 3
+    )
+    if heterogeneous:
+        score = min(score, 70)
+        return {
+            "available": True,
+            "verdict": "MAKUL",
+            "score": score,
+            "badge_color": "blue",
+            "headline": "Farklı Modeller Listeleniyor — Önce Modeli Seç",
+            "summary": (
+                f"Sonuçlar {cheapest_price:,.0f} TL ile {highest_price:,.0f} TL arasında farklı model ve "
+                f"boyutları kapsıyor; bu yüzden tek bir fırsat puanı vermiyoruz. Marka/model ekleyerek "
+                f"(ör. \"{query} + marka\") aynı ürünün mağazalar arası fiyatını net görebilirsin."
+            ),
+            "store_count": store_count,
+            "offer_count": n,
+            "cheapest_price": round(cheapest_price, 2),
+            "cheapest_store": cheapest_item.get("source") or "",
+            "cheapest_url": cheapest_item.get("url") or "",
+            "cheapest_title": cheapest_item.get("title") or "",
+            "median_price": round(median_price, 2),
+            "average_price": round(avg_price, 2),
+            "highest_price": round(highest_price, 2),
+            "highest_store": highest_item.get("source") or "",
+            "max_savings_tl": 0.0,
+            "max_savings_pct": 0.0,
+            "median_savings_tl": 0.0,
+            "median_savings_pct": 0.0,
+            "fake_discount_count": fake_discount_count,
+            "real_discount_count": real_discount_count,
+            "heterogeneous": True,
+        }
+
     if score >= 80:
         verdict = "AL"
         badge_color = "green"

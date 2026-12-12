@@ -171,6 +171,8 @@ TECH_KEYWORDS = {
     "sony", "lg", "philips", "vestel", "arcelik", "arçelik",
     "logitech", "corsair", "razer", "hyperx",
     "itopya", "vatanbilgisayar", "teknosa", "mediamarkt",
+    # Oyun konsolu
+    "playstation", "ps5", "ps4", "xbox", "nintendo", "konsol", "oyun konsolu",
     # Genel
     "elektronik", "teknoloji", "gadget",
 }
@@ -230,6 +232,8 @@ HOME_KEYWORDS = {
     "bıçak seti", "bicak seti", "çatal bıçak", "catal bicak",
     "blender", "mikser", "toaster", "fırın", "firin", "microdalga", "mikrodalga",
     "kahve makinesi", "çay makinesi", "cay makinesi", "kettle",
+    "airfryer", "air fryer", "fritöz", "fritoz", "su ısıtıcı", "su isitici",
+    "tost makinesi", "waffle makinesi", "espresso makinesi", "türk kahvesi makinesi",
     "buzdolabı", "buzdolabi", "çamaşır makinesi", "camasir makinesi",
     "bulaşık makinesi", "bulasik makinesi", "fırın", "ocak",
     # Yatak odası
@@ -256,13 +260,21 @@ HOME_KEYWORDS = {
     "ev", "home", "mutfak", "yatak",
 }
 
+BABY_KEYWORDS = {
+    "oyuncak", "lego", "puset", "bebek arabası", "bebek arabasi",
+    "mama sandalyesi", "biberon", "emzik", "oto koltuğu", "oto koltugu",
+    "ana kucağı", "ana kucagi", "bebek telsizi", "yapboz", "puzzle",
+}
+
 # Kategori adı → anahtar kelime seti (query_intelligence tarafından da kullanılır)
+# BEBEK en sonda: yalnizca diger kategorilere uymayan sorgulari yakalar.
 CATEGORY_KEYWORD_SETS = {
     "GIDA": GROCERY_KEYWORDS,
     "TEKNOLOJİ": TECH_KEYWORDS,
     "KOZMETİK": COSMETICS_KEYWORDS,
     "MODA": FASHION_KEYWORDS,
     "EV": HOME_KEYWORDS,
+    "BEBEK": BABY_KEYWORDS,
 }
 
 
@@ -284,6 +296,22 @@ def classify_intent(query: str) -> str:
             if " " in kw and kw in qn:
                 return True
         return False
+
+    # 1. tur: cok kelimeli kaliplar (en uzun eslesme kazanir). "kahve
+    # makinesi" / "bulasik makinesi" eskiden tek kelimelik "kahve"/"bulasik"
+    # yuzunden GIDA'ya dusuyor, uzman beyaz esya/mutfak magazalari hic
+    # sorgulanmiyordu. Cok kelimeli kalip tek kelimeden daha ozeldir.
+    best_cat, best_len = None, 0
+    padded = f" {qn} "
+    for category, kw_set in CATEGORY_KEYWORD_SETS.items():
+        for kw in kw_set:
+            if " " not in kw:
+                continue
+            kw_n = _normalize_tr(kw)
+            if f" {kw_n} " in padded and len(kw_n) > best_len:
+                best_cat, best_len = category, len(kw_n)
+    if best_cat:
+        return best_cat
 
     for category, kw_set in CATEGORY_KEYWORD_SETS.items():
         if matches(kw_set):
@@ -561,9 +589,12 @@ def validate_and_enrich_product(p: dict) -> dict | None:
     p["url"] = url
 
     # Set fallback placeholder image if empty/invalid
-    img = p.get("image_url", "")
-    if not img or not (img.startswith("http") or img.startswith("//") or img.startswith("/")):
-        p["image_url"] = "/static/images/placeholder.png"
+    # Gecersiz/bos gorsel -> bos birak: arayuz magaza ikonuyla yer tutucu
+    # cizer. (Eski "/static/images/placeholder.png" diskte hic yoktu ve
+    # image-proxy'den 400 donup her kartta bosa bir istek yapiyordu.)
+    img = p.get("image_url") or ""
+    if not isinstance(img, str) or not (img.startswith("http") or img.startswith("//")):
+        p["image_url"] = ""
 
     # Extract seller if present in title (Satıcı: XYZ)
     import re as _re
@@ -608,12 +639,24 @@ def validate_and_enrich_product(p: dict) -> dict | None:
     return p
 
 
+_APPLIANCE_STEMS = (
+    "makine", "makina", "airfryer", "fryer", "fritoz", "supurge", "utu",
+    "isitici", "kettle", "blender", "mikser", "firin", "buzdolab", "klima",
+    "aspirator", "davlumbaz", "robot",
+)
+
+
+def _is_appliance_query(query: str) -> bool:
+    qn = _normalize_tr(query)
+    return any(w.startswith(stem) for w in re.findall(r"\w+", qn) for stem in _APPLIANCE_STEMS)
+
+
 async def marketplace_scan(query: str, fallback: bool = False, forced_category: str = None) -> list[dict]:
     """Paralel arama — çalışan kaynaklar (Vercel 10s limiti)."""
     loop = asyncio.get_running_loop()
     from app.comparator import (
         search_n11_direct, search_amazon_tr,
-        search_trendyol_direct, search_hepsiburada_direct,
+        search_trendyol_direct, search_hepsiburada_direct, search_pazarama,
         # Teknoloji
         search_mediamarkt, search_teknosa, search_vatanbilgisayar, search_itopya,
         search_casper, search_huawei, search_xiaomi, search_lenovo, search_asusrog,
@@ -660,6 +703,8 @@ async def marketplace_scan(query: str, fallback: bool = False, forced_category: 
         loop.run_in_executor(_SCAN_EXECUTOR, search_trendyol_direct, query),
         loop.run_in_executor(_SCAN_EXECUTOR, search_hepsiburada_direct, query),
         loop.run_in_executor(_SCAN_EXECUTOR, search_ciceksepeti, query),
+        # Pazarama: genel pazaryeri, SSR kartlar (~1s) -- 2026-12 onarildi.
+        loop.run_in_executor(_SCAN_EXECUTOR, search_pazarama, query),
     ]
 
     # Kategoriye göre uzman mağazalar
@@ -686,6 +731,11 @@ async def marketplace_scan(query: str, fallback: bool = False, forced_category: 
                    search_bellona, search_dogtas, search_kelebek,
                    search_schafer, search_tefal, search_arzum, search_fakir):
             if is_store_relevant(fn.__name__, query):
+                extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, fn, query))
+        # Elektrikli ev aletleri / beyaz esya (kahve makinesi, airfryer,
+        # supurge...) en genis yelpazeyle elektronik zincirlerinde satiliyor.
+        if _is_appliance_query(query):
+            for fn in (search_mediamarkt, search_vatanbilgisayar):
                 extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, fn, query))
     elif category in ("MODA", "SPOR"):
         # search_boyner/hm/bershka/vakko/twist/penti/derimod/damattween/
@@ -715,8 +765,10 @@ async def marketplace_scan(query: str, fallback: bool = False, forced_category: 
         # limitiyle yapisal olarak uyusmuyor -- istek container donana kadar
         # tamamlanamiyor ve hic ScrapingBee'ye ulasmiyor. Cron/toplu tarama
         # icin fonksiyon comparator.py'de duruyor.
+        # search_metro cikarildi: www.metro.com.tr artik DNS'te cozulmuyor
+        # (2026-12), her aramada bosa bir is parcacigi harciyordu.
         for fn in (search_bim, search_sokmarket, search_tarimkredi,
-                   search_metro, search_bizimtoptan, search_tazedirekt,
+                   search_bizimtoptan, search_tazedirekt,
                    search_migros_proxy, search_carrefoursa):
             if is_store_relevant(fn.__name__, query):
                 extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, fn, query))

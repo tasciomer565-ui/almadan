@@ -1657,6 +1657,9 @@ function apiErrorMessage(data, status) {
 }
 
 function proxiedImageUrl(url) {
+  // Kendi sunucumuzdaki gorseller (/static/...) proxy'ye gerek duymaz;
+  // image-proxy yalnizca harici http(s) adreslerini kabul ediyor (400).
+  if (typeof url === "string" && url.startsWith("/") && !url.startsWith("//")) return url;
   return `/image-proxy?url=${encodeURIComponent(url)}`;
 }
 
@@ -2651,7 +2654,11 @@ function renderMarketAnalysisBanner(analysis) {
     BEKLE: { bg: "rgba(217, 119, 6, 0.09)", border: "#d97706", badgeBg: "#d97706", text: "#b45309", icon: "🟡", label: "BEKLE / RADARA EKLE" },
     ALMA:  { bg: "rgba(220, 38, 38, 0.09)", border: "#dc2626", badgeBg: "#dc2626", text: "#b91c1c", icon: "🔴", label: "ALMA (ŞİŞİRİLMİŞ FİYAT)" },
   };
-  const theme = palette[analysis.verdict] || palette.MAKUL;
+  // Genel aramada farkli modeller listeleniyorsa (backend heterogeneous=true)
+  // tek bir firsat puani gostermek yaniltici -- notr "model sec" karti.
+  const theme = analysis.heterogeneous
+    ? { ...palette.MAKUL, icon: "🧭", label: "FARKLI MODELLER" }
+    : (palette[analysis.verdict] || palette.MAKUL);
 
   const cheapStore = analysis.cheapest_store ? storeDisplayName(analysis.cheapest_store) : "En Ucuz";
   const highStore = analysis.highest_store ? storeDisplayName(analysis.highest_store) : "En Pahalı";
@@ -2673,9 +2680,9 @@ function renderMarketAnalysisBanner(analysis) {
           <span style="background:${theme.badgeBg};color:#fff;font-size:11px;font-weight:800;padding:4px 10px;border-radius:6px;letter-spacing:0.4px;">
             ${theme.icon} KARAR: ${escapeHtml(theme.label)}
           </span>
-          <span style="font-size:12px;font-weight:800;color:${theme.text};background:rgba(255,255,255,0.75);padding:3px 8px;border-radius:6px;border:1px solid ${theme.border}44;">
+          ${analysis.heterogeneous ? "" : `<span style="font-size:12px;font-weight:800;color:${theme.text};background:rgba(255,255,255,0.75);padding:3px 8px;border-radius:6px;border:1px solid ${theme.border}44;">
             Fırsat Puanı: ${analysis.score}/100
-          </span>
+          </span>`}
         </div>
         <span style="font-size:11px;font-weight:700;color:var(--muted);">
           ${analysis.store_count || 1} Mağaza · ${analysis.offer_count || 1} Fiyat Kıyaslandı
@@ -2689,20 +2696,20 @@ function renderMarketAnalysisBanner(analysis) {
         ${escapeHtml(analysis.summary || "")}
       </p>
 
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:rgba(255,255,255,0.82);padding:10px;border-radius:8px;border:1px solid rgba(0,0,0,0.07);">
-        <div style="text-align:center;">
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:rgba(255,255,255,0.82);padding:10px 6px;border-radius:8px;border:1px solid rgba(0,0,0,0.07);">
+        <div style="text-align:center;min-width:0;">
           <div style="font-size:10px;font-weight:700;color:#15803d;text-transform:uppercase;">En Ucuz</div>
-          <div style="font-size:14px;font-weight:800;color:#15803d;margin-top:2px;">${currency.format(analysis.cheapest_price || 0)}</div>
+          <div style="font-size:clamp(11.5px,3.2vw,14px);font-weight:800;color:#15803d;margin-top:2px;white-space:nowrap;">${currency.format(analysis.cheapest_price || 0)}</div>
           <div style="font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(cheapStore)}</div>
         </div>
-        <div style="text-align:center;border-left:1px solid rgba(0,0,0,0.08);border-right:1px solid rgba(0,0,0,0.08);">
-          <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;">Piyasa Medyanı</div>
-          <div style="font-size:14px;font-weight:800;color:var(--ink);margin-top:2px;">${currency.format(analysis.median_price || 0)}</div>
+        <div style="text-align:center;min-width:0;border-left:1px solid rgba(0,0,0,0.08);border-right:1px solid rgba(0,0,0,0.08);padding:0 4px;">
+          <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;">Medyan</div>
+          <div style="font-size:clamp(11.5px,3.2vw,14px);font-weight:800;color:var(--ink);margin-top:2px;white-space:nowrap;">${currency.format(analysis.median_price || 0)}</div>
           <div style="font-size:10px;color:var(--muted);">Adil Değer</div>
         </div>
-        <div style="text-align:center;">
+        <div style="text-align:center;min-width:0;">
           <div style="font-size:10px;font-weight:700;color:#b91c1c;text-transform:uppercase;">En Yüksek</div>
-          <div style="font-size:14px;font-weight:800;color:#b91c1c;margin-top:2px;">${currency.format(analysis.highest_price || 0)}</div>
+          <div style="font-size:clamp(11.5px,3.2vw,14px);font-weight:800;color:#b91c1c;margin-top:2px;white-space:nowrap;">${currency.format(analysis.highest_price || 0)}</div>
           <div style="font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(highStore)}</div>
         </div>
       </div>
