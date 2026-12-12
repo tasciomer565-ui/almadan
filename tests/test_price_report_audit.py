@@ -13,9 +13,10 @@ def _client(monkeypatch, store):
 
 
 def _post(client, body):
-    csrf = client.get("/health").cookies.get("csrf_token") or ""
+    client.get("/health")
+    csrf = client.cookies.get("csrf_token") or ""
     return client.post("/api/v1/feedback/price-report", json=body,
-                       headers={"X-CSRF-Token": csrf, "X-Device-ID": "test-device-123"})
+                       headers={"X-CSRF-Token": csrf})
 
 
 def test_price_report_is_stored_with_kind(monkeypatch):
@@ -30,3 +31,33 @@ def test_price_report_is_stored_with_kind(monkeypatch):
 def test_invalid_kind_rejected(monkeypatch):
     c = _client(monkeypatch, {})
     assert _post(c, {"kind": "spam"}).status_code == 422
+
+
+def _contact(client, body):
+    client.get("/health")
+    csrf = client.cookies.get("csrf_token") or ""
+    return client.post("/api/v1/contact", json=body,
+                       headers={"X-CSRF-Token": csrf})
+
+
+def test_contact_form_stores_message(monkeypatch):
+    store: dict = {}
+    c = _client(monkeypatch, store)
+    r = _contact(c, {"email": "a@b.co", "topic": "hata", "message": "Fiyat yanlış görünüyor"})
+    assert r.status_code == 200, r.text
+    assert store["contact_messages"][-1]["topic"] == "hata"
+
+
+def test_contact_form_validation_and_honeypot(monkeypatch):
+    store: dict = {}
+    c = _client(monkeypatch, store)
+    assert _contact(c, {"email": "kotu", "message": "yeterince uzun mesaj"}).status_code == 422
+    assert _contact(c, {"email": "a@b.co", "message": "kısa"}).status_code == 422
+    assert _contact(c, {"email": "a@b.co", "message": "bot mesajı uzun uzun", "website": "x"}).status_code == 200
+    assert "contact_messages" not in store
+
+
+def test_contact_page_has_real_form():
+    from fastapi.testclient import TestClient
+    html = TestClient(main.app).get("/iletisim").text
+    assert 'id="contactForm"' in html and "/api/v1/contact" in html

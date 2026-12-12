@@ -1722,7 +1722,7 @@ def store_suggestion_form() -> HTMLResponse:
     <meta name="description" content="Almadan'a hangi mağazanın eklenmesini istersin? Mağaza adı ve linkini paylaş, topluluğun önerilerini oylayalım.">
     <link rel="canonical" href="https://www.almadan.app/oneri">
     <meta name="robots" content="index, follow">
-    <link rel="stylesheet" href="/static/brand-pages.css?v=3">
+    <link rel="stylesheet" href="/static/brand-pages.css?v=4">
   </head>
   <body>
     __SITE_HEADER__
@@ -5198,6 +5198,59 @@ def update_shared_list(id: str, payload: SharedListPayload) -> dict:
     }
 
 
+class ContactMessage(BaseModel):
+    name: str | None = None
+    email: str
+    topic: str | None = None
+    message: str
+    website: str | None = None  # bal küpü (honeypot): gerçek kullanıcı boş bırakır
+
+
+_CONTACT_TOPICS = {"genel", "hata", "magaza", "kvkk", "is-birligi"}
+_EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,253}\.[a-zA-Z]{2,24}$")
+
+
+@app.post("/api/v1/contact")
+def submit_contact_message(payload: ContactMessage, request: Request) -> dict:
+    """/iletisim formu (#65). Mesaj sunucuda saklanır ve admin panelinden
+    (/api/admin/contact-messages) okunur; KVKK gereği yalnızca formda verilen
+    bilgiler tutulur, IP saklanmaz. Hız sınırı: IP/cihaz başına 3/10 dk."""
+    from app.security import check_rate_limit
+    check_rate_limit(request, "contact_form", limit=3, window_seconds=600)
+    if payload.website:  # bot: sessizce kabul edilmiş gibi yanıt ver, kaydetme
+        return {"status": "ok"}
+    email = (payload.email or "").strip()
+    message = (payload.message or "").strip()
+    if not _EMAIL_RE.match(email):
+        raise HTTPException(status_code=422, detail="Geçerli bir e-posta adresi gir.")
+    if len(message) < 10:
+        raise HTTPException(status_code=422, detail="Mesajın en az 10 karakter olmalı.")
+    topic = (payload.topic or "genel").strip().lower()
+    if topic not in _CONTACT_TOPICS:
+        topic = "genel"
+    db = load_db()
+    msgs = db.setdefault("contact_messages", [])
+    msgs.append({
+        "id": str(uuid4())[:8],
+        "name": (payload.name or "").strip()[:120],
+        "email": email[:254],
+        "topic": topic,
+        "message": message[:4000],
+        "created_at": utc_now(),
+        "status": "new",
+    })
+    if len(msgs) > 2000:
+        db["contact_messages"] = msgs[-2000:]
+    save_db(db)
+    return {"status": "ok"}
+
+
+@app.get("/api/admin/contact-messages")
+def admin_contact_messages(user=Depends(require_admin)) -> dict:
+    msgs = list(load_db().get("contact_messages") or [])
+    return {"total": len(msgs), "messages": list(reversed(msgs))[:500]}
+
+
 _FEEDBACK_KINDS = {"match", "price", "stock"}
 
 
@@ -7644,7 +7697,7 @@ def store_page(slug: str):
     <script type="application/ld+json">
     {schema_json}
     </script>
-    <link rel="stylesheet" href="/static/brand-pages.css?v=3">
+    <link rel="stylesheet" href="/static/brand-pages.css?v=4">
   </head>
   <body>
     {_SITE_HEADER_HTML}
@@ -7786,7 +7839,7 @@ def coupons_page():  # noqa: C901
     <meta name="description" content="{_html.escape(seo_desc)}" />
     <link rel="canonical" href="https://www.almadan.app/kuponlar" />
     <meta name="robots" content="{coupons_robots}" />
-    <link rel="stylesheet" href="/static/brand-pages.css?v=3" />
+    <link rel="stylesheet" href="/static/brand-pages.css?v=4" />
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
   </head>
   <body class="bp-body-page">
@@ -8020,7 +8073,7 @@ def catalog_page(store: str):
     <script type="application/ld+json">
     {schema_json}
     </script>
-    <link rel="stylesheet" href="/static/brand-pages.css?v=3">
+    <link rel="stylesheet" href="/static/brand-pages.css?v=4">
   </head>
   <body>
     {_SITE_HEADER_HTML}
@@ -8279,7 +8332,7 @@ def category_page(category: str):
     <script type="application/ld+json">
     {schema_json}
     </script>
-    <link rel="stylesheet" href="/static/brand-pages.css?v=3">
+    <link rel="stylesheet" href="/static/brand-pages.css?v=4">
   </head>
   <body>
     {_SITE_HEADER_HTML}
@@ -8340,7 +8393,7 @@ def _brand_page_shell(title: str, desc: str, canonical_path: str, body: str) -> 
     <meta property="og:url" content="{url}">
     <meta property="og:locale" content="tr_TR">
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
-    <link rel="stylesheet" href="/static/brand-pages.css?v=3">
+    <link rel="stylesheet" href="/static/brand-pages.css?v=4">
   </head>
   <body>
     {_SITE_HEADER_HTML}
@@ -8593,7 +8646,7 @@ async def trend_page():
     <meta name="robots" content="{_trend_robots}">
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
-    <link rel="stylesheet" href="/static/brand-pages.css?v=3">
+    <link rel="stylesheet" href="/static/brand-pages.css?v=4">
   </head>
   <body>
     {_SITE_HEADER_HTML}
@@ -8682,7 +8735,7 @@ def price_records_page():
     <meta name="robots" content="{_records_robots}">
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
-    <link rel="stylesheet" href="/static/brand-pages.css?v=3">
+    <link rel="stylesheet" href="/static/brand-pages.css?v=4">
   </head>
   <body>
     {_SITE_HEADER_HTML}
@@ -9961,7 +10014,7 @@ def price_landing_page(slug: str):
     <script type="application/ld+json">
     {combined_schema}
     </script>
-    <link rel="stylesheet" href="/static/brand-pages.css?v=3">
+    <link rel="stylesheet" href="/static/brand-pages.css?v=4">
   </head>
   <body>
     {_SITE_HEADER_HTML}
@@ -10249,7 +10302,7 @@ async def price_guide_index():
     <meta name="twitter:card" content="summary">
     <meta name="twitter:title" content="Fiyat Karşılaştırma Rehberi: {len(_GSC_TOPIC_PAGES)} Kategori — Almadan">
     <meta name="twitter:description" content="Popüler ürün ve kategori aramalarında en ucuz fiyatı bulmak için {len(_GSC_TOPIC_PAGES)} rehber.">
-    <link rel="stylesheet" href="/static/brand-pages.css?v=3">
+    <link rel="stylesheet" href="/static/brand-pages.css?v=4">
   </head>
   <body>
     {_SITE_HEADER_HTML}
@@ -10333,7 +10386,7 @@ async def price_guide_topic(topic: str):
       "isPartOf": {{ "@type": "WebSite", "name": "Almadan", "url": "https://www.almadan.app" }}
     }}
     </script>
-    <link rel="stylesheet" href="/static/brand-pages.css?v=3">
+    <link rel="stylesheet" href="/static/brand-pages.css?v=4">
   </head>
   <body>
     {_SITE_HEADER_HTML}

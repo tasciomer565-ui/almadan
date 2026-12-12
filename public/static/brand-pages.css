@@ -355,3 +355,15 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   .bp-search { order: 3; flex-basis: 100%; max-width: none; }
   .bp-nav { gap: 10px 14px; }
 }
+
+/* İletişim formu (#65) */
+.bp-form { display: grid; gap: 8px; }
+.bp-form label { font-weight: 700; font-size: 13.5px; margin-top: 6px; }
+.bp-form input, .bp-form select, .bp-form textarea {
+  font: inherit; padding: 10px 12px; border: 1px solid var(--border, #dfe3dc); border-radius: 10px;
+  background: var(--paper, #fff); color: var(--ink, #121412); width: 100%; box-sizing: border-box;
+}
+.bp-form textarea { resize: vertical; min-height: 120px; }
+.bp-form button[disabled] { opacity: .6; cursor: progress; }
+.bp-muted { color: var(--ink-2, #687068); font-weight: 500; }
+.bp-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
