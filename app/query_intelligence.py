@@ -41,6 +41,15 @@ _STOPWORDS = {
 }
 
 _MIN_WORD_LEN = 3
+_MIN_CORRECTABLE_LEN = 5
+# Kategori setlerinde olmayan ama doğru yazılmış ürün kelimeleri: düzeltici
+# bunları "bilinen" sayar (sınıflandırmayı etkilemez). Ör. "kreatin" (sporcu
+# takviyesi) "keratin"e (saç bakımı) çevriliyordu.
+_KNOWN_CORRECT_WORDS = {
+    "kreatin", "glutamin", "bcaa", "whey", "kolajen", "magnezyum", "omega",
+    "gainer", "preworkout", "karnitin", "melatonin", "probiyotik",
+    "termos", "matara", "scooter", "kaykay", "paten", "tripod", "powerbank",
+}
 _FUZZY_SCORE_CUTOFF = 84
 # Bir kelimenin "öğrenilmiş" sayılıp kullanılması için gereken min. gözlem sayısı
 _MIN_LEARNED_COUNT = 3
@@ -107,7 +116,7 @@ def correct_query(query: str) -> str:
 
     static_vocab = _static_vocabulary()
     learned_vocab = set(_learned_vocabulary().keys())
-    full_vocab = static_vocab | learned_vocab
+    full_vocab = static_vocab | learned_vocab | _KNOWN_CORRECT_WORDS
     if not full_vocab:
         return query
 
@@ -118,7 +127,15 @@ def correct_query(query: str) -> str:
 
     for raw_word in words:
         word_norm = _normalize_tr(raw_word.strip(".,!?;:()[]\"'"))
-        if len(word_norm) < _MIN_WORD_LEN or word_norm in _STOPWORDS:
+        # 5 harften kısa kelimelerde tek harf eklemek bile eşiği geçiyor
+        # ("kol"→"kola" %85.7, "kask"→"kasik"): "ps5 kol" kola, "kask"
+        # kaşık arıyordu. Gerçek yazım hataları (samsng, iphne, telfon)
+        # 5+ harfli. Rakamlı model kodlarına (s24, a55, rtx4060) da dokunma.
+        if (
+            len(word_norm) < _MIN_CORRECTABLE_LEN
+            or any(ch.isdigit() for ch in word_norm)
+            or word_norm in _STOPWORDS
+        ):
             corrected_words.append(raw_word)
             continue
         if word_norm in full_vocab:

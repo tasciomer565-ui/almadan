@@ -212,3 +212,30 @@ def test_book_results_dropped_for_product_queries_but_kept_for_book_queries():
 def test_brand_locked_lines_reject_replicas(query, title, ok):
     from app.comparator import is_logical_product
     assert is_logical_product(query, title) is ok
+
+
+@pytest.mark.parametrize("query,expected", [
+    ("ps5 kol", "ps5 kol"),          # eskiden "ps5 kola"
+    ("kask", "kask"),                # eskiden "kasik"
+    ("kreatin", "kreatin"),          # eskiden "keratin"
+    ("s24 ultra", "s24 ultra"),
+    ("samsng telefon", "samsung telefon"),
+    ("iphne 15", "iphone 15"),
+    ("telfon", "telefon"),
+])
+def test_query_corrector_keeps_short_and_known_words(query, expected):
+    from app.query_intelligence import correct_query
+    assert correct_query(query) == expected
+
+
+@pytest.mark.parametrize("query,title,ok", [
+    ("ps5 kol", "Sony Playstation 5 Dualsense Controller PS5 Kol Beyaz", True),
+    ("ps5 kol", "Sony Slim Digital 825 GB PS5 Konsol", False),
+    ("ps5 kol", "Sony Playstation 5 Digital 825 GB (İthalatçı Garantili)", False),
+    ("xbox kulaklık", "Xbox Series S 512 GB Konsol", False),
+    ("ps5", "PlayStation 5 Slim Konsol 1 TB", True),
+    ("ps5 oyun", "EA Sports FC 25 PS5 Oyun", True),
+])
+def test_console_accessory_queries_exclude_consoles(query, title, ok):
+    from app.comparator import is_logical_product
+    assert is_logical_product(query, title) is ok

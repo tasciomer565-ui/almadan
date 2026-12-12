@@ -1287,7 +1287,7 @@ def is_secondary_item(query: str, title: str) -> bool:
 
 
 _CONSOLE_ACCESSORY_RE = re.compile(
-    r"(?<![\wçğıöşü])(oyun kolu|kolu|dualsense|dualshock|controller|gamepad|joystick|kulaklık|kulaklığı|"
+    r"(?<![\wçğıöşü])(oyun kolu|kolu|kol|kollar|dualsense|dualshock|controller|gamepad|joystick|kulaklık|kulaklığı|"
     r"kulaklik|kulakligi|headset|şarj istasyonu|sarj istasyonu|charging station|oyunu|oyun|oyun cd|game|"
     r"direksiyon|stand|standı|kılıf|kılıfı|kapak|skin|sticker|çanta|çantası|kamera|remote|kumanda)(?![\wçğıöşü])"
 )
@@ -1374,6 +1374,14 @@ def is_logical_product(query: str, product_title: str) -> bool:
     console_terms = ("ps5", "ps4", "playstation", "xbox", "nintendo switch", "switch oled", "steam deck")
     if any(t in query_lower for t in console_terms) and not _CONSOLE_ACCESSORY_RE.search(query_lower):
         if _CONSOLE_ACCESSORY_RE.search(title_lower) and "konsol" not in title_lower:
+            return False
+    # Tersi: "ps5 kol", "xbox kulaklık" aranırken konsolun kendisi (başlıkta
+    # aksesuar kelimesi yok ama "konsol" ya da "825 GB"/"1 TB" depolama var)
+    # sonuçlara girmesin.
+    elif any(t in query_lower for t in console_terms) and _CONSOLE_ACCESSORY_RE.search(query_lower):
+        if not _CONSOLE_ACCESSORY_RE.search(title_lower) and (
+            "konsol" in title_lower or re.search(r"\b\d+\s?(gb|tb)\b", title_lower)
+        ):
             return False
 
     # Marka adını taşıyan taklit/uyumlu ürünler: "Movenchy Airpods Tesna Pro 2",

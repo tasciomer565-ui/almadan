@@ -116,6 +116,8 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 
 
 ## Ek bulgular (listede yoktu, düzeltildi)
+- Arama (yazım düzeltici): 5 harften kısa ve rakamlı kelimeler artık "düzeltilmiyor" — "ps5 kol" → "ps5 kola", "kask" → "kaşık", "kol saati" → "kola saat" oluyordu; "kreatin" → "keratin" (bilinen doğru kelimeler listesi). Gerçek yazım hataları (samsng, iphne, telfon, airfrayer) düzeltilmeye devam ediyor; 213 gerçek ürün kelimesiyle yanlış düzeltme taraması yapıldı · test: test_matching_audit
+- Arama (konsol aksesuarı): "kol" aksesuar sayılıyor; aksesuar aranırken ("ps5 kol", "xbox kulaklık") konsolun kendisi elenir. Canlı: "ps5 kol" önceden 5 konsol, şimdi 6 gerçek oyun kolu
 
 - Arama: ps5↔PlayStation 5, tv↔televizyon, laptop↔dizüstü/notebook, airfryer↔fritöz eşanlamlıları (`alias_augmented_title`); konsol aramasında aksesuar (kol, kılıf, stand…) eleme; ürün aramasında kitap/medya kalkanı (D&R kitabı "bebek bezi"/"kedi maması" sonucunda çıkıyordu) · test: test_matching_audit
 - Arama: marka kilitli seriler (AirPods, Apple Watch, Galaxy Buds/Watch) — taklit/"uyumlu" ürünler orijinal aramasında elenir ("Movenchy Airpods Tesna Pro 2") · test: test_matching_audit
