@@ -40,27 +40,27 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [x] **#33** 5xx koruması — global `Exception` handler: HTML rotalarına markalı "Geçici sorun" sayfası (Retry-After), API'ye kısa JSON; iç hata metni sızmıyor · `tests/test_error_handling_audit.py`
 - [~] **#34** AdSense ince içerik — boş mağaza sayfaları noindex + şablon ipucu/SSS kaldırıldı; /kuponlar ve /trend boşken noindex. Başvuru tekrarı manuel (MANUAL_ACTIONS)
 - [x] **#35** Boş mağaza sayfalarındaki kopya şablon metin kaldırıldı
-- [ ] **#36** /kategori sayfalarına özgü içerik
+- [x] **#36** /kategori sayfalarına özgü içerik — 'yakında' fiyat endeksi yer tutucusu kaldırıldı; her kategoriye `classify_intent` ile sınıflanmış, yalnız indexlenebilir 24 /fiyat terimi (`_category_popular_terms_html`); yüzdeler `_tr_pct` · test: test_ssr_shell_audit
 - [x] **#37** "Yakında" blokları — ana sayfa mağaza panelindeki 58 "yakında" etiketi kaldırıldı; /kuponlar'daki "Yakında" kod alanı (#16) zaten kaldırılmıştı
 - [x] **#38** /kuponlar noindex / başlık — <3 kampanyada noindex; başlık 'Aktif Mağaza Kampanyaları', menüde 'Kampanyalar'
 - [x] **#39** "Benzer Aramalar" — yalnız aynı ürün türü + yalnız sitemap'teki (indexlenebilir) sayfalar; sitemap okunamazsa blok hiç basılmıyor
 - [x] **#40** Alt sayfalara ana navigasyon + arama kutusu — Tüm SSR sayfalarında ortak başlık: gezinme + /ara arama kutusu
 - [x] **#41** Ortak Header — 11 farklı başlık bloğu tek `_SITE_HEADER_HTML`; /kuponlar artık var olmayan bp.css yerine brand-pages.css kullanıyor
 - [x] **#42** Ortak Footer — Tek `_site_footer_html()`
-- [ ] **#43** JSON-LD'de outlier fiyat olmaması
+- [x] **#43** JSON-LD'de outlier fiyat olmaması — AggregateOffer low/high `reject_price_outliers` sonrası; stokta yoksa `OutOfStock` · test: test_price_page_cache_first
 - [~] **#44** Kalite eşiği altı noindex + sitemap — mağaza sayfaları yapıldı; /fiyat zaten envanter filtresine sahip
-- [ ] **#45** Dinamik Open Graph
+- [x] **#45** Dinamik Open Graph — /fiyat: en ucuz ürünün https görseli og:image + twitter summary_large_image + og:image:alt; yoksa icon-512 · test: test_price_page_cache_first
 - [ ] **#46** 4-5 özgün alışveriş rehberi
 - [ ] **#47** /fiyat sayfalarında etkileşim
-- [ ] **#48** Canonical / www / trailing slash
+- [x] **#48** Canonical / www / trailing slash — `canonical_url_middleware`: almadan.app→301 www, sondaki / → 301 (static/api/cron/auth/.well-known hariç; onrender.com dokunulmaz) · test: test_canonical_audit
 - [ ] **#49** Ana sayfanın sadeleştirilmesi
 - [ ] **#50** Çift kategori seçici
 - [ ] **#51** Tekrarlanan barkod modülü
 - [ ] **#52** Mağaza listesi ilk 12 + tümünü gör
 - [x] **#53** Logo "Aalmadan" okunması — Logo harfi `aria-hidden`, bağlantıya `aria-label` (SSR sayfaları)
 - [ ] **#54** Takılı kalan yükleme alanları (skeleton/timeout/tekrar dene)
-- [ ] **#55** Kamera yalnızca kullanıcı isteyince
-- [ ] **#56** 81 il ilçe seçici
+- [x] **#55** Kamera yalnızca kullanıcı isteyince — doğrulandı: Html5Qrcode yalnız barkod butonu/`toggleScannerArea` tıklamasıyla başlıyor; sayfa açılışında getUserMedia çağrısı yok
+- [~] **#56** 81 il ilçe seçici — İnceleme: seçicideki 5 ilçenin mesafeleri sabit tablo + MD5 hash ile UYDURULUYORDU ('simulate branch coordinates'). Sahte km değerleri ve seçici kaldırıldı (`get_store_distance` → None, mesafe filtresi etkisiz). Gerçek şube koordinat verisi gelince 81 il seçici eklenebilir (MANUAL_ACTIONS #10) · `app/shopping.py`, index(.min).html · test: test_cart_optimization, test_canonical_audit
 - [ ] **#57** Fiş OCR doğrulama tablosu
 - [ ] **#58** Anonim vs hesap bilgi kutusu
 - [ ] **#59** Onboarding modalının engellememesi
@@ -68,8 +68,8 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [ ] **#61** /fiyat fiyat geçmişi grafiği
 - [ ] **#62** /fiyat sıralama ve filtre
 - [ ] **#63** Masaüstü/mobil menü tutarlılığı
-- [ ] **#64** "Hatalı fiyat bildir" butonu + endpoint
-- [ ] **#65** /iletisim gerçek form
+- [x] **#64** "Hatalı fiyat bildir" butonu + endpoint — `POST /api/v1/feedback/price-report` (kind=match|price|stock, shown_price, 10/60s rate limit), sonuç kartında 'Fiyat yanlış' butonu, `/api/admin/feedback/reports` · test: test_price_report_audit
+- [x] **#65** /iletisim gerçek form — `POST /api/v1/contact` (CSRF, 3/10dk rate limit, honeypot, e-posta doğrulama, konu listesi), `db.contact_messages`, `/api/admin/contact-messages` · test: test_price_report_audit
 - [ ] **#66** WCAG temel denetim
 - [ ] **#67** Alan adı yenileme (manuel)
 - [x] **#68** Scraper circuit breaker + sağlık endpoint'i — `app/store_health.py` devre kesici (hata/zaman aşımı + art arda boş sonuç), `/api/v1/health/scrapers` (admin) · testler
@@ -84,11 +84,11 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [ ] **#77** Ortak liste paylaşım güvenliği
 - [~] **#78** Hata loglama — yakalanmamış hatalar `almadan.errors` logger'ına traceback ile + son 50 hata `/api/admin/health/errors` (admin). Harici izleme (Sentry vb.) hesap gerektirir → MANUAL_ACTIONS
 - [ ] **#79** B2B X-API-Key kota/rotasyon
-- [ ] **#80** PWA / SW / Web Push hata durumları
-- [ ] **#81** KVKK veri sorumlusu bölümü
-- [ ] **#82** Gizlilik: AdSense çelişkisi
-- [ ] **#83** Çerez onay yönetimi (CMP)
-- [ ] **#84** Gizlilik: Fiş OCR / kamera
+- [x] **#80** PWA / SW / Web Push — KRİTİK: app.min.js window load'dan sonra yüklendiği için `load` dinleyicisi hiç tetiklenmiyor, SW HİÇ kaydolmuyordu (offline + push çalışmıyordu). readyState kontrolü eklendi; kayıt `/static/sw.js` (kapsam /static/, 7 gün önbellek) → `/sw.js` kapsam `/` (no-cache). Eski kayıttaki push aboneliği yeni kayda taşınıyor. SW artık SSR/image-proxy yanıtlarını sınırsız önbelleğe yazmıyor. Headless Chrome (CDP) ile doğrulandı: kayıt + kontrol + çevrimdışı açılış OK · test: test_canonical_audit
+- [~] **#81** KVKK veri sorumlusu bölümü — gizlilik.html'de 'Veri sorumlusu' bölümü; kimlik/adres `[DOLDURULACAK]` (MANUAL_ACTIONS #8)
+- [x] **#82** Gizlilik: AdSense çelişkisi — 'Hiçbir veri reklam amacıyla paylaşılmaz' iddiası kaldırıldı, AdSense paylaşımı açıkça anlatıldı
+- [~] **#83** Çerez onay yönetimi (CMP) — `consent.js`: Consent Mode v2 varsayılan denied, kişiselleştirilmemiş reklam (npa=1) varsayılan, banner + 'Çerez tercihleri' linki. Google sertifikalı CMP (EEA/UK için) manuel (MANUAL_ACTIONS #9)
+- [x] **#84** Gizlilik: Fiş OCR / kamera — gizlilik.html'e kamera/fotoğraf (OCR.space/OpenAI), konum, iletişim formu, bildirim maddeleri + yurt dışı aktarım (Render, Supabase, Sentry, OCR.space, AdSense)
 - [ ] **#85** Gizlilik: konum verisi
 - [ ] **#86** Bülten açık rıza + abonelikten çıkma
 - [x] **#87** Harici linkler — tüm `target=_blank` linklerde `noopener noreferrer`, mağaza/ürün linklerinde `sponsored nofollow`; SSR footer'da affiliate bilgilendirmesi
@@ -97,7 +97,7 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [x] **#90** "Fiyat ve stok değişebilir" notu + zaman damgası /fiyat sayfasında (bkz. #20) ve tüm SSR footer'larında
 - [ ] **#91** 30/90 gün fiyat grafiği + sparkline
 - [ ] **#92** Kart Net Fiyatı paneli
-- [ ] **#93** Toplam fiyat (ürün + kargo)
+- [~] **#93** Toplam fiyat (ürün + kargo) — sepet optimizasyonu ürün+tahmini kargo topluyordu; kargo kuralı bilinmeyen mağazalar için yanlış 'Kargo / Teslimat Ücretsiz' iddiası kaldırıldı (`shipping_known`), ücretler 'tahmini' etiketli · test: test_cart_optimization
 - [ ] **#94** Tarayıcı eklentisi (MV3)
 - [ ] **#95** Telegram bot modülü
 - [ ] **#96** Market sepeti tek/bölünmüş hesaplayıcı
@@ -116,6 +116,14 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 
 
 ## Ek bulgular (listede yoktu, düzeltildi)
+
+- Arama: ps5↔PlayStation 5, tv↔televizyon, laptop↔dizüstü/notebook, airfryer↔fritöz eşanlamlıları (`alias_augmented_title`); konsol aramasında aksesuar (kol, kılıf, stand…) eleme; ürün aramasında kitap/medya kalkanı (D&R kitabı "bebek bezi"/"kedi maması" sonucunda çıkıyordu) · test: test_matching_audit
+- Arama: marka kilitli seriler (AirPods, Apple Watch, Galaxy Buds/Watch) — taklit/"uyumlu" ürünler orijinal aramasında elenir ("Movenchy Airpods Tesna Pro 2") · test: test_matching_audit
+- Arama/UI: "Yenilenmiş" rozeti + yenilenmiş/outlet ürünler sıfır ürünlerin arkasına (istemci sıralaması da); telefon/laptop/konsolda yanıltıcı ₺/GB birim fiyatı ve "Birim Fiyat Riski" kaldırıldı (yalnız SSD/USB/hafıza kartı) · tarayıcıda doğrulandı
+- Önbellek: index ve statik HTML sayfalarına `Cache-Control: no-cache` (eski HTML eski ?v= JS'i günlerce yüklüyordu); asset sürümü + SW cache sürümü artırıldı
+- AdSense zamanlayıcısı: aynı lazy-load hatası (load olayı hiç gelmiyordu) düzeltildi
+- Katalog OCR: Replicate anahtarı yokken dönen "MOCK OCR ÇIKTISI / 24,90 TL" katalog fiyatına dönüşmez
+- Ölü kod: `_base_price` (sabit uydurma market fiyatları) silindi
 - **Uydurma fiyatlar:** canlı tarama boş dönünce `build_resilient_store_offers` tahmini taban fiyatla (iPhone→34.999 TL × mağaza çarpanı) sahte Trendyol/Hepsiburada/Amazon teklifleri üretip `verified` işaretliyor ve fiyat geçmişine yazıyordu. Kaldırıldı; `POPULAR_FALLBACKS` sabit sahte ürünleri silindi.
 - **Sahte görsel analiz:** API anahtarı yokken buzdolabı analizi her fotoğrafa aynı sabit sonucu dönüyordu; artık `VISION_MOCK=1` olmadan hata döner.
 - **Proxy kredisi koruması:** URL bazlı yanıt önbelleği, günlük kredi bütçesi (`PROXY_DAILY_CREDIT_BUDGET`, varsayılan 400), host devre kesici, eşzamanlı istek birleştirme (`app/scraping_proxy.py`).

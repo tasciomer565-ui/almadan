@@ -39,3 +39,12 @@ Koddan tek başına çözülemeyen işler. Her madde: neden + net adımlar.
 
 ### 9. Çerez onayı / CMP (#83)
 - Koda Google Consent Mode v2 ile çalışan hafif onay bandı eklendi (`public/static/consent.js`; varsayılan reddedildi, onaysız kişiselleştirilmemiş reklam). AB/İngiltere trafiğin varsa Google, sertifikalı bir CMP istiyor: AdSense → Gizlilik ve mesajlaşma → "Avrupa düzenlemeleri" mesajını açabilirsin (bu durumda bizim bant TR ziyaretçiler için kalır).
+
+### 10. Mağaza şube konumları (#56)
+Sepet optimizasyonundaki "mağazaya uzaklık" değerleri sabit tablo + hash ile uyduruluyordu; kaldırıldı. Gerçek mesafe için mağaza zincirlerinin şube koordinatları gerekiyor (resmi şube bulucu API'leri, açık veri ya da Google Places API — anahtar gerektirir). Veri gelince `app/shopping.py:get_store_distance` doldurulup 81 il/ilçe seçici eklenebilir.
+
+### 11. Kargo kuralları (#93)
+`app/shopping.py:SHIPPING_RULES` (ve app.js'teki kopyası) genel ücretsiz kargo eşikleri; mağazalar sık değiştiriyor. Arayüz artık bunları "tahmini" diye gösteriyor ama değerlerin mağaza sitelerinden periyodik kontrolü gerekiyor.
+
+### 12. Service worker değişikliği sonrası kontrol (#80)
+SW artık kök kapsamdan (`/sw.js`) kaydoluyor; daha önce hiç kaydolmuyordu. Deploy sonrası gerçek bir telefonda: siteyi aç → birkaç saniye bekle → uçak modunda yeniden aç (ana sayfa açılmalı); bildirim açılmışsa test bildirimi gönder.
