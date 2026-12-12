@@ -436,7 +436,7 @@ async def scan_worker(query: str, category: str, fallback: bool = False) -> list
                         # Format labels
                         labels = ["Stokta Yok"] if is_out_of_stock else (["Önerilen Alternatif"] if fallback else ["Önerilen"])
                         if fallback:
-                            labels.append("Lokal Fallback")
+                            labels.append("Benzer Ürün")
                             
                         aol_products.append({
                             "title": parsed.title,

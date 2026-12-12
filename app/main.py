@@ -525,6 +525,42 @@ async def not_found_handler(request: Request, exc: StarletteHTTPException):
     return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
 
 
+_SERVER_ERROR_HTML = _NOT_FOUND_HTML.replace("<p class=\"code\">404</p>", "<p class=\"code\">Geçici sorun</p>").replace(
+    "<h1>Bu sayfayı bulamadık.</h1>", "<h1>Şu an bu sayfayı hazırlayamadık.</h1>"
+).replace(
+    "Aradığın sayfa taşınmış veya kaldırılmış olabilir. Ana sayfadan fiyat karşılaştırmaya devam edebilirsin.",
+    "Birkaç saniye sonra sayfayı yenilemeyi dene. Sorun sürerse ana sayfadan aramaya devam edebilirsin.",
+).replace("<title>Sayfa Bulunamadı — Almadan</title>", "<title>Geçici Sorun — Almadan</title>")
+
+# Son N beklenmeyen hata (yalnız tip + yol + zaman; kişisel veri/sorgu
+# parametresi tutulmaz). /api/admin/health/errors ile izlenir (#78).
+_RECENT_ERRORS: list[dict] = []
+_RECENT_ERRORS_MAX = 50
+
+
+@app.exception_handler(Exception)
+async def unhandled_error_handler(request: Request, exc: Exception):
+    """Yakalanmamış hatalar kullanıcıya ham 500/stack trace yerine markalı bir
+    sayfa (HTML rotaları) veya kısa JSON (API) olarak döner; hata loglanır
+    (#33, #78). Hata gizlenmez: log + sayaç + 500 durum kodu korunur."""
+    import logging as _logging
+    import traceback as _tb
+
+    _logging.getLogger("almadan.errors").error(
+        "unhandled %s on %s %s\n%s", type(exc).__name__, request.method, request.url.path,
+        "".join(_tb.format_exception(type(exc), exc, exc.__traceback__))[-4000:],
+    )
+    _RECENT_ERRORS.append({
+        "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "path": request.url.path[:200], "method": request.method, "type": type(exc).__name__,
+    })
+    del _RECENT_ERRORS[:-_RECENT_ERRORS_MAX]
+    accepts_html = "text/html" in (request.headers.get("accept") or "")
+    if accepts_html and not any(request.url.path.startswith(p) for p in ("/api/", "/cron/", "/auth/", "/static/")):
+        return HTMLResponse(_SERVER_ERROR_HTML, status_code=500, headers={"Retry-After": "30"})
+    return JSONResponse(status_code=500, content={"detail": "Beklenmeyen bir hata oluştu, lütfen tekrar dene."})
+
+
 proxy_cache = {}
 MAX_CACHE_SIZE = 50
 
@@ -5398,6 +5434,12 @@ def admin_scraper_health(user=Depends(require_admin)):
     return {"scrapers": legacy, "circuit_breaker": snapshot(), "proxy": proxy_stats()}
 
 
+@app.get("/api/admin/health/errors")
+def admin_recent_errors(user=Depends(require_admin)):
+    """Son yakalanmamış hatalar (tip/yol/zaman) — izleme için (#78)."""
+    return {"count": len(_RECENT_ERRORS), "errors": list(reversed(_RECENT_ERRORS))}
+
+
 @app.get("/api/admin/deploy-info")
 def admin_deploy_info(user=Depends(require_admin)):
     """Vercel'in otomatik sağladığı env değişkenlerinden son deploy bilgisini döner."""
@@ -7392,7 +7434,12 @@ def store_page(slug: str):
             )
         campaigns_html = "".join(items)
     else:
-        campaigns_html = '<p class="bp-body">Şu anda listelenen aktif bir kampanya yok. Ana sayfadan arama yaparak güncel fiyatları karşılaştırabilirsin.</p>'
+        campaigns_html = (
+            f'<p class="bp-body">{name} için şu anda listelenen aktif bir kampanya yok. '
+            f'Yeni kampanya yayınlandığında bu sayfa otomatik güncellenir; o zamana kadar '
+            f'<a href="/ara?q={_html.escape(quote_plus(store["name"]))}">{name} ürünlerini</a> '
+            f'arayarak diğer mağazalarla fiyat karşılaştırabilirsin.</p>'
+        )
 
     # CTR icin: aktif kampanya varsa somut sayiyi ve aciliyeti baslikta
     # goster (orn. "3 Aktif Kampanya") -- "Kampanyalar" gibi jenerik
@@ -7518,7 +7565,7 @@ def store_page(slug: str):
     <title>{seo_title_escaped}</title>
     <meta name="description" content="{seo_desc_escaped}">
     <link rel="canonical" href="https://www.almadan.app/magaza/{slug}">
-    <meta name="robots" content="index, follow">
+    <meta name="robots" content="{"index, follow" if campaigns else "noindex, follow"}">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Almadan">
     <meta property="og:title" content="{seo_title_escaped}">
@@ -7551,7 +7598,7 @@ def store_page(slug: str):
 
     <section class="bp-hero">
       <div class="bp-hero-inner">
-        <p class="bp-eyebrow">{category.upper()}</p>
+        <p class="bp-eyebrow">{category_display_name_escaped}</p>
         <h1>{name} Kampanyaları ve Fiyat Karşılaştırma{verified_badge_html}</h1>
         <p class="bp-hero-copy">{description}</p>
         <a class="bp-cta" href="/"><i data-lucide="scan-search"></i> {name} Fiyatlarını Karşılaştır</a>
@@ -8833,6 +8880,10 @@ def _store_page_editorial_html(store: dict, campaigns: list[dict], category_disp
         )
 
     tips_html = "".join(f"<li>{_html.escape(t)}</li>" for t in _STORE_PAGE_GENERIC_TIPS)
+    if not active_count:
+        # Boş sayfada her mağazada aynı olan şablon ipuçları/SSS basılmaz
+        # (#35 -- ince/şablon içerik sinyali). Sayfa zaten noindex.
+        return ""
 
     faq_items = [
         (f"{name} kampanyaları ne sıklıkla güncelleniyor?",

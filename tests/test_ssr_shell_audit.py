@@ -52,3 +52,27 @@ def test_coupons_page_no_fake_code_and_real_names(monkeypatch):
     assert "ŞOK" in t
     assert "Güncellendi" not in t
     assert 'content="noindex, follow"' in t  # 3'ten az kampanya
+
+
+def test_empty_store_page_is_noindex_without_template_text(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+    monkeypatch.setattr(main, "supabase_enabled", lambda: False)
+    slug = main.DEFAULT_STORE_NEWSLETTERS[0]["slug"]
+    r = TestClient(main.app).get(f"/magaza/{slug}")
+    assert r.status_code == 200
+    assert 'content="noindex, follow"' in r.text
+    assert "Sıkça Sorulan Sorular" not in r.text
+    raw_cat = main.DEFAULT_STORE_NEWSLETTERS[0]["category"]
+    assert f'class="bp-eyebrow">{raw_cat.upper()}<' not in r.text  # ham slug değil Türkçe ad
+
+
+def test_sitemap_skips_empty_store_pages(monkeypatch):
+    import importlib, sys
+    sys.path.insert(0, "scripts")
+    gen = importlib.import_module("generate_sitemap")
+    monkeypatch.setattr(gen, "_stores_with_active_campaigns", lambda: {"bim"})
+    monkeypatch.setattr(gen, "_seo_price_slug_map", lambda: {})
+    xml = gen.build_sitemap()
+    assert "/magaza/bim<" in xml
+    assert xml.count("/magaza/") == 1
