@@ -585,7 +585,9 @@ def detect_query_category(query: str) -> str:
 # genelde teşhir/outlet ürünüdür, kabul edilebilir sinyal).
 _REFURB_PATTERNS = (
     "yenilenmis", "refurbished", "refurbish", "teshir", "outlet",
-    "2. el", "2.el", "ikinci el", "2 el",
+    "2. el", "2.el", "ikinci el", "2 el", "yenilio", "a kalite", "b kalite",
+    "c kalite", "a+ kalite", "kozmetik kusurlu", "kutusu hasarli",
+    "kutu hasarli", "renewed", "yenilendi",
 )
 
 
@@ -930,6 +932,7 @@ def has_age_group_conflict(query: str, title: str) -> bool:
 _HOLDER_SUFFIXES = ("lık", "lik", "luk", "lük", "lığı", "liği", "luğu", "lüğü")
 _HOLDER_WORDS = (
     "organizer", "organizeri", "organizatör", "düzenleyici", "duzenleyici",
+    "altlık", "altlığı", "altlik", "altligi",
     "standı", "standi", "askılık", "askilik", "sepeti", "rafı", "rafi",
 )
 
@@ -1221,6 +1224,12 @@ def is_logical_product(query: str, product_title: str) -> bool:
     has_accessory_query = any(t in query_lower for t in accessory_terms)
     if has_device_query and not has_accessory_query:
         if any(t in title_lower for t in device_terms) and any(t in title_lower for t in accessory_terms):
+            return False
+
+    # Balıkçılık yemleri "kaşık" adıyla satılıyor (Lüfer Kaşığı, Jig Kaşık).
+    fishing_terms = ("jig", "lüfer", "lufer", "olta", "rapala", "sahte yem", "suni yem", "spin ", "balıkçı", "balikci", "levrek")
+    if not any(t in query_lower for t in fishing_terms) and "balık" not in query_lower and "balik" not in query_lower:
+        if any(t in title_lower for t in fishing_terms):
             return False
 
     irrelevant_terms = [

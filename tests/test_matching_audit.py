@@ -90,3 +90,18 @@ def test_unit_price_fields_exposed():
     assert all(p.get("unit_label") == "₺/L" for p in out)
     six = next(p for p in out if "6x1" in p["title"])
     assert six["unit_price"] == pytest.approx(30.0)
+
+
+@pytest.mark.parametrize("query,title,ok", [
+    ("kaşık", "5gr Fladen Nidingen Lüfer Kaşığı F771", False),
+    ("kaşık", "Effe Psycho Sprat Jig Kaşık HG1875 - 60 GR", False),
+    ("kaşık", "Mien Akasya Kaşık Altlığı", False),
+    ("kaşık", "Karaca Flame Servis Kaşığı", True),
+])
+def test_live_kasik_noise(query, title, ok):
+    assert is_logical_product(query, title) is ok
+
+
+def test_yenilio_is_refurbished():
+    from app.comparator import is_refurbished_title
+    assert is_refurbished_title("iPhone 15 128GB MTP53TU/A - Yenilio B Kalite")
