@@ -77,7 +77,7 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [x] **#70** Kategori kilidi + negatif kelime motoru (20+ vaka) — Kategori kilidi + negatif kural motoru, 28 gerçek vaka testi
 - [x] **#71** Birim/paket normalizasyon motoru (unit_price/unit_label) — yıkama/rulo/yaprak/adet birimleri, ürünlerde `unit_price` + `unit_label` · testler
 - [ ] **#72** Mağaza bazlı timeout / aşamalı sonuç
-- [ ] **#73** /fiyat stale-while-revalidate
+- [x] **#73** /fiyat stale-while-revalidate — sunucu tarafı SWR zaten vardı (eski product_cache ile çiz + `_schedule_price_page_refresh`); HTTP başlığına `stale-while-revalidate=3600` eklendi; bilinmeyen/boş /fiyat sayfası çıplak `<h1>` yerine markalı 404 · test: test_price_page_cache_first
 - [x] **#74** Vision/arama rate-limit + kota — `/parse-url` (dış siteyi proxy kredisiyle çeker) 20/dk; `/api/ocr/receipt` (ücretli OCR) 10/dk + 60/gün, görsel ≤12 MB; `/api/vision/fridge|receipt` 10/dk IP + 30/gün kullanıcı (`_vision_quota`). Arama zaten 30/dk. Hepsi daha önce sınırsızdı · test: test_rate_limit_audit
 - [ ] **#75** Barkod OCR fallback
 - [~] **#76** WhatsApp vaadinin kontrolü — WhatsApp gönderimi `whatsapp_enabled()` + Meta onaylı şablon gerektiriyor, yoksa sessizce atlanıyor; ana sayfadaki koşulsuz 'WhatsApp'tan haber veririz' vaadi koşullu hale getirildi. Kanalın canlıda açık olup olmadığı `/api/admin/notification-channels` ile kontrol edilmeli (MANUAL_ACTIONS: WhatsApp Business)

@@ -182,3 +182,16 @@ def test_og_image_uses_cheapest_product_image_and_jsonld_availability():
 def test_og_image_falls_back_to_icon():
     resp, _, _ = _get((_products(), True, 0.2), _products())
     assert "static/icon-512.png" in resp.text
+
+
+def test_unknown_price_slug_returns_branded_404():
+    from fastapi.testclient import TestClient
+    from app import main
+    r = TestClient(main.app).get("/fiyat/bu-terim-kesinlikle-yok-xyz", headers={"host": "www.almadan.app"})
+    assert r.status_code == 404
+    assert "Bu sayfayı bulamadık" in r.text and "<title>" in r.text
+
+
+def test_price_page_cache_header_has_swr():
+    from app import main
+    assert "stale-while-revalidate" in main._PRICE_PAGE_CACHE_HEADERS["Cache-Control"]

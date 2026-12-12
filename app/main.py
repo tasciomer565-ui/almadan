@@ -9582,7 +9582,9 @@ def _related_price_terms_html(term: str, slug: str) -> str:
 _PRICE_PAGE_HTML_CACHE: dict[str, tuple[float, str]] = {}
 _PRICE_PAGE_HTML_TTL = 3600  # fiyatlar saatlik degisse de sayfa icin yeterince taze
 _PRICE_PAGE_HTML_CACHE_MAX = 2000  # ~50KB/sayfa -> en fazla ~100MB
-_PRICE_PAGE_CACHE_HEADERS = {"Cache-Control": "public, max-age=600"}
+# stale-while-revalidate: CDN/tarayıcı 10 dk sonra eski sayfayı hemen
+# gösterip arka planda tazeleyebilir (sunucu tarafı SWR'nin HTTP karşılığı, #73).
+_PRICE_PAGE_CACHE_HEADERS = {"Cache-Control": "public, max-age=600, stale-while-revalidate=3600"}
 # price_landing_page duz "def" (threadpool'da calisir): "async def" iken
 # icindeki senkron canli tarama (3-10s) event loop'u, yani TUM sunucuyu
 # kilitliyordu -- o sirada Googlebot'un robots.txt/sitemap istegi dahil
@@ -9718,10 +9720,7 @@ def price_landing_page(slug: str):
     slug_map = _seo_price_slug_map()
     term = slug_map.get(slug.lower())
     if not term:
-        return HTMLResponse(
-            "<h1>Sayfa bulunamadı</h1><p><a href=\"/\">Ana sayfaya dön</a></p>",
-            status_code=404,
-        )
+        return HTMLResponse(_NOT_FOUND_HTML, status_code=404)
 
     # Her istek uzak scraper'a canli tarama atiyordu (TTFB 3-10s, Googlebot
     # tarama butcesi + Core Web Vitals icin kotu). Render uzun omurlu surec
@@ -9775,10 +9774,7 @@ def price_landing_page(slug: str):
     # Kendi kendini temizleyen bir sistem: sadece gercekten envanteri olan
     # kombinasyonlar canli kalir.
     if len(products) < 2:
-        return HTMLResponse(
-            "<h1>Sayfa bulunamadı</h1><p><a href=\"/\">Ana sayfaya dön</a></p>",
-            status_code=404,
-        )
+        return HTMLResponse(_NOT_FOUND_HTML, status_code=404)
 
     title_term = _html.escape(tr_capitalize(_seo_display_term(term)))
 
