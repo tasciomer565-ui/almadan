@@ -279,3 +279,28 @@ def test_consumable_queries_exclude_apparatus(query, title, ok):
 def test_consumable_queries_exclude_toys(query, title, ok):
     from app.comparator import is_logical_product
     assert is_logical_product(query, title) is ok
+
+
+@pytest.mark.parametrize("query,title,ok", [
+    # Alt dize eşleşmesi doğru ürünleri eliyordu
+    ("elbise", "Askılı Saten Midi Elbise", True),
+    ("akıllı saat", "Xiaomi Akıllı Saat Silikon Kordonlu", True),
+    ("saklama kabı", "Kapaklı Saklama Kabı 3 lü", True),
+    ("bot", "Vidalı Topuklu Kadın Bot", True),
+    ("robot süpürge", "Roborock Kendi Kendini Temizleme Özellikli Robot Süpürge", True),
+    # Aksesuarlar yine elenir
+    ("iphone 15", "iPhone 15 Kılıf Şeffaf", False),
+    ("akıllı saat", "Akıllı Saat Kordonu 22mm", False),
+    ("iphone 15", "iPhone 15 Ekran Temizleme Seti", False),
+    # Parça/aksesuar (iyelik ekli)
+    ("camasir makinesi", "Enda Home Üst Dolaplı Çamaşır Makinesi Dolabı -Beyaz", False),
+    ("çamaşır makinesi dolabı", "Enda Home Çamaşır Makinesi Dolabı", True),
+    ("kablosuz kulaklik", "Polham Bluetooth Ses Alıcı TV İçin Kablosuz Kulaklık Adaptörü", False),
+    ("usb kablo", "Anker USB-C Kablosu 1 m", True),
+    ("süpürge", "Philips Süpürge Filtresi", False),
+    ("süpürge filtresi", "Philips Süpürge Filtresi", True),
+    ("diş fırçası", "Oral-B Diş Fırçası Yedek Başlığı 4 lü", False),
+])
+def test_accessory_terms_use_word_boundaries(query, title, ok):
+    from app.comparator import is_logical_product
+    assert is_logical_product(query, title) is ok

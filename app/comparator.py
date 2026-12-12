@@ -993,6 +993,36 @@ def _tr_noun_stems(word: str) -> set[str]:
     return {st for st in stems if len(st) >= 3}
 
 
+# "X'in Y'si" kalıbındaki parça/aksesuar kelimeleri (iyelik ekli): "Çamaşır
+# Makinesi Dolabı", "TV İçin Kablosuz Kulaklık Adaptörü", "Süpürge Filtresi".
+# Sorgu bu kelimeyi ya da kökünü (dolap, kablo, filtre…) içermiyorsa ürünün
+# kendisi değil parçası/aksesuarıdır.
+_PART_WORDS = (
+    "dolabı", "dolabi", "adaptörü", "adaptoru", "kılıfı", "kilifi", "kablosu",
+    "süngeri", "sungeri", "süngerleri", "pedi", "pedleri", "örtüsü", "ortusu",
+    "hortumu", "filtresi", "kapağı", "kapagi", "yedek", "aparatı", "aparati",
+    "başlığı", "basligi", "ucu", "uçları", "uclari", "torbası", "torbasi",
+)
+
+
+def is_part_or_accessory(query: str, title: str) -> bool:
+    q_tokens = re.findall(r"[a-zçğıöşü]+", _tr_lower(query))
+    t_tokens = set(re.findall(r"[a-zçğıöşü]+", _lower_variants(title)))
+    if not q_tokens:
+        return False
+    for pw in _PART_WORDS:
+        if pw not in t_tokens:
+            continue
+        # Sorgu bu parçayı istiyor mu? ("dolap" → "dolabı", "kablo" →
+        # "kablosu", "süpürge filtresi") -- ilk n-1 harf ortaklığı yeter.
+        if any(len(qt) >= 4 and pw.startswith(qt[: len(qt) - 1]) for qt in q_tokens):
+            continue
+        if pw in q_tokens:
+            continue
+        return True
+    return False
+
+
 def is_holder_or_organizer(query: str, title: str) -> bool:
     q_tokens = re.findall(r"[a-zçğıöşü]+", (query or "").lower())
     t_tokens = re.findall(r"[a-zçğıöşü]+", (title or "").lower())
@@ -1389,6 +1419,9 @@ def _normalize_tr_simple(text: str) -> str:
     return (text or "").translate(str.maketrans("şğıöüçŞĞİÖÜÇ", "sgioucsgiouc")).lower()
 
 
+_IRRELEVANT_TERM_PATTERNS: dict[str, "re.Pattern[str]"] = {}
+
+
 def is_logical_product(query: str, product_title: str) -> bool:
     if has_physical_conflict(query, product_title):
         return False
@@ -1405,6 +1438,8 @@ def is_logical_product(query: str, product_title: str) -> bool:
     if has_age_group_conflict(query, product_title):
         return False
     if is_holder_or_organizer(query, product_title):
+        return False
+    if is_part_or_accessory(query, product_title):
         return False
 
     query_lower = query.lower()
@@ -1491,7 +1526,8 @@ def is_logical_product(query: str, product_title: str) -> bool:
             return False
 
     irrelevant_terms = [
-        "bezi", "spreyi", "solüsyonu", "temizleme",
+        "bezi", "spreyi", "solüsyonu", "temizleme seti", "temizleme kiti",
+        "temizleme spreyi", "temizleme jeli", "temizleme köpüğü",
         "kılıfı", "kutusu", "kabı", "kılıf", "kapak",
         "ipi", "askı", "askısı", "zinciri", "aparat", "aparatı", "standı",
         "cam koruyucu", "ekran koruyucu", "kırılmaz cam",
@@ -1502,8 +1538,18 @@ def is_logical_product(query: str, product_title: str) -> bool:
         "taşıyıcı", "taşıyıcısı", "vantuz",
     ]
     
+    # Kelime sınırıyla: eskiden alt dize eşleşmesiydi -- "kapak" "kapaklı"
+    # (kapaklı saklama kabı/dolap), "askı" "askılı" (askılı elbise), "vida"
+    # "vidalı" (bot), "kordon" "kordonlu" (akıllı saat) içinde bulunup doğru
+    # ürünleri eliyordu.
+    title_words = _lower_variants(product_title)
+    query_words_lv = _lower_variants(query)
     for term in irrelevant_terms:
-        if term in title_lower and term not in query_lower:
+        pat = _IRRELEVANT_TERM_PATTERNS.get(term)
+        if pat is None:
+            pat = re.compile(r"(?<![\wçğıöşü])" + re.escape(term) + r"(?![\wçğıöşü])")
+            _IRRELEVANT_TERM_PATTERNS[term] = pat
+        if pat.search(title_words) and not pat.search(query_words_lv):
             return False
 
     if not has_meaningful_overlap(query, product_title):
