@@ -151,3 +151,47 @@ def test_rewritten_store_parsers(monkeypatch, fn, html, title_part, price):
     out = getattr(c, fn)("x")
     assert out and title_part in out[0]["title"] and out[0]["price"] == price
     assert "taksit" not in out[0]["title"]
+
+
+@pytest.mark.parametrize("query,title,ok", [
+    ("ps5", "Razer Kaira PS5 Kablosuz Oyuncu Kulaklığı", False),
+    ("ps5", "Invincible VS PS5 Oyun", False),
+    ("ps5", "Sony DualSense PS5 Mavi Oyun Kolu", False),
+    ("ps5", "PlayStation 5 Slim Standart Edition 1TB", True),
+    ("ps5", "PS5 Slim Digital 825 GB SSD Oyun Konsolu", True),
+    ("ps5 oyun kolu", "Sony DualSense PS5 Mavi Oyun Kolu", True),
+])
+def test_console_accessories_and_aliases(query, title, ok):
+    from app.comparator import is_logical_product
+    assert is_logical_product(query, title) is ok
+
+
+def _raw(rows):
+    return [{"title": t, "price": p, "source": s, "url": u or f"https://x.example/{i}"}
+            for i, (t, p, s, u) in enumerate(rows)]
+
+
+def test_ps5_and_playstation5_queries_match_each_other():
+    from app.comparator import postprocess_search_products as pp
+    rows = [("PlayStation 5 Slim Standart Edition 1TB", 53599, "n11", None),
+            ("PS5 Slim Digital 825 GB SSD Oyun Konsolu", 50440, "pazarama", None)]
+    for q in ("ps5", "playstation 5"):
+        assert len(pp(q, _raw(rows))) == 2, q
+
+
+def test_tv_alias_matches_televizyon():
+    from app.comparator import postprocess_search_products as pp
+    out = pp("samsung tv", _raw([("Samsung 55 inç 4K Smart Televizyon", 24999, "n11", None),
+                                 ("Samsung Galaxy Buds", 2999, "amazon", None)]))
+    assert [p["title"] for p in out] == ["Samsung 55 inç 4K Smart Televizyon"]
+
+
+def test_book_results_dropped_for_product_queries_but_kept_for_book_queries():
+    from app.comparator import postprocess_search_products as pp
+    rows = [("Kedi Beslenmesi ve Kedi Maması (Kedi Yemek Kitabı)", 154, "dr", "https://www.dr.com.tr/ekitap/kedi-x"),
+            ("Trendline Kuzu Etli Yetişkin Kedi Maması 1 kg", 137, "amazon", None),
+            ("Enjoy Tavuklu Yetişkin Kedi Maması 1 Kg", 211, "pazarama", None)]
+    titles = [p["title"] for p in pp("kedi maması", _raw(rows))]
+    assert not any("Kitabı" in t for t in titles) and len(titles) == 2
+    book_only = pp("kedi maması kitabı", _raw(rows[:1]))
+    assert len(book_only) == 1

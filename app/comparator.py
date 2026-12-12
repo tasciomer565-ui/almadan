@@ -1,6 +1,7 @@
 import urllib.parse
 import re
 import json
+import logging
 import requests
 def BeautifulSoup(markup, features="html.parser", **kwargs):
     from bs4 import BeautifulSoup as _BS
@@ -1112,10 +1113,16 @@ _GENERIC_DESCRIPTOR_TOKENS = {
 }
 
 
+# 2 harfli ama ürün türü belirten kelimeler ("samsung tv", "oyuncu pc").
+_SHORT_MEANINGFUL_TOKENS = {"tv", "pc"}
+
+
 def _meaningful_tokens(text: str) -> set[str]:
     norm = normalize_turkish(text or "")
     tokens = re.findall(r"[a-z0-9şğıöüç]+", norm)
-    return {t for t in tokens if len(t) >= 3 and t not in _IRRELEVANT_OVERLAP_STOPWORDS and not t.isdigit()}
+    return {t for t in tokens
+            if (len(t) >= 3 or t in _SHORT_MEANINGFUL_TOKENS)
+            and t not in _IRRELEVANT_OVERLAP_STOPWORDS and not t.isdigit()}
 
 
 def has_meaningful_overlap(query: str, title: str) -> bool:
@@ -1135,7 +1142,7 @@ def has_meaningful_overlap(query: str, title: str) -> bool:
     distinctive_tokens = q_tokens - _GENERIC_DESCRIPTOR_TOKENS
     check_tokens = distinctive_tokens if distinctive_tokens else q_tokens
 
-    title_tokens = _meaningful_tokens(title)
+    title_tokens = _meaningful_tokens(alias_augmented_title(title))
     for qt in check_tokens:
         if qt in title_tokens:
             return True
@@ -1168,6 +1175,32 @@ def _token_in_title(qt: str, title_tokens: set[str]) -> bool:
     return False
 
 
+# Aynı ürünün mağazalarda farklı adlarla yazılması: başlığa sorgu tarafının
+# kullandığı eş adı ekleyerek eşleşmeyi sağlar ("ps5" ↔ "PlayStation 5",
+# "tv" ↔ "Televizyon", "laptop" ↔ "Dizüstü Bilgisayar"). Yalnız eşleşme için
+# kullanılır, gösterilen başlık değişmez.
+_TITLE_ALIASES: list[tuple[re.Pattern, str]] = [
+    (re.compile(r"play\s?station\s?5|\bps\s5\b", re.I), "ps5"),
+    (re.compile(r"play\s?station\s?4|\bps\s4\b", re.I), "ps4"),
+    (re.compile(r"\bps5\b", re.I), "playstation 5"),
+    (re.compile(r"\bps4\b", re.I), "playstation 4"),
+    (re.compile(r"televizyon", re.I), "tv"),
+    (re.compile(r"(?<![\wçğıöşü])(smart\s)?tv(?![\wçğıöşü])", re.I), "televizyon"),
+    (re.compile(r"diz[uü]st[uü]|notebook", re.I), "laptop"),
+    (re.compile(r"\blaptop\b", re.I), "dizüstü bilgisayar notebook"),
+    (re.compile(r"fritöz|fritoz|fastfryer|air\s?fryer", re.I), "airfryer"),
+    (re.compile(r"\bairfryer\b", re.I), "fritöz"),
+    (re.compile(r"cep telefonu|akıllı telefon|akilli telefon|smartphone", re.I), "telefon"),
+    (re.compile(r"\bkulakl[ıi]k\b|earbuds|headphone|kulaküstü|kulak içi", re.I), "kulaklık"),
+]
+
+
+def alias_augmented_title(title: str) -> str:
+    t = title or ""
+    extra = [alias for pat, alias in _TITLE_ALIASES if pat.search(t)]
+    return f"{t} {' '.join(extra)}" if extra else t
+
+
 def query_token_coverage(query: str, title: str) -> float:
     """Sorgudaki ayirt edici kelimelerin basliktaki karsilanma orani (0..1).
 
@@ -1178,7 +1211,7 @@ def query_token_coverage(query: str, title: str) -> float:
         return 1.0
     distinctive = q_tokens - _GENERIC_DESCRIPTOR_TOKENS
     check = distinctive or q_tokens
-    title_tokens = _meaningful_tokens(title)
+    title_tokens = _meaningful_tokens(alias_augmented_title(title))
     hit = sum(1 for qt in check if _token_in_title(qt, title_tokens))
     return hit / len(check)
 
@@ -1253,6 +1286,13 @@ def is_secondary_item(query: str, title: str) -> bool:
     return False
 
 
+_CONSOLE_ACCESSORY_RE = re.compile(
+    r"(?<![\wçğıöşü])(oyun kolu|kolu|dualsense|dualshock|controller|gamepad|joystick|kulaklık|kulaklığı|"
+    r"kulaklik|kulakligi|headset|şarj istasyonu|sarj istasyonu|charging station|oyunu|oyun|oyun cd|game|"
+    r"direksiyon|stand|standı|kılıf|kılıfı|kapak|skin|sticker|çanta|çantası|kamera|remote|kumanda)(?![\wçğıöşü])"
+)
+
+
 def is_logical_product(query: str, product_title: str) -> bool:
     if has_physical_conflict(query, product_title):
         return False
@@ -1317,6 +1357,14 @@ def is_logical_product(query: str, product_title: str) -> bool:
     has_accessory_query = any(t in query_lower for t in accessory_terms)
     if has_device_query and not has_accessory_query:
         if any(t in title_lower for t in device_terms) and any(t in title_lower for t in accessory_terms):
+            return False
+
+    # Konsol aramasında ("ps5", "xbox series x") oyun, kol, kulaklık, şarj
+    # istasyonu gibi aksesuarlar konsolun önüne geçmesin. Sorgu bunlardan
+    # birini açıkça istiyorsa ("ps5 oyun kolu") filtre devreye girmez.
+    console_terms = ("ps5", "ps4", "playstation", "xbox", "nintendo switch", "switch oled", "steam deck")
+    if any(t in query_lower for t in console_terms) and not _CONSOLE_ACCESSORY_RE.search(query_lower):
+        if _CONSOLE_ACCESSORY_RE.search(title_lower) and "konsol" not in title_lower:
             return False
 
     # Balıkçılık yemleri "kaşık" adıyla satılıyor (Lüfer Kaşığı, Jig Kaşık).
@@ -4088,6 +4136,30 @@ OUTLIER_HIGH_FACTOR = 10.0
 OUTLIER_LOW_FACTOR = 0.10
 
 
+_MEDIA_STORES = {"kitapyurdu", "idefix", "bkmkitap", "kitapsepeti", "babil", "pandora"}
+_MEDIA_URL_RE = re.compile(r"/(?:e?kitap|muzik|film|dergi|e-kitap|sesli-kitap)(?:/|$)", re.I)
+_MEDIA_QUERY_RE = re.compile(
+    r"\b(kitap\w*|roman\w*|yazar\w*|e-?kitap|dergi\w*|ansiklopedi\w*|hikaye\w*|hikâye\w*|şiir\w*|siir\w*|isbn|"
+    r"yay[iı]n\w*|soru bankas\w*|deneme s[iı]nav\w*|s[oö]zl[uü]k\w*|atlas\w*|boyama|masal\w*|plak|albüm|album|dvd|blu-?ray|film)\b",
+    re.I,
+)
+
+
+def is_media_product(product: dict) -> bool:
+    """Kitap/e-kitap/müzik/film ürünü mü (mağaza veya URL yolundan)."""
+    src = str(product.get("source") or "").lower()
+    if src in _MEDIA_STORES:
+        return True
+    if (product.get("extra_info") or {}).get("media"):
+        return True
+    url = str(product.get("url") or "")
+    return bool(_MEDIA_URL_RE.search(urllib.parse.urlparse(url).path)) if url else False
+
+
+def query_wants_media(query: str) -> bool:
+    return bool(_MEDIA_QUERY_RE.search(query or ""))
+
+
 def reject_price_outliers(products: list[dict]) -> list[dict]:
     """Absürt veya grubun medyanından aşırı sapan fiyatları ayıklar.
 
@@ -4172,6 +4244,12 @@ def postprocess_search_products(query: str, all_products: list) -> list[dict]:
     # (orn. Evidea "1.019.991.799 TL") listeye, medyana ve JSON-LD'ye girmesin.
     all_products = reject_price_outliers(all_products)
 
+    # 4c. Kitap/medya kalkanı: "kedi maması" aramasında "Kedi Maması (Kedi
+    # Yemek Kitabı)" gibi kitap/e-kitap/film sonuçları çıkmasın. Sorgu kitap
+    # istemiyorsa ve kitap olmayan sonuç da varsa medya ürünleri atılır.
+    if not query_wants_media(query) and any(not is_media_product(p) for p in all_products):
+        all_products = [p for p in all_products if not is_media_product(p)]
+
     # 5. Filter out accessory/irrelevant products (like cloth, case, cables)
     filtered_products = [p for p in all_products if is_logical_product(corrected_query, p["title"])]
 
@@ -4179,10 +4257,17 @@ def postprocess_search_products(query: str, all_products: list) -> list[dict]:
     # kablo ve "gorunumlu" taklitleri elenir; "En Ucuz" etiketi bunlara dusmesin.
     # Hicbir urun uymazsa liste degismez (bkz. brands.filter_relevant_products).
     try:
-        from app.brands import filter_relevant_products
-        filtered_products = filter_relevant_products(corrected_query, filtered_products)
-    except Exception:
-        pass
+        from app.brands import is_specific_query, title_matches_query
+        # Eş adlarla zenginleştirilmiş başlık: "ps5" sorgusu "PlayStation 5"
+        # başlığını, "playstation 5" sorgusu "PS5" başlığını da kabul etsin.
+        _kept = [p for p in filtered_products
+                 if title_matches_query(corrected_query, alias_augmented_title(str(p.get("title") or "")))]
+        if _kept:
+            filtered_products = _kept
+        elif is_specific_query(corrected_query):
+            filtered_products = []
+    except Exception:  # noqa: BLE001 -- marka/model modülü hatası aramayı düşürmesin
+        logging.getLogger(__name__).warning("model/varyant filtresi atlandi", exc_info=True)
 
     # 6. Apply brand filter if specified in the query
     # 2026-06-12'den beri brand_filtered hesaplanip HIC kullanilmiyordu --
@@ -4198,13 +4283,14 @@ def postprocess_search_products(query: str, all_products: list) -> list[dict]:
     # eskiden bu kontrol tum listeye "en az bir eslesme var mi" seklinde
     # bakiyordu, listede bir-iki alakasiz urun (orn. "makarna" aramasinda
     # bir maskara) diger gercek eslesmeler yuzunden gozden kaciyordu.
-    query_words = [w.strip() for w in corrected_query.lower().split() if len(w.strip()) > 2]
+    query_words = [w.strip() for w in corrected_query.lower().split()
+                   if len(w.strip()) > 2 or w.strip() in _SHORT_MEANINGFUL_TOKENS]
     if query_words:
         # Ünsüz yumuşaması: "kaşık" kelimesi "Yemek Kaşığı"nda "kaşığ" olarak geçer.
         _qw_forms = [(w, _soften_tr(w)) for w in query_words]
         matching = [
             p for p in filtered_products
-            if any(w in p["title"].lower() or (sw and sw in p["title"].lower()) for w, sw in _qw_forms)
+            if any(w in (_mt := alias_augmented_title(p["title"]).lower()) or (sw and sw in _mt) for w, sw in _qw_forms)
         ]
         # Hicbiri eslesmiyorsa (bogus sorgu) tum listeyi degil, orijinali koru
         # -- eslesen varsa sadece eslesmeyenleri disarida birak.
