@@ -64,7 +64,9 @@ def test_fresh_cache_older_than_an_hour_shows_update_time_without_refresh():
 
 def test_stale_age_in_days():
     resp, _, _ = _get((_products(), False, 50.0), _products(), railway=_products())
-    assert "Fiyatlar 2 gün önce güncellendi" in resp.text
+    # 24 saatten eski veri belirgin uyarıyla gösterilir (audit #20).
+    assert "Bu fiyatlar 2 gün önce kontrol edildi" in resp.text
+    assert "bp-stale-warning" in resp.text
 
 
 def test_stale_refresh_without_railway_does_not_run_local_search():

@@ -7364,7 +7364,7 @@ def store_page(slug: str):
             title = _html.escape(c.get("title") or "Kampanya")
             desc = _html.escape(c.get("description") or "")
             catalog_url = _html.escape(c.get("catalog_url") or "")
-            link_html = f'<a href="{catalog_url}" rel="nofollow noopener" target="_blank">Kataloğu Gör</a>' if catalog_url else ""
+            link_html = f'<a href="{catalog_url}" rel="nofollow noopener noreferrer" target="_blank">Kataloğu Gör</a>' if catalog_url else ""
 
             valid_until_html = ""
             raw_until = c.get("valid_until")
@@ -7541,13 +7541,13 @@ def store_page(slug: str):
   <body>
     {_SITE_HEADER_HTML}
 
-    <div class="bp-breadcrumbs" style="padding: 16px 5vw 0; max-width: 820px; margin: 0 auto; font-size: 13.5px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+    <nav aria-label="Sayfa konumu" class="bp-breadcrumbs" style="padding: 16px 5vw 0; max-width: 820px; margin: 0 auto; font-size: 13.5px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
       <a href="/" style="text-decoration: none; color: var(--green); font-weight: 600;">Ana Sayfa</a>
-      <span style="color: var(--border);">/</span>
+       <span aria-hidden="true" style="color: var(--border);">/</span> 
       <a href="/kategori/{category_url_slug}" style="text-decoration: none; color: var(--green); font-weight: 600;">{category_display_name_escaped}</a>
-      <span style="color: var(--border);">/</span>
+       <span aria-hidden="true" style="color: var(--border);">/</span> 
       <span style="color: var(--ink-2); font-weight: 500;">{name}</span>
-    </div>
+    </nav>
 
     <section class="bp-hero">
       <div class="bp-hero-inner">
@@ -7917,22 +7917,22 @@ def catalog_page(store: str):
   <body>
     {_SITE_HEADER_HTML}
 
-    <div class="bp-breadcrumbs" style="padding: 16px 5vw 0; max-width: 820px; margin: 0 auto; font-size: 13.5px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+    <nav aria-label="Sayfa konumu" class="bp-breadcrumbs" style="padding: 16px 5vw 0; max-width: 820px; margin: 0 auto; font-size: 13.5px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
       <a href="/" style="text-decoration: none; color: var(--green); font-weight: 600;">Ana Sayfa</a>
-      <span style="color: var(--border);">/</span>
+       <span aria-hidden="true" style="color: var(--border);">/</span> 
       <a href="/kategori/{category_url_slug}" style="text-decoration: none; color: var(--green); font-weight: 600;">{category_display_name_escaped}</a>
-      <span style="color: var(--border);">/</span>
+       <span aria-hidden="true" style="color: var(--border);">/</span> 
       <a href="/magaza/{store}" style="text-decoration: none; color: var(--green); font-weight: 600;">{store_name_escaped}</a>
-      <span style="color: var(--border);">/</span>
+       <span aria-hidden="true" style="color: var(--border);">/</span> 
       <span style="color: var(--ink-2); font-weight: 500;">Aktüel</span>
-    </div>
+    </nav>
 
     <section class="bp-hero">
       <div class="bp-hero-inner">
         <p class="bp-eyebrow">BU HAFTA AKTÜEL</p>
         <h1>{title}</h1>
         <p class="bp-hero-copy">Son tarama: {checked_at}</p>
-        {f'<a class="bp-cta" href="{source_url}" rel="nofollow noopener" target="_blank"><i data-lucide="external-link"></i> Resmî Kaynağı Gör</a>' if source_url else ""}
+        {f'<a class="bp-cta" href="{source_url}" rel="nofollow noopener noreferrer" target="_blank"><i data-lucide="external-link"></i> Resmî Kaynağı Gör</a>' if source_url else ""}
       </div>
     </section>
 
@@ -8129,11 +8129,11 @@ def category_page(category: str):
   <body>
     {_SITE_HEADER_HTML}
 
-    <div class="bp-breadcrumbs" style="padding: 16px 5vw 0; max-width: 820px; margin: 0 auto; font-size: 13.5px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+    <nav aria-label="Sayfa konumu" class="bp-breadcrumbs" style="padding: 16px 5vw 0; max-width: 820px; margin: 0 auto; font-size: 13.5px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
       <a href="/" style="text-decoration: none; color: var(--green); font-weight: 600;">Ana Sayfa</a>
-      <span style="color: var(--border);">/</span>
+       <span aria-hidden="true" style="color: var(--border);">/</span> 
       <span style="color: var(--ink-2); font-weight: 500;">{display_name}</span>
-    </div>
+    </nav>
 
     <section class="bp-hero">
       <div class="bp-hero-inner">
@@ -8838,7 +8838,7 @@ def _store_page_editorial_html(store: dict, campaigns: list[dict], category_disp
         (f"{name} kampanyaları ne sıklıkla güncelleniyor?",
          f"{name} kampanyalarını düzenli aralıklarla takip ediyoruz; süresi dolan kampanyalar otomatik olarak kaldırılır, yenileri eklendikçe bu sayfaya yansır."),
         (f"{name} en ucuz fiyatı Almadan'da mı bulunur?",
-         f"Almadan {name} dahil 100'den fazla mağazanın fiyatlarını karşılaştırır; en ucuz fiyatı görmek için ana sayfadan ürün linkini veya adını arayabilirsin."),
+         f"Almadan {name} dahil onlarca mağazanın fiyatlarını karşılaştırır; en ucuz fiyatı görmek için ana sayfadan ürün linkini veya adını arayabilirsin."),
         (f"{name} hangi kategoride yer alıyor?",
          f"{name}, Almadan'da {_html.escape(category_display_name)} kategorisinde listelenir."),
     ]
@@ -8947,7 +8947,7 @@ def _price_page_insights(term: str, products: list[dict]) -> dict:
     if not priced:
         return {}
     name = _seo_display_term(term)
-    title = name.capitalize()
+    title = tr_capitalize(name)
     prices = [p["price"] for p in priced]
     n = len(prices)
     median = prices[n // 2] if n % 2 else (prices[n // 2 - 1] + prices[n // 2]) / 2
@@ -9102,6 +9102,19 @@ _SEO_COMPOUND_HEADS = {"makinesi", "seti", "takimi"}
 _SEO_NOUN_ALIASES = {"home": "english home", "coco": "madame coco"}
 
 
+def tr_capitalize(text: str) -> str:
+    """Türkçe uyumlu ilk harf büyütme: 'içecek' → 'İçecek', 'iphone 15' → 'iPhone 15'."""
+    t = (text or "").strip()
+    if not t:
+        return t
+    low = t.lower()
+    for brand, proper in (("iphone", "iPhone"), ("ipad", "iPad"), ("imac", "iMac"), ("airpods", "AirPods"), ("macbook", "MacBook")):
+        if low.startswith(brand):
+            return proper + t[len(brand):]
+    first = "İ" if t[0] == "i" else ("I" if t[0] == "ı" else t[0].upper())
+    return first + t[1:]
+
+
 def _seo_display_term(term: str) -> str:
     """Terim listesinde ayni kelime bazen ASCII ("supurge"), bazen Turkce
     ("süpürge") geciyor. Link metni/baslik icin Turkce karakterli yazimi
@@ -9118,6 +9131,25 @@ def _seo_display_term(term: str) -> str:
             "sapka": "şapka", "sort": "şort", "buzdolabi": "buzdolabı", "kitaplik": "kitaplık",
             "cerceve": "çerçeve", "duduklu": "düdüklü", "carsaf": "çarşaf", "firin": "fırın",
             "kasik": "kaşık", "dus": "duş", "utu": "ütü", "koctas": "koçtaş", "schafer": "schafer",
+            "tisort": "tişört", "gomlek": "gömlek", "esofman": "eşofman", "ayakkabi": "ayakkabı",
+            "kadin": "kadın", "canta": "çanta", "kulaklik": "kulaklık", "supurge": "süpürge",
+            "sut": "süt", "yag": "yağ", "seker": "şeker", "cikolata": "çikolata", "pirinc": "pirinç",
+            "kiz": "kız", "cocuk": "çocuk", "bebek": "bebek", "mutfak": "mutfak", "tencere": "tencere",
+            "ogrenci": "öğrenci", "sac": "saç", "dis": "diş", "macunu": "macunu", "sampuan": "şampuan",
+            "kopek": "köpek", "mamasi": "maması", "kedi": "kedi", "televizyon": "televizyon",
+            "bilgisayar": "bilgisayar", "dizustu": "dizüstü", "akilli": "akıllı", "saat": "saat",
+            "isitici": "ısıtıcı", "isiticisi": "ısıtıcısı", "kahvesi": "kahvesi", "turk": "Türk",
+            "deterjani": "deterjanı", "yumusatici": "yumuşatıcı", "mendil": "mendil", "islak": "ıslak",
+            "tuvalet": "tuvalet", "kagidi": "kağıdı", "pecete": "peçete", "sabun": "sabun",
+            "gunes": "güneş", "gozlugu": "gözlüğü", "kol": "kol", "saati": "saati", "nevresim": "nevresim",
+            "takimi": "takımı", "yatak": "yatak", "yorgan": "yorgan", "havlu": "havlu", "bornoz": "bornoz",
+            "kupe": "küpe", "kolye": "kolye", "yuzuk": "yüzük", "bilezik": "bilezik", "cuzdani": "cüzdanı",
+            "kemer": "kemer", "atki": "atkı", "bere": "bere", "eldiven": "eldiven", "mont": "mont",
+            "ceket": "ceket", "kaban": "kaban", "yelek": "yelek", "sweatshirt": "sweatshirt",
+            "uzun": "uzun", "kisa": "kısa", "kollu": "kollu", "yakali": "yakalı", "orgu": "örgü",
+            "kirmizi": "kırmızı", "sari": "sarı", "yesil": "yeşil", "gumus": "gümüş", "altin": "altın",
+            "bordo": "bordo", "lacivert": "lacivert", "turuncu": "turuncu", "kahverengi": "kahverengi",
+            "beyaz": "beyaz", "siyah": "siyah", "pembe": "pembe", "mor": "mor", "gri": "gri", "bej": "bej",
         }
         for t in _seo_price_slug_map().values():
             for w in t.lower().split():
@@ -9217,9 +9249,9 @@ def _price_cluster_html(term: str, slug: str) -> str:
     parent, children = _price_cluster(term, slug)
     slug_map = _seo_price_slug_map()
     if children:
-        noun_title = _seo_display_term(term).capitalize()
+        noun_title = tr_capitalize(_seo_display_term(term))
         links = " · ".join(
-            f'<a href="/fiyat/{_html.escape(c)}">{_html.escape(_seo_display_term(slug_map[c]).capitalize())}</a>'
+            f'<a href="/fiyat/{_html.escape(c)}">{_html.escape(tr_capitalize(_seo_display_term(slug_map[c])))}</a>'
             for c in children[:80]
         )
         return (
@@ -9228,7 +9260,7 @@ def _price_cluster_html(term: str, slug: str) -> str:
             f'<p style="line-height:2;">{links}</p>'
         )
     if parent:
-        parent_title = _seo_display_term(slug_map[parent]).capitalize()
+        parent_title = tr_capitalize(_seo_display_term(slug_map[parent]))
         return (
             f'<p style="margin-top:24px;"><a class="bp-cta" href="/fiyat/{_html.escape(parent)}">'
             f'<i data-lucide="layers"></i> Tüm {_html.escape(parent_title)} Fiyatları</a></p>'
@@ -9256,18 +9288,25 @@ def _related_price_terms_html(term: str, slug: str) -> str:
 
     slug_map = _seo_price_slug_map()
     indexable = _indexable_price_slugs()
+    # Kalitesi bilinmeyen (sitemap'te olmayan) kombinasyonlara asla link
+    # verme: "Gümüş jeans", "Mor kaşık" gibi üretilmiş ama gerçek ürünü
+    # olmayan aramalar çıkıyordu (#39).
+    if not indexable:
+        return ""
     boost = _seo_boost_rank()
     noun = _seo_noun_key(term)
     modifiers = set(term.lower().translate(_SEO_TR_TO_ASCII).split()) - set(noun.split())
     scored: list[tuple[int, int, str, str, str]] = []
     for other_slug, other_term in slug_map.items():
-        if other_slug == slug or (indexable and other_slug not in indexable):
+        if other_slug == slug or other_slug not in indexable:
             continue
         other_noun = _seo_noun_key(other_term)
         other_mods = set(other_term.lower().translate(_SEO_TR_TO_ASCII).split()) - set(other_noun.split())
-        score = (3 if other_noun == noun else 0) + len(modifiers & other_mods)
-        if not score:
+        # Yalnızca aynı ürün türü (ör. kaşık ↔ tatlı kaşığı): sadece renk/
+        # cinsiyet paylaşan farklı ürünler (mor elbise → mor kaşık) bağlanmaz.
+        if other_noun != noun:
             continue
+        score = 3 + len(modifiers & other_mods)
         shuffle = _hashlib.md5(f"{slug}:{other_slug}".encode()).hexdigest()
         scored.append((score, boost.get(other_slug, len(boost)), shuffle, other_slug, other_term))
     if not scored:
@@ -9277,7 +9316,7 @@ def _related_price_terms_html(term: str, slug: str) -> str:
     top = [(None, s, t) for _, _, _, s, t in scored[:8]]
     items = "".join(
         f'<a class="bp-feature" href="/fiyat/{_html.escape(s)}">'
-        f'<h3>{_html.escape(_seo_display_term(t).capitalize())}</h3><p>Fiyatları Karşılaştır</p></a>'
+        f'<h3>{_html.escape(tr_capitalize(_seo_display_term(t)))}</h3><p>Fiyatları Karşılaştır</p></a>'
         for _, s, t in top
     )
     return f"""
@@ -9487,7 +9526,7 @@ def price_landing_page(slug: str):
             status_code=404,
         )
 
-    title_term = _html.escape(_seo_display_term(term).capitalize())
+    title_term = _html.escape(tr_capitalize(_seo_display_term(term)))
 
     # Fiyat gecmisi (varsa) icin yerel db'den once tek seferde bak --
     # her urun icin ayri sorgu yerine source::title -> history sozlugu.
@@ -9512,7 +9551,7 @@ def price_landing_page(slug: str):
             f'<div class="bp-feature"><h3>{p_title}</h3>'
             f'<p>{_tr_price(price)} ₺ — {source}</p>'
             f'{history_svg}'
-            f'<a href="{url}" rel="nofollow noopener" target="_blank">Ürüne Git</a></div>'
+            f'<a href="{url}" rel="nofollow noopener noreferrer" target="_blank">Ürüne Git</a></div>'
         )
     products_html = "".join(rows)
     editorial_html = _price_page_editorial_html(term, products)
@@ -9520,7 +9559,7 @@ def price_landing_page(slug: str):
     cluster_html = _price_cluster_html(term, slug)
     cluster_parent, _cluster_children = _price_cluster(term, slug)
     cluster_parent_title = (
-        _html.escape(_seo_display_term(_seo_price_slug_map()[cluster_parent]).capitalize())
+        _html.escape(tr_capitalize(_seo_display_term(_seo_price_slug_map()[cluster_parent])))
         if cluster_parent else ""
     )
     cheapest = min((p.get("price") or 0 for p in products if p.get("price")), default=0)
@@ -9563,12 +9602,35 @@ def price_landing_page(slug: str):
     intro_escaped = _html.escape(intro)
     # Fiyatlarin ne zaman guncellendigini durustce goster (cache 48 saate
     # kadar taze sayilabiliyor). Sure dolmussa arka planda tazeleniyor.
-    freshness_html = (
-        f'<p class="bp-hero-copy" style="font-size:13px;opacity:.75;margin-top:-6px;">'
-        f'Fiyatlar {_html.escape(updated_age)} önce güncellendi'
-        f'{", yenileniyor" if stale_age else ""}.</p>'
-        if updated_age else ""
-    )
+    def _age_is_old(age: str | None) -> bool:
+        if not age:
+            return False
+        if "gün" in age:
+            return True
+        try:
+            return int(age.split()[0]) >= 24
+        except (ValueError, IndexError):
+            return False
+
+    if updated_age and _age_is_old(updated_age):
+        # 24 saatten eski veri belirgin uyarıyla gösterilir (#20, #90).
+        freshness_html = (
+            f'<p class="bp-hero-copy bp-stale-warning" role="status" style="font-size:13px;margin-top:-6px;'
+            f'background:rgba(255,196,0,.14);border:1px solid rgba(255,196,0,.45);border-radius:10px;padding:8px 12px;">'
+            f'⚠️ Bu fiyatlar {_html.escape(updated_age)} önce kontrol edildi{", şu an yenileniyor" if stale_age else ""}. '
+            f'Mağazadaki güncel fiyat farklı olabilir.</p>'
+        )
+    elif updated_age:
+        freshness_html = (
+            f'<p class="bp-hero-copy" style="font-size:13px;opacity:.75;margin-top:-6px;">'
+            f'Fiyatlar {_html.escape(updated_age)} önce güncellendi'
+            f'{", yenileniyor" if stale_age else ""}. Fiyat ve stok mağazada anlık değişebilir.</p>'
+        )
+    else:
+        freshness_html = (
+            '<p class="bp-hero-copy" style="font-size:13px;opacity:.75;margin-top:-6px;">'
+            'Fiyatlar az önce mağazalardan kontrol edildi. Fiyat ve stok mağazada anlık değişebilir.</p>'
+        )
 
     # Baslikta somut sayi + fiyat CTR'yi artiriyor. Ama "1 Magaza" bir
     # karsilastirma sitesi icin ters sinyal (GSC: sony-hoparlor, vestel-
@@ -9726,14 +9788,14 @@ def price_landing_page(slug: str):
   <body>
     {_SITE_HEADER_HTML}
 
-    <div class="bp-breadcrumbs" style="padding: 16px 5vw 0; max-width: 820px; margin: 0 auto; font-size: 13.5px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+    <nav aria-label="Sayfa konumu" class="bp-breadcrumbs" style="padding: 16px 5vw 0; max-width: 820px; margin: 0 auto; font-size: 13.5px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
       <a href="/" style="text-decoration: none; color: var(--green); font-weight: 600;">Ana Sayfa</a>
-      <span style="color: var(--border);">/</span>
+       <span aria-hidden="true" style="color: var(--border);">/</span> 
       <a href="/fiyat-rehberi" style="text-decoration: none; color: var(--green); font-weight: 600;">Fiyat Rehberi</a>
-      <span style="color: var(--border);">/</span>
-      {f'<a href="/fiyat/{cluster_parent}" style="text-decoration: none; color: var(--green); font-weight: 600;">{cluster_parent_title} Fiyatları</a><span style="color: var(--border);">/</span>' if cluster_parent else ''}
+       <span aria-hidden="true" style="color: var(--border);">/</span> 
+      {f'<a href="/fiyat/{cluster_parent}" style="text-decoration: none; color: var(--green); font-weight: 600;">{cluster_parent_title} Fiyatları</a> <span aria-hidden="true" style="color: var(--border);">/</span> ' if cluster_parent else ''}
       <span style="color: var(--ink-2); font-weight: 500;">{title_term} Fiyatları</span>
-    </div>
+    </nav>
 
     <section class="bp-hero">
       <div class="bp-hero-inner">
@@ -9913,7 +9975,7 @@ def _price_directory_html() -> str:
         return ""
 
     def _link(s: str) -> str:
-        return f'<a href="/fiyat/{_html.escape(s)}">{_html.escape(_seo_display_term(slug_map[s]).capitalize())}</a>'
+        return f'<a href="/fiyat/{_html.escape(s)}">{_html.escape(tr_capitalize(_seo_display_term(slug_map[s])))}</a>'
 
     boost = _seo_boost_rank()
     popular = sorted((s for s in slugs if s in boost), key=boost.get)[:30]
@@ -9921,7 +9983,7 @@ def _price_directory_html() -> str:
         '<h2 style="margin-top:32px;"><i data-lucide="trending-up"></i> Popüler Karşılaştırmalar</h2>'
         '<div class="bp-feature-grid">'
         + "".join(
-            f'<a class="bp-feature" href="/fiyat/{_html.escape(s)}"><h3>{_html.escape(_seo_display_term(slug_map[s]).capitalize())}</h3>'
+            f'<a class="bp-feature" href="/fiyat/{_html.escape(s)}"><h3>{_html.escape(tr_capitalize(_seo_display_term(slug_map[s])))}</h3>'
             f'<p>Fiyatları Karşılaştır</p></a>'
             for s in popular[:12]
         )
@@ -9935,7 +9997,7 @@ def _price_directory_html() -> str:
     multi = sorted(((n, ss) for n, ss in groups.items() if len(ss) >= 2), key=lambda x: (-len(x[1]), x[0]))
     singles = sorted(s for ss in groups.values() if len(ss) == 1 for s in ss)
     sections = "".join(
-        f'<h3 style="margin:20px 0 6px;">{_html.escape(_seo_display_term(noun).capitalize())} fiyatları ({len(ss)})</h3>'
+        f'<h3 style="margin:20px 0 6px;">{_html.escape(tr_capitalize(_seo_display_term(noun)))} fiyatları ({len(ss)})</h3>'
         f'<p style="line-height:2;margin:0;">{" · ".join(_link(s) for s in sorted(ss))}</p>'
         for noun, ss in multi
     )

@@ -717,7 +717,7 @@ async function loadLatestCampaigns() {
         const url = c.catalog_url ? escapeHtml(addAffiliateTag(c.catalog_url, c.store_slug)) : "";
         const brand = getStoreBrand(c.store_slug);
         return `
-          <a href="${url || "#"}" target="_blank" rel="noopener" class="campaign-vitrin-card">
+          <a href="${url || "#"}" target="_blank" rel="nofollow noopener noreferrer" class="campaign-vitrin-card">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
               <div style="display:flex;align-items:center;gap:9px;">
                 <div style="width:32px;height:32px;border-radius:9px;background:${brand.bg};color:${brand.color};display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;flex-shrink:0;box-shadow:0 2px 6px rgba(0,0,0,0.08);">${storeName.charAt(0).toUpperCase()}</div>
@@ -760,7 +760,7 @@ async function loadEditorialPicks() {
         const searchQuery = p.search_query || p.title || "";
         const brand = getStoreBrand(p.source);
         return `
-          <a href="${url}" ${p.search_query ? `onclick="event.preventDefault(); triggerSuggestionSearch(${inlineJsArg(searchQuery)});"` : `target="_blank" rel="noopener sponsored"`}
+          <a href="${url}" ${p.search_query ? `onclick="event.preventDefault(); triggerSuggestionSearch(${inlineJsArg(searchQuery)});"` : `target="_blank" rel="sponsored nofollow noopener noreferrer"`}
              class="editorial-pick-card">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
               <div style="display:flex;align-items:center;gap:8px;">
@@ -2999,7 +2999,7 @@ function showSearchResults(response) {
             : `<strong style="font-size: 17px; font-weight: 800; color: ${isCheapestNode ? 'var(--green)' : 'var(--ink)'};" class="price-display-strong">${currency.format(item.price)}</strong>`;
 
           const storeLinkHtml = !isOutOfStock && item.url
-            ? `<a href="${escapeHtml(addAffiliateTag(item.url, item.source))}" target="_blank" rel="noopener noreferrer sponsored"
+            ? `<a href="${escapeHtml(addAffiliateTag(item.url, item.source))}" target="_blank" rel="sponsored nofollow noopener noreferrer"
                  class="secondary-button" style="padding: 7px 13px; font-size: 11.5px; font-weight: 700; height: auto; width: auto; border-radius: 8px; display: inline-flex; align-items: center; text-decoration: none;"
                  onclick="event.stopPropagation(); addToRecentlyViewed(state.searchResults[${index}]);">
                  <i data-lucide="external-link" style="width:12px; height:12px; margin-right:4px;"></i> Mağazaya Git
@@ -3615,7 +3615,7 @@ function showParsedProduct(parsed) {
       <p class="dialog-error" id="trackProductError" hidden></p>
       <div class="dialog-actions" style="display:flex; flex-direction:column; gap:8px;">
         ${parsed.canonical_url ? `
-        <a class="primary-button" style="width:100%; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; gap:8px;" href="${escapeHtml(parsed.canonical_url)}" target="_blank" rel="noopener sponsored" onclick="trackStoreVisit(state.parsedProduct)">
+        <a class="primary-button" style="width:100%; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; gap:8px;" href="${escapeHtml(parsed.canonical_url)}" target="_blank" rel="sponsored nofollow noopener noreferrer" onclick="trackStoreVisit(state.parsedProduct)">
           <i data-lucide="external-link" style="width:16px;height:16px;"></i>
           Mağazaya Git
         </a>
@@ -3705,7 +3705,7 @@ async function findAlternativeSellers(parsed) {
         container.innerHTML = `
           <p style="font-size:12px; color:#a0aab0; margin:0 0 8px; text-align:center;">Otomatik eşleşme bulunamadı — bu mağazalarda arayabilirsin:</p>
           <div style="display:flex; flex-wrap:wrap; gap:6px; justify-content:center;">
-            ${links.map(l => `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" style="font-size:12px; padding:6px 10px; border:1px solid var(--border); border-radius:8px; text-decoration:none; color:var(--ink); font-weight:600;">🔎 ${escapeHtml(l.label)}</a>`).join("")}
+            ${links.map(l => `<a href="${escapeHtml(l.url)}" target="_blank" rel="nofollow noopener noreferrer" style="font-size:12px; padding:6px 10px; border:1px solid var(--border); border-radius:8px; text-decoration:none; color:var(--ink); font-weight:600;">🔎 ${escapeHtml(l.label)}</a>`).join("")}
           </div>`;
       } else {
         container.innerHTML = `<p style="font-size:12px; color:#a0aab0; margin:0; text-align:center;">Alternatif satıcı bulunamadı.</p>`;
@@ -7733,7 +7733,7 @@ async function showSellerSelectionDialog(parsed) {
       const linksHtml = links.length ? `
         <p style="font-size:13px; color:var(--ink-2); margin:16px 0 10px; text-align:left;">Bu mağazalarda kendin aramaya devam edebilirsin:</p>
         <div style="display:flex; flex-direction:column; gap:8px;">
-          ${links.map(l => `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" style="display:flex; justify-content:space-between; align-items:center; padding:11px 14px; border:1.5px solid var(--border); border-radius:10px; text-decoration:none; color:var(--ink); font-weight:600; font-size:14px;"><span>🔎 ${escapeHtml(l.label)}</span><span style="color:#287a50;">→</span></a>`).join("")}
+          ${links.map(l => `<a href="${escapeHtml(l.url)}" target="_blank" rel="nofollow noopener noreferrer" style="display:flex; justify-content:space-between; align-items:center; padding:11px 14px; border:1.5px solid var(--border); border-radius:10px; text-decoration:none; color:var(--ink); font-weight:600; font-size:14px;"><span>🔎 ${escapeHtml(l.label)}</span><span style="color:#287a50;">→</span></a>`).join("")}
         </div>` : "";
       content.innerHTML = `
         <div style="text-align:center; padding: 24px 20px;">
@@ -7779,7 +7779,7 @@ async function showSellerSelectionDialog(parsed) {
       listHtml += `
         <p style="font-size:13px; color:var(--ink-2); margin:16px 0 10px;">Bu mağazalarda kendin aramaya devam edebilirsin:</p>
         <div style="display:flex; flex-direction:column; gap:8px;">
-          ${fallbackLinks.map(l => `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" style="display:flex; justify-content:space-between; align-items:center; padding:11px 14px; border:1.5px solid var(--border); border-radius:10px; text-decoration:none; color:var(--ink); font-weight:600; font-size:14px;"><span>🔎 ${escapeHtml(l.label)}</span><span style="color:#287a50;">→</span></a>`).join("")}
+          ${fallbackLinks.map(l => `<a href="${escapeHtml(l.url)}" target="_blank" rel="nofollow noopener noreferrer" style="display:flex; justify-content:space-between; align-items:center; padding:11px 14px; border:1.5px solid var(--border); border-radius:10px; text-decoration:none; color:var(--ink); font-weight:600; font-size:14px;"><span>🔎 ${escapeHtml(l.label)}</span><span style="color:#287a50;">→</span></a>`).join("")}
         </div>`;
     }
     content.innerHTML = listHtml;
