@@ -1610,7 +1610,11 @@ def home(request: Request) -> Response:
     # doğru değil, bu yüzden index.html için de aynı yolu kullanıyoruz.
     index_file = STATIC_DIR / "index.html"
     if index_file.is_file():
-        return FileResponse(index_file, media_type="text/html; charset=utf-8")
+        # no-cache: tarayıcı her seferinde ETag ile doğrular (304 ucuz); aksi
+        # halde sezgisel önbellek eski HTML'i -- ve onun eski ?v= JS/CSS
+        # sürümünü -- günlerce kullanabiliyordu.
+        return FileResponse(index_file, media_type="text/html; charset=utf-8",
+                            headers={"Cache-Control": "no-cache"})
     return HTMLResponse("<h1>Almadan</h1><p>Ana sayfa şu anda yüklenemiyor.</p>", status_code=503)
 
 
@@ -1856,7 +1860,8 @@ def admin_list_store_suggestions(request: Request) -> dict:
 def static_page(request: Request) -> Response:
     page_file = STATIC_DIR / f"{request.url.path.strip('/')}.html"
     if page_file.is_file():
-        return FileResponse(page_file, media_type="text/html; charset=utf-8")
+        return FileResponse(page_file, media_type="text/html; charset=utf-8",
+                            headers={"Cache-Control": "no-cache"})
     target = "/"
     if request.url.query:
         target += f"?{request.url.query}"

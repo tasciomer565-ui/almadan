@@ -2737,8 +2737,12 @@ function showSearchResults(response) {
   if (activeStoreFilter !== "ALL") {
     products = products.filter(p => String(p.source || "").toLowerCase() === activeStoreFilter);
   }
+  // Yenilenmiş/outlet ürünler sorgu bunu istemedikçe sıfır ürünlerin
+  // arkasına (ama stokta olmayanların önüne) dizilir; backend sıralamasıyla aynı.
+  const queryWantsRefurb = /yenilen|refurb|outlet|ikinci el|2\. ?el/i.test(response.query || "");
+  const refurbRank = (item) => (!queryWantsRefurb && (item.condition === "refurbished" || item.extra_info?.refurbished)) ? 1 : 0;
   if (activeSortMode === "price_asc") {
-    products.sort((a, b) => (a.extra_info?.out_of_stock ? 1 : 0) - (b.extra_info?.out_of_stock ? 1 : 0) || (a.price || 0) - (b.price || 0));
+    products.sort((a, b) => (a.extra_info?.out_of_stock ? 1 : 0) - (b.extra_info?.out_of_stock ? 1 : 0) || refurbRank(a) - refurbRank(b) || (a.price || 0) - (b.price || 0));
   } else if (activeSortMode === "discount_desc") {
     const disc = (item) => (item.original_price && item.original_price > item.price && !item.extra_info?.fake_discount)
       ? (item.original_price - item.price) / item.original_price
@@ -2972,6 +2976,9 @@ function showSearchResults(response) {
           if (item.extra_info?.fake_discount && !allLabels.includes("Şişirilmiş İndirim")) {
             allLabels.unshift("Şişirilmiş İndirim");
           }
+          if ((item.condition === "refurbished" || item.extra_info?.refurbished) && !allLabels.includes("Yenilenmiş")) {
+            allLabels.unshift("Yenilenmiş");
+          }
           const badgesHtml = allLabels.map(lbl => {
             let colorClass = "bg-gray";
             let badgeTitle = "";
@@ -2984,6 +2991,7 @@ function showSearchResults(response) {
             if (lbl === "Şüpheli Fiyat") { colorClass = "bg-red"; badgeTitle = "Bu fiyat, ürünün geçmiş ortalama fiyatına göre anormal derecede düşük veya son anda yükseltilip indirim gösterilmiş olabilir. Satın almadan önce fiyat geçmişini kontrol et."; }
             if (lbl === "Birim Fiyat Riski") { colorClass = "bg-red"; badgeTitle = "Bu ürünün birim fiyatı (ör. ml/gr başına), aynı kategorideki diğer seçeneklere göre dezavantajlı."; }
             if (lbl === "Birim Fiyat Avantajı") colorClass = "bg-green";
+            if (lbl === "Yenilenmiş") { colorClass = "bg-yellow"; badgeTitle = "Yenilenmiş / ikinci el ürün (ör. A/B/C kalite, outlet). Sıfır ürünle aynı değildir; garanti ve kozmetik durumu mağazada kontrol et."; }
             const titleAttr = badgeTitle ? ` title="${escapeHtml(badgeTitle)}"` : "";
             return `<span class="analysis-status-badge ${colorClass}"${titleAttr} style="font-size: 10px; padding: 3px 7px; border-radius: 5px; font-weight: 800; text-transform: uppercase; cursor: ${badgeTitle ? "help" : "default"};">${escapeHtml(lbl)}</span>`;
           }).join(" ");

@@ -75,10 +75,15 @@ def test_helpers_direct():
     ("Selpak Tuvalet Kağıdı 32 Rulo", (32.0, "rulo")),
     ("Prima Bebek Bezi 4 Numara 60 Adet", (60.0, "adet")),
     ("Yumurta 30'lu", (30.0, "adet")),
-    ("Samsung Galaxy A17 5G 128GB", (128.0, "GB")),
+    ("Samsung Galaxy A17 5G 128GB", None),
+    ("Apple iPhone 15 128 GB", None),
+    ("Kingston NV2 1 TB NVMe SSD", (1000.0, "GB")),
 ])
 def test_unit_engine(title, expected):
     v = extract_volume_info(title)
+    if expected is None:
+        assert v is None
+        return
     assert v[1] == expected[1] and v[0] == pytest.approx(expected[0])
 
 

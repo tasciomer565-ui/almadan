@@ -4852,6 +4852,16 @@ def generate_search_suggestion(query: str) -> str | None:
     return None
 
 
+_GB_DEVICE_RE = re.compile(
+    r"telefon|iphone|galaxy|redmi|xiaomi|huawei|oppo|realme|honor|laptop|notebook|dizüstü|dizustu|"
+    r"tablet|ipad|bilgisayar|macbook|konsol|playstation|ps5|xbox|switch|televizyon|\btv\b|saat|watch|kamera"
+)
+_GB_STORAGE_RE = re.compile(
+    r"\bssd\b|\bhdd\b|harddisk|hard disk|usb bellek|flash bellek|flash disk|hafıza kartı|hafiza karti|"
+    r"micro ?sd|\bsd kart|memory card|\bm\.2\b|nvme"
+)
+
+
 def extract_volume_info(title: str) -> tuple[float, str] | None:
     if not title:
         return None
@@ -4921,8 +4931,11 @@ def extract_volume_info(title: str) -> tuple[float, str] | None:
         except ValueError:
             pass
 
-    # 3. GB/TB eşlemeleri (Elektronik Kapasite)
-    match_tb = re.search(r"(\d+(?:[\.,]\d+)?)\s*(?:tb|terabayt)\b", title_lower)
+    # 3. GB/TB eşlemeleri (Elektronik Kapasite). ₺/GB yalnız depolama
+    # ürünlerinde (SSD, USB bellek, hafıza kartı) anlamlı; telefon/laptop/
+    # konsolda "₺433/GB" ve "Birim Fiyat Riski" yanıltıcıydı.
+    is_device = bool(_GB_DEVICE_RE.search(title_lower)) and not _GB_STORAGE_RE.search(title_lower)
+    match_tb = None if is_device else re.search(r"(\d+(?:[\.,]\d+)?)\s*(?:tb|terabayt)\b", title_lower)
     if match_tb:
         try:
             val = float(match_tb.group(1).replace(",", "."))
@@ -4935,7 +4948,7 @@ def extract_volume_info(title: str) -> tuple[float, str] | None:
     # gecer (orn. "8GB RAM, 256GB Hafiza") -- ilk eslesmeyi (soldan) almak
     # cogunlukla daha kucuk olan RAM'i seçip birim fiyati yanlis hesaplar.
     # En buyuk GB degeri (depolama) daha anlamli bir karsilastirma sagliyor.
-    gb_matches = re.findall(r"(\d+(?:[\.,]\d+)?)\s*(?:gb|gigabayt)\b", title_lower)
+    gb_matches = [] if is_device else re.findall(r"(\d+(?:[\.,]\d+)?)\s*(?:gb|gigabayt)\b", title_lower)
     if gb_matches:
         try:
             val = max(float(m.replace(",", ".")) for m in gb_matches)
