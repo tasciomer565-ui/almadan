@@ -7851,7 +7851,7 @@ def catalog_page(store: str):
 
     if not snapshot:
         return HTMLResponse(
-            _branded_404_page("Bu mağaza için henüz katalog verisi yok", "Yakında eklenecek."),
+            _branded_404_page("Bu mağaza için henüz katalog verisi yok", "Katalog verisi geldiğinde bu sayfa otomatik oluşur."),
             status_code=404,
         )
 
@@ -8035,6 +8035,55 @@ CATEGORY_URL_SLUGS = {
 _CATEGORY_URL_SLUGS_REV = {v: k for k, v in CATEGORY_URL_SLUGS.items()}
 
 
+_STORE_CAT_TO_INTENT = {
+    "market": "GIDA", "tech": "TEKNOLOJİ", "beauty": "KOZMETİK", "fashion": "MODA", "home": "EV",
+}
+_CATEGORY_TERMS_CACHE: dict[str, list[tuple[str, str]]] = {}
+
+
+def _category_popular_terms_html(category: str, display_name: str) -> str:
+    """Kategoriye özgü, indexlenebilir /fiyat sayfalarına link bloğu (#36).
+
+    Her kategori sayfası böylece kendi gerçek ürün aramalarını listeler
+    (Teknoloji: smart tv, e-kitap okuyucu…; Market: beyaz peynir…) --
+    kategori sayfaları arasında şablon tekrarını azaltır ve iç link verir.
+    Sıralama: GSC sayfa-2 önceliği, sonra alfabetik. Eşleşme yoksa boş."""
+    import html as _html
+
+    intent = _STORE_CAT_TO_INTENT.get(category)
+    if not intent:
+        return ""
+    if category not in _CATEGORY_TERMS_CACHE:
+        indexable = _indexable_price_slugs()
+        if not indexable:
+            return ""
+        from app.search_orchestrator import classify_intent
+        boost = _seo_boost_rank()
+        rows = []
+        for slug, term in _seo_price_slug_map().items():
+            if slug not in indexable:
+                continue
+            try:
+                if classify_intent(term) != intent:
+                    continue
+            except Exception:  # noqa: BLE001 -- sınıflandırılamayan terim listelenmez
+                continue
+            rows.append((boost.get(slug, len(boost)), term, slug))
+        rows.sort()
+        _CATEGORY_TERMS_CACHE[category] = [(slug, term) for _, term, slug in rows[:24]]
+    terms = _CATEGORY_TERMS_CACHE[category]
+    if len(terms) < 4:
+        return ""
+    links = "".join(
+        f'<a class="bp-chip" href="/fiyat/{_html.escape(slug)}">{_html.escape(tr_capitalize(_seo_display_term(term)))}</a>'
+        for slug, term in terms
+    )
+    return (
+        f'<h2 style="margin-top:32px;"><i data-lucide="tags"></i> {display_name} Kategorisinde Popüler Fiyat Sayfaları</h2>'
+        f'<div class="bp-chip-row">{links}</div>'
+    )
+
+
 @app.get("/kategori/{category}", response_class=HTMLResponse)
 def category_page(category: str):
     """Kategori bazli SEO sayfasi -- ilgili tum magazalara link verir.
@@ -8075,7 +8124,7 @@ def category_page(category: str):
 
     # Kategori fiyat endeksi: son 30 gündeki ortalama fiyat değişimi.
     # Gerçek price_history verisinden hesaplanır; veri yoksa/Supabase
-    # kapalıysa uydurma sayı göstermek yerine "yakında" yerleşimi kullanılır.
+    # kapalıysa uydurma sayı yerine blok hiç gösterilmez.
     from app.price_history import get_category_price_change
     price_index = get_category_price_change(ALL_STORES_MAP.get(category, []), days=30)
     if price_index:
@@ -8084,15 +8133,12 @@ def category_page(category: str):
         price_index_html = (
             f'<div class="bp-feature" style="grid-column: 1 / -1;">'
             f'<h3><i data-lucide="trending-{"up" if pct > 0 else "down"}"></i> Son 30 Günlük Fiyat Endeksi</h3>'
-            f'<p>Bu kategorideki ürünlerin ortalama fiyatı son 30 günde %{abs(pct)} {direction_word} '
+            f'<p>Bu kategorideki ürünlerin ortalama fiyatı son 30 günde %{_tr_pct(abs(pct))} {direction_word} '
             f'({price_index["sample_size"]} ürün örneklemi üzerinden).</p></div>'
         )
     else:
-        price_index_html = (
-            '<div class="bp-feature" style="grid-column: 1 / -1;">'
-            '<h3><i data-lucide="trending-up"></i> Fiyat Endeksi</h3>'
-            '<p>Bu kategori için fiyat değişim endeksi yakında — yeterli geçmiş veri biriktiğinde burada görünecek.</p></div>'
-        )
+        # Veri yoksa "yakında" yer tutucusu basmıyoruz (#37).
+        price_index_html = ""
 
     seo_title = f"{display_name} Fiyatları: {store_count} Mağaza Karşılaştırması — Almadan"
     seo_desc = f"{display_name} kategorisinde {store_count} mağazanın fiyatlarını tek ekranda karşılaştır, en ucuzu anında bul. Güncel kampanyalar, ücretsiz — Almadan."
@@ -8108,6 +8154,7 @@ def category_page(category: str):
     stores_html = "".join(store_links)
 
     editorial_html = _category_page_editorial_html(display_name, store_count, ALL_STORES_MAP[category])
+    popular_terms_html = _category_popular_terms_html(category, display_name)
 
     schema_json = f"""{{
       "@context": "https://schema.org",
@@ -8202,6 +8249,7 @@ def category_page(category: str):
         {price_index_html}
         {stores_html}
       </div>
+      {popular_terms_html}
       {editorial_html}
       <a class="bp-cta bp-cta-block" style="margin-top: 24px;" href="/"><i data-lucide="arrow-right"></i> Tüm Mağazalarda Karşılaştır</a>
     </main>

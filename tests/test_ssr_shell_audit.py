@@ -76,3 +76,21 @@ def test_sitemap_skips_empty_store_pages(monkeypatch):
     xml = gen.build_sitemap()
     assert "/magaza/bim<" in xml
     assert xml.count("/magaza/") == 1
+
+
+def test_category_page_has_category_specific_term_links(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+    main._CATEGORY_TERMS_CACHE.clear()
+    monkeypatch.setattr(main, "_indexable_price_slugs", lambda: {"smart-tv", "e-kitap-okuyucu", "gadget", "oyun-mouse", "beyaz-peynir"})
+    monkeypatch.setattr(main, "_seo_price_slug_map", lambda: {
+        "smart-tv": "smart tv", "e-kitap-okuyucu": "e-kitap okuyucu", "gadget": "gadget",
+        "oyun-mouse": "oyun mouse", "beyaz-peynir": "beyaz peynir"})
+    import app.search_orchestrator as so
+    monkeypatch.setattr(so, "classify_intent", lambda t: "GIDA" if "peynir" in t else "TEKNOLOJİ")
+    monkeypatch.setattr("app.price_history.get_category_price_change", lambda *a, **k: None)
+    html = TestClient(main.app).get("/kategori/teknoloji").text
+    assert 'href="/fiyat/smart-tv"' in html
+    assert 'href="/fiyat/beyaz-peynir"' not in html
+    assert "yakında" not in html.lower()
+    main._CATEGORY_TERMS_CACHE.clear()
