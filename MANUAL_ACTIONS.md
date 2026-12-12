@@ -3,3 +3,25 @@
 Koddan tek başına çözülemeyen işler. Her madde: neden + net adımlar.
 
 ## ACİL
+
+### 1. Bu dalı GitHub'a gönder ve PR aç (Claude'un hesabının repoya yazma izni yok)
+- Dal: `fix/almadan-108-audit` (öncesinde `fix/arama-kalitesi-2026-12` commit'lerini de içerir).
+- `gh auth switch -u tasciomer565-ui` sonra `git push -u origin fix/almadan-108-audit`, ardından PR aç; "Testler" CI'ı geçince main'e birleştir (Render otomatik yayınlar).
+
+### 2. Alan adı yenileme (#67)
+- almadan.app kayıt firmasında (registrar) otomatik yenilemenin açık, kartın geçerli olduğunu ve bitiş tarihini kontrol et; yedek kart ekle.
+
+## Önemli
+
+### 3. Proxy kredi bütçesi (ScrapingDog/ScrapingBee)
+- Render ortam değişkeni: `PROXY_DAILY_CREDIT_BUDGET` (varsayılan 400/gün). Aylık kota / 30 civarına ayarla. JS render 5 kredi sayılır.
+- `PROXY_RESPONSE_TTL` (sn, varsayılan 1800) aynı URL'nin tekrar ücretli çekilmesini engeller.
+- Durum: `/api/v1/health/scrapers` (admin oturumuyla) → `proxy.credits_used_today`, `circuit_breaker.in_cooldown`.
+
+### 4. Kampanya tablosunda tekrar önleme (#15)
+- Kod tarafında tekilleştirme yapıldı. Kalıcı çözüm için Supabase'de (önce yedek al):
+  `create unique index if not exists store_campaigns_uniq on store_campaigns (store_slug, lower(title), coalesce(valid_until::text,''));`
+  Mevcut tekrarlar varsa index hata verir; önce `select store_slug, lower(title), count(*) from store_campaigns group by 1,2 having count(*)>1;` ile kontrol edip fazlalıkları arşivle.
+
+### 5. Cloudflare arkasındaki mağazalar (#8, #9)
+- Trendyol, Hepsiburada, Teknosa, A101 yurt dışı/datacenter IP'lerine Cloudflare engeli gösteriyor. Engeli aşma girişimi yapılmadı (etik/hukuki). Çözüm: resmî ortaklık (affiliate) ürün beslemeleri — Trendyol Partner, Hepsiburada Affiliate, Amazon PA-API (Amazon Associates), n11 Affiliate. Başvuru sonrası anahtarlar `.env`'e girilir.

@@ -191,6 +191,40 @@ _sentry_init()
 # Uretimde /docs, /redoc, /openapi.json kapali: tum API yuzeyini (admin/cron uclari
 # dahil) herkese listeliyordu. Gerekirse ENABLE_API_DOCS=1 ile acilir.
 _API_DOCS_ENABLED = (not IS_PRODUCTION) or os.getenv("ENABLE_API_DOCS", "").strip() == "1"
+
+# ── Ortak SSR başlık/altbilgi (audit #40-#42, #53, #88, #90) ─────────────
+# Tüm sunucu tarafı sayfalar (fiyat, kategori, mağaza, marka, trend,
+# rekortmenler, kuponlar, rehber) aynı gezinme + arama kutusunu ve aynı
+# altbilgiyi kullanır. Logo harfi aria-hidden: ekran okuyucu "Aalmadan"
+# yerine "almadan" okur.
+_SITE_HEADER_HTML = """<header class="bp-header">
+      <a href="/" class="bp-logo" aria-label="Almadan ana sayfa"><span class="bp-logo-mark" aria-hidden="true">A</span><span>almadan</span></a>
+      <form class="bp-search" action="/ara" method="get" role="search">
+        <label class="bp-sr" for="bp-q">Ürün ara</label>
+        <input id="bp-q" name="q" type="search" placeholder="Ürün ara: süt, iphone 15…" autocomplete="off" required minlength="2" maxlength="80">
+        <button type="submit" aria-label="Ara">Ara</button>
+      </form>
+      <nav class="bp-nav" aria-label="Site gezinmesi">
+        <a href="/">Karşılaştır</a>
+        <a href="/fiyat-rehberi">Fiyat Rehberi</a>
+        <a href="/trend">Trend</a>
+        <a href="/rekortmenler">Rekortmenler</a>
+        <a href="/marka">Markalar</a>
+        <a href="/kuponlar">Kampanyalar</a>
+      </nav>
+    </header>"""
+
+
+def _site_footer_html() -> str:
+    return f"""<footer class="bp-footer">
+      <nav aria-label="Alt bilgi">
+        <a href="/hakkinda">Hakkında</a> · <a href="/fiyat-rehberi">Fiyat Rehberi</a> · <a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-kosullari">Kullanım Koşulları</a> · <a href="/iletisim">İletişim</a>
+      </nav>
+      <p class="bp-disclaimer">Fiyat ve stok bilgileri mağazalarda anlık değişebilir; satın almadan önce mağaza sayfasını kontrol et. Mağaza adları ve logoları ilgili sahiplerinin tescilli markalarıdır; Almadan bu mağazaların resmi temsilcisi değildir. Bazı mağaza bağlantıları ortaklık (affiliate) bağlantısı olabilir; bu, gösterilen fiyatı değiştirmez.</p>
+      <p>© {datetime.now().year} Almadan</p>
+    </footer>"""
+
+
 app = FastAPI(
     title="Fırsat Asistanı API",
     version="0.2.0",
@@ -1625,16 +1659,10 @@ def store_suggestion_form() -> HTMLResponse:
     <meta name="description" content="Almadan'a hangi mağazanın eklenmesini istersin? Mağaza adı ve linkini paylaş, topluluğun önerilerini oylayalım.">
     <link rel="canonical" href="https://www.almadan.app/oneri">
     <meta name="robots" content="index, follow">
-    <link rel="stylesheet" href="/static/brand-pages.css?v=2">
+    <link rel="stylesheet" href="/static/brand-pages.css?v=3">
   </head>
   <body>
-    <header class="bp-header">
-      <a href="/" class="bp-logo"><span class="bp-logo-mark">A</span>almadan</a>
-      <nav class="bp-nav">
-        <a href="/hakkinda">Hakkında</a>
-        <a href="/iletisim">İletişim</a>
-      </nav>
-    </header>
+    __SITE_HEADER__
     <section class="bp-hero">
       <div class="bp-hero-inner">
         <p class="bp-eyebrow">TOPLULUK</p>
@@ -1657,10 +1685,7 @@ def store_suggestion_form() -> HTMLResponse:
         <p id="ssMsg" style="font-size:13px; margin:0;"></p>
       </form>
     </main>
-    <footer class="bp-footer">
-      <a href="/hakkinda">Hakkında</a> · <a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-kosullari">Kullanım Koşulları</a> · <a href="/iletisim">İletişim</a>
-      <p>© 2026 Almadan</p>
-    </footer>
+    __SITE_FOOTER__
     <script>
       document.getElementById('storeSuggestForm').addEventListener('submit', async function(e) {
         e.preventDefault();
@@ -1698,7 +1723,7 @@ def store_suggestion_form() -> HTMLResponse:
     </script>
   </body>
 </html>""".replace("© 2026 Almadan", f"© {datetime.now().year} Almadan")
-    return HTMLResponse(page)
+    return HTMLResponse(page.replace("__SITE_HEADER__", _SITE_HEADER_HTML).replace("__SITE_FOOTER__", _site_footer_html()))
 
 
 @app.post("/api/store-suggestions", include_in_schema=False)
@@ -6778,48 +6803,9 @@ ALL_STORES_MAP = {
 }
 
 def _format_store_name(slug: str) -> str:
-    known = {
-        "bim": "BİM", "a101": "A101", "sok": "ŞOK", "migros": "Migros", "carrefoursa": "CarrefourSA",
-        "carrefoursagurme": "CarrefourSA Gurme", "lcwaikiki": "LC Waikiki", "boyner": "Boyner",
-        "trendyol": "Trendyol", "trendyolmilla": "Trendyolmilla", "hepsiburada": "Hepsiburada", "amazon": "Amazon", "n11": "n11",
-        "mac": "MAC", "kigili": "Kiğılı", "defacto": "DeFacto", "gratis": "Gratis",
-        "watsons": "Watsons", "vatanbilgisayar": "Vatan Bilgisayar", "mediamarkt": "MediaMarkt",
-        "5mmigros": "5M Migros", "migrosjet": "Migros Jet", "tarimkredi": "Tarım Kredi",
-        "macrocenter": "Macrocenter", "happycenter": "Happy Center", "onurmarket": "Onur Market",
-        "bizimtoptan": "Bizim Toptan", "secmarket": "Seç Market", "hakmarekspres": "Hakmar Ekspres",
-        "pozitifteknoloji": "Pozitif Teknoloji", "mistore": "Mi Store", "ozsanal": "Özşanal",
-        "eveshop": "Eve Shop", "yvesrocher": "Yves Rocher", "kikomilano": "Kiko Milano",
-        "goldenrose": "Golden Rose", "beymen": "Beymen", "pullandbear": "Pull&Bear",
-        "massimodutti": "Massimo Dutti", "hm": "H&M", "ayakkabidunyasi": "Ayakkabı Dünyası",
-        "atasunoptik": "Atasun Optik", "opmaroptik": "Opmar Optik", "eleganceoptik": "Elegance Optik",
-        "mertoptik": "Mert Optik", "ebebek": "e-bebek", "babymall": "BabyMall",
-        "pasabahce": "Paşabahçe", "englishhome": "English Home", "madamecoco": "Madame Coco",
-        "bellamaison": "Bella Maison", "karacahome": "Karaca Home", "koctas": "Koçtaş",
-        "koctasfix": "Koçtaş Fix",
-        # Scraper'larin urune yazdigi "source" degerleri magaza slug'indan
-        # farkli olabiliyor ("sokmarket" vs "sok") -- /fiyat sayfalari,
-        # meta description ve JSON-LD bunlari ham gosteriyordu ("Sokmarket").
-        "sokmarket": "ŞOK", "hakmar": "Hakmar", "file": "File Market", "metro": "Metro",
-        "cagrimarket": "Çağrı Market", "mopas": "Mopaş", "teknosa": "Teknosa",
-        "cetmen": "Çetmen", "gurgencler": "Gürgençler", "gurgencer": "Gürgençler",
-        "yigitavm": "Yiğit AVM", "evkur": "Evkur", "itopya": "İtopya", "huawei": "Huawei",
-        "samsung": "Samsung", "rossmann": "Rossmann", "sephora": "Sephora", "sevil": "Sevil",
-        "flormar": "Flormar", "ozdilek": "Özdilek", "altinyildiz": "Altınyıldız",
-        "hatemoglu": "Hatemoğlu", "ipekyol": "İpekyol", "ltb": "LTB", "colins": "Colin's",
-        "pierrecardin": "Pierre Cardin", "yargici": "Yargıcı", "ciceksepeti": "Çiçeksepeti",
-        "evidea": "Evidea", "istikbal": "İstikbal", "vivense": "Vivense",
-        "kutahyaporselen": "Kütahya Porselen", "dardanel": "Dardanel", "ulker": "Ülker",
-        "kitapyurdu": "Kitapyurdu", "muzikdunyasi": "Müzik Dünyası", "oyundeposu": "Oyun Deposu",
-        "gamegaraj": "Game Garaj", "ofissepeti": "Ofis Sepeti", "tazedirekt": "Tazedirekt",
-        "supplementler": "Supplementler", "proteinocean": "Proteinocean", "gnc": "GNC",
-        "bernardo": "Bernardo", "schafer": "Schafer", "karaca": "Karaca", "korkmaz": "Korkmaz",
-        "ikea": "IKEA", "bauhaus": "Bauhaus", "tekzen": "Tekzen", "linens": "Linens",
-        "shein": "SHEIN", "miniso": "Miniso", "nike": "Nike", "flo": "FLO", "mavi": "Mavi",
-        "dr": "D&R", "fakir": "Fakir", "arnica": "Arnica", "evpet": "Evpet", "zopet": "Zopet",
-        "petbis": "Petbis", "kinetix": "Kinetix", "namet": "Namet", "melodika": "Melodika",
-    }
-    key = (slug or "").strip().casefold()
-    return known.get(key, (slug or "").strip().capitalize())
+    from app.store_names import store_display_name
+    return store_display_name(slug)
+
 
 _STORE_DESCRIPTIONS = {
     "bim": "Haftalık aktüel ürün katalogları ve fırsatlar anında gelsin.",
@@ -7550,17 +7536,10 @@ def store_page(slug: str):
     <script type="application/ld+json">
     {schema_json}
     </script>
-    <link rel="stylesheet" href="/static/brand-pages.css?v=2">
+    <link rel="stylesheet" href="/static/brand-pages.css?v=3">
   </head>
   <body>
-    <header class="bp-header">
-      <a href="/" class="bp-logo"><span class="bp-logo-mark">A</span>almadan</a>
-      <nav class="bp-nav">
-        <a href="/hakkinda">Hakkında</a>
-        <a href="/gizlilik">Gizlilik</a>
-        <a href="/iletisim">İletişim</a>
-      </nav>
-    </header>
+    {_SITE_HEADER_HTML}
 
     <div class="bp-breadcrumbs" style="padding: 16px 5vw 0; max-width: 820px; margin: 0 auto; font-size: 13.5px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
       <a href="/" style="text-decoration: none; color: var(--green); font-weight: 600;">Ana Sayfa</a>
@@ -7589,18 +7568,39 @@ def store_page(slug: str):
       <a class="bp-cta bp-cta-block" style="margin-top: 24px;" href="/"><i data-lucide="arrow-right"></i> Tüm Mağazalarda Karşılaştır</a>
     </main>
 
-    <footer class="bp-footer">
-      <a href="/hakkinda">Hakkında</a> · <a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-kosullari">Kullanım Koşulları</a> · <a href="/iletisim">İletişim</a>
-      <p>© {datetime.now().year} Almadan</p>
-    </footer>
+    {_site_footer_html()}
     <script>window.addEventListener('load', () => {{ if (window.lucide) lucide.createIcons(); }});</script>
   </body>
 </html>"""
     return HTMLResponse(page)
 
 
+def dedupe_campaigns(campaigns: list[dict]) -> list[dict]:
+    """Aynı mağaza + başlık (+ geçerlilik günü) tekrarlarını tekilleştirir (#15).
+
+    Kampanya botu her taramada "Kampanya Sayfası Güncellendi!" satırı
+    ekliyordu; ayrıca içeriksiz "güncellendi" bildirimleri listelenmez."""
+    seen: set[tuple[str, str, str]] = set()
+    out: list[dict] = []
+    for c in campaigns or []:
+        if not isinstance(c, dict):
+            continue
+        title = " ".join(str(c.get("title") or "").split())
+        tl = title.casefold()
+        if not title or ("güncellendi" in tl and not (c.get("description") or "").strip()):
+            continue
+        if tl in {"kampanya sayfası güncellendi!", "kampanya sayfasi guncellendi!", "kampanya sayfası güncellendi"}:
+            continue
+        key = ((c.get("store_slug") or "").casefold(), tl, str(c.get("valid_until") or "")[:10])
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(c)
+    return out
+
+
 @app.get("/kuponlar", response_class=HTMLResponse)
-def coupons_page():
+def coupons_page():  # noqa: C901
     """
     Kupon/promosyon kodu toplayıcı SEO sayfası. Elimizde gerçek, doğrulanmış
     kupon kodu verisi yok (bu dış API/scraping gerektirir) -- bu yüzden
@@ -7630,31 +7630,44 @@ def coupons_page():
         except Exception:
             campaigns = []
 
+    campaigns = dedupe_campaigns(campaigns)
+    real_codes = any(c.get("code") or c.get("coupon_code") or c.get("discount_code") for c in campaigns)
     if campaigns:
         items = []
         for c in campaigns:
             title = _html.escape(c.get("title") or "Kampanya")
-            store_slug = _html.escape(c.get("store_slug") or "")
+            store_slug_raw = (c.get("store_slug") or "").strip()
+            store_slug = _html.escape(store_slug_raw)
+            store_name = _html.escape(_format_store_name(store_slug_raw)) if store_slug_raw else ""
             desc = _html.escape(c.get("description") or "")
             code = c.get("code") or c.get("coupon_code") or c.get("discount_code")
-            code_html = (
-                f'<div class="bp-coupon-code">{_html.escape(str(code))}</div>'
-                if code else
-                '<div class="bp-coupon-code bp-coupon-soon">Kupon kodu: Yakında</div>'
-            )
-            store_link = f'<a href="/magaza/{store_slug}">{store_slug}</a>' if store_slug else ""
+            # Gerçek kod yoksa sahte "Kupon kodu: Yakında" alanı gösterme (#16).
+            code_html = f'<div class="bp-coupon-code">{_html.escape(str(code))}</div>' if code else ""
+            valid = c.get("valid_until")
+            valid_html = ""
+            if valid:
+                try:
+                    valid_html = f'<p style="font-size:12.5px;opacity:.8;">Son gün: {datetime.fromisoformat(str(valid)[:10]).strftime("%d.%m.%Y")}</p>'
+                except ValueError:
+                    valid_html = ""
+            store_link = f'<a href="/magaza/{store_slug}">{store_name} kampanyaları →</a>' if store_slug else ""
             items.append(
-                f'<div class="bp-feature"><h3>{title}</h3><p>{desc}</p>{code_html}{store_link}</div>'
+                f'<div class="bp-feature"><h3>{title}</h3>'
+                f'{f"<p><strong>{store_name}</strong></p>" if store_name else ""}'
+                f'<p>{desc}</p>{valid_html}{code_html}{store_link}</div>'
             )
         campaigns_html = "".join(items)
     else:
         campaigns_html = (
-            '<p class="bp-body">Şu anda listelenen bir kampanya yok. Gerçek, doğrulanmış '
-            'kupon kodları eklendikçe burada yayınlanacak -- uydurma kod göstermiyoruz.</p>'
+            '<p class="bp-body">Şu anda listelenen aktif bir kampanya yok. Doğrulanmamış kupon kodu '
+            'yayınlamıyoruz; mağazalar yeni kampanya açtıkça burada görünecek.</p>'
         )
+    # Gerçek içerik yoksa (kampanya yok) sayfa arama motorlarında indekslenmesin (#38).
+    coupons_robots = "index, follow" if len(campaigns) >= 3 else "noindex, follow"
 
-    seo_title = "Kupon Kodları ve Kampanyalar — Almadan"
-    seo_desc = "Türkiye'deki mağazaların güncel kampanyaları burada. Doğrulanmış kupon kodları yakında."
+    seo_title = ("Kupon Kodları ve Aktif Kampanyalar — Almadan" if real_codes
+                 else "Aktif Mağaza Kampanyaları — Almadan")
+    seo_desc = "Türkiye'deki mağazaların şu an geçerli kampanyaları; yalnızca doğrulanmış kayıtlar."
 
     page = f"""<!DOCTYPE html>
 <html lang="tr">
@@ -7664,21 +7677,17 @@ def coupons_page():
     <title>{_html.escape(seo_title)}</title>
     <meta name="description" content="{_html.escape(seo_desc)}" />
     <link rel="canonical" href="https://www.almadan.app/kuponlar" />
-    <link rel="stylesheet" href="/static/bp.css" />
+    <meta name="robots" content="{coupons_robots}" />
+    <link rel="stylesheet" href="/static/brand-pages.css?v=3" />
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
   </head>
   <body class="bp-body-page">
-    <header class="bp-header">
-      <a href="/" class="bp-logo">Almadan</a>
-      <nav>
-        <a href="/hakkinda">Hakkında</a>
-        <a href="/iletisim">İletişim</a>
-      </nav>
-    </header>
+    {_SITE_HEADER_HTML}
     <section class="bp-hero">
       <div class="bp-hero-inner">
-        <p class="bp-eyebrow">KUPONLAR</p>
-        <h1>Kupon Kodları ve Kampanyalar</h1>
-        <p class="bp-hero-copy">Doğrulanmış kupon kodu toplama özelliği yakında burada olacak. Şimdilik gerçek mağaza kampanyalarını listeliyoruz -- uydurma kod yok.</p>
+        <p class="bp-eyebrow">KAMPANYALAR</p>
+        <h1>{"Kupon Kodları ve Aktif Kampanyalar" if real_codes else "Aktif Mağaza Kampanyaları"}</h1>
+        <p class="bp-hero-copy">Mağazaların şu an geçerli kampanyaları. Doğrulanmamış kupon kodu yayınlamıyoruz.</p>
         <a class="bp-cta" href="/"><i data-lucide="scan-search"></i> Fiyat Karşılaştır</a>
       </div>
     </section>
@@ -7688,10 +7697,7 @@ def coupons_page():
         {campaigns_html}
       </div>
     </main>
-    <footer class="bp-footer">
-      <a href="/hakkinda">Hakkında</a> · <a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-kosullari">Kullanım Koşulları</a> · <a href="/iletisim">İletişim</a>
-      <p>© {datetime.now().year} Almadan</p>
-    </footer>
+    {_site_footer_html()}
     <script>window.addEventListener('load', () => {{ if (window.lucide) lucide.createIcons(); }});</script>
   </body>
 </html>"""
@@ -7906,17 +7912,10 @@ def catalog_page(store: str):
     <script type="application/ld+json">
     {schema_json}
     </script>
-    <link rel="stylesheet" href="/static/brand-pages.css?v=2">
+    <link rel="stylesheet" href="/static/brand-pages.css?v=3">
   </head>
   <body>
-    <header class="bp-header">
-      <a href="/" class="bp-logo"><span class="bp-logo-mark">A</span>almadan</a>
-      <nav class="bp-nav">
-        <a href="/hakkinda">Hakkında</a>
-        <a href="/gizlilik">Gizlilik</a>
-        <a href="/iletisim">İletişim</a>
-      </nav>
-    </header>
+    {_SITE_HEADER_HTML}
 
     <div class="bp-breadcrumbs" style="padding: 16px 5vw 0; max-width: 820px; margin: 0 auto; font-size: 13.5px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
       <a href="/" style="text-decoration: none; color: var(--green); font-weight: 600;">Ana Sayfa</a>
@@ -7945,10 +7944,7 @@ def catalog_page(store: str):
       <a class="bp-cta bp-cta-block" href="/"><i data-lucide="arrow-right"></i> Tüm Mağazalarda Fiyat Karşılaştır</a>
     </main>
 
-    <footer class="bp-footer">
-      <a href="/hakkinda">Hakkında</a> · <a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-kosullari">Kullanım Koşulları</a> · <a href="/iletisim">İletişim</a>
-      <p>© {datetime.now().year} Almadan</p>
-    </footer>
+    {_site_footer_html()}
     <script>window.addEventListener('load', () => {{ if (window.lucide) lucide.createIcons(); }});</script>
   </body>
 </html>"""
@@ -8128,17 +8124,10 @@ def category_page(category: str):
     <script type="application/ld+json">
     {schema_json}
     </script>
-    <link rel="stylesheet" href="/static/brand-pages.css?v=2">
+    <link rel="stylesheet" href="/static/brand-pages.css?v=3">
   </head>
   <body>
-    <header class="bp-header">
-      <a href="/" class="bp-logo"><span class="bp-logo-mark">A</span>almadan</a>
-      <nav class="bp-nav">
-        <a href="/hakkinda">Hakkında</a>
-        <a href="/gizlilik">Gizlilik</a>
-        <a href="/iletisim">İletişim</a>
-      </nav>
-    </header>
+    {_SITE_HEADER_HTML}
 
     <div class="bp-breadcrumbs" style="padding: 16px 5vw 0; max-width: 820px; margin: 0 auto; font-size: 13.5px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
       <a href="/" style="text-decoration: none; color: var(--green); font-weight: 600;">Ana Sayfa</a>
@@ -8165,10 +8154,7 @@ def category_page(category: str):
       <a class="bp-cta bp-cta-block" style="margin-top: 24px;" href="/"><i data-lucide="arrow-right"></i> Tüm Mağazalarda Karşılaştır</a>
     </main>
 
-    <footer class="bp-footer">
-      <a href="/hakkinda">Hakkında</a> · <a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-kosullari">Kullanım Koşulları</a> · <a href="/iletisim">İletişim</a>
-      <p>© {datetime.now().year} Almadan</p>
-    </footer>
+    {_site_footer_html()}
     <script>window.addEventListener('load', () => {{ if (window.lucide) lucide.createIcons(); }});</script>
   </body>
 </html>"""
@@ -8198,18 +8184,12 @@ def _brand_page_shell(title: str, desc: str, canonical_path: str, body: str) -> 
     <meta property="og:url" content="{url}">
     <meta property="og:locale" content="tr_TR">
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
-    <link rel="stylesheet" href="/static/brand-pages.css?v=2">
+    <link rel="stylesheet" href="/static/brand-pages.css?v=3">
   </head>
   <body>
-    <header class="bp-header">
-      <a href="/" class="bp-logo"><span class="bp-logo-mark">A</span>almadan</a>
-      <nav class="bp-nav"><a href="/marka">Markalar</a><a href="/hakkinda">Hakkında</a><a href="/iletisim">İletişim</a></nav>
-    </header>
+    {_SITE_HEADER_HTML}
     {body}
-    <footer class="bp-footer">
-      <a href="/hakkinda">Hakkında</a> · <a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-kosullari">Kullanım Koşulları</a> · <a href="/iletisim">İletişim</a>
-      <p>© {datetime.now().year} Almadan</p>
-    </footer>
+    {_site_footer_html()}
     <script>window.addEventListener('load', () => {{ if (window.lucide) lucide.createIcons(); }});</script>
   </body>
 </html>"""
@@ -8457,17 +8437,10 @@ async def trend_page():
     <meta name="robots" content="{_trend_robots}">
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
-    <link rel="stylesheet" href="/static/brand-pages.css?v=2">
+    <link rel="stylesheet" href="/static/brand-pages.css?v=3">
   </head>
   <body>
-    <header class="bp-header">
-      <a href="/" class="bp-logo"><span class="bp-logo-mark">A</span>almadan</a>
-      <nav class="bp-nav">
-        <a href="/hakkinda">Hakkında</a>
-        <a href="/gizlilik">Gizlilik</a>
-        <a href="/iletisim">İletişim</a>
-      </nav>
-    </header>
+    {_SITE_HEADER_HTML}
     <section class="bp-hero">
       <div class="bp-hero-inner">
         <p class="bp-eyebrow">TREND</p>
@@ -8482,10 +8455,7 @@ async def trend_page():
         {rows_html}
       </div>
     </main>
-    <footer class="bp-footer">
-      <a href="/hakkinda">Hakkında</a> · <a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-kosullari">Kullanım Koşulları</a> · <a href="/iletisim">İletişim</a>
-      <p>© {datetime.now().year} Almadan</p>
-    </footer>
+    {_site_footer_html()}
     <script>window.addEventListener('load', () => {{ if (window.lucide) lucide.createIcons(); }});</script>
   </body>
 </html>"""
@@ -8556,17 +8526,10 @@ def price_records_page():
     <meta name="robots" content="{_records_robots}">
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
-    <link rel="stylesheet" href="/static/brand-pages.css?v=2">
+    <link rel="stylesheet" href="/static/brand-pages.css?v=3">
   </head>
   <body>
-    <header class="bp-header">
-      <a href="/" class="bp-logo"><span class="bp-logo-mark">A</span>almadan</a>
-      <nav class="bp-nav">
-        <a href="/hakkinda">Hakkında</a>
-        <a href="/gizlilik">Gizlilik</a>
-        <a href="/iletisim">İletişim</a>
-      </nav>
-    </header>
+    {_SITE_HEADER_HTML}
     <section class="bp-hero">
       <div class="bp-hero-inner">
         <p class="bp-eyebrow">REKORTMENLER</p>
@@ -8581,10 +8544,7 @@ def price_records_page():
         {cards_html}
       </div>
     </main>
-    <footer class="bp-footer">
-      <a href="/hakkinda">Hakkında</a> · <a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-kosullari">Kullanım Koşulları</a> · <a href="/iletisim">İletişim</a>
-      <p>© {datetime.now().year} Almadan</p>
-    </footer>
+    {_site_footer_html()}
     <script>window.addEventListener('load', () => {{ if (window.lucide) lucide.createIcons(); }});</script>
   </body>
 </html>"""
@@ -9761,17 +9721,10 @@ def price_landing_page(slug: str):
     <script type="application/ld+json">
     {combined_schema}
     </script>
-    <link rel="stylesheet" href="/static/brand-pages.css?v=2">
+    <link rel="stylesheet" href="/static/brand-pages.css?v=3">
   </head>
   <body>
-    <header class="bp-header">
-      <a href="/" class="bp-logo"><span class="bp-logo-mark">A</span>almadan</a>
-      <nav class="bp-nav">
-        <a href="/hakkinda">Hakkında</a>
-        <a href="/gizlilik">Gizlilik</a>
-        <a href="/iletisim">İletişim</a>
-      </nav>
-    </header>
+    {_SITE_HEADER_HTML}
 
     <div class="bp-breadcrumbs" style="padding: 16px 5vw 0; max-width: 820px; margin: 0 auto; font-size: 13.5px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
       <a href="/" style="text-decoration: none; color: var(--green); font-weight: 600;">Ana Sayfa</a>
@@ -9803,10 +9756,7 @@ def price_landing_page(slug: str):
       <a class="bp-cta bp-cta-block" href="/"><i data-lucide="arrow-right"></i> Başka Ürün Ara</a>
     </main>
 
-    <footer class="bp-footer">
-      <a href="/hakkinda">Hakkında</a> · <a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-kosullari">Kullanım Koşulları</a> · <a href="/iletisim">İletişim</a>
-      <p>© {datetime.now().year} Almadan</p>
-    </footer>
+    {_site_footer_html()}
     <script>window.addEventListener('load', () => {{ if (window.lucide) lucide.createIcons(); }});</script>
   </body>
 </html>"""
@@ -10059,17 +10009,10 @@ async def price_guide_index():
     <meta name="twitter:card" content="summary">
     <meta name="twitter:title" content="Fiyat Karşılaştırma Rehberi: {len(_GSC_TOPIC_PAGES)} Kategori — Almadan">
     <meta name="twitter:description" content="Popüler ürün ve kategori aramalarında en ucuz fiyatı bulmak için {len(_GSC_TOPIC_PAGES)} rehber.">
-    <link rel="stylesheet" href="/static/brand-pages.css?v=2">
+    <link rel="stylesheet" href="/static/brand-pages.css?v=3">
   </head>
   <body>
-    <header class="bp-header">
-      <a href="/" class="bp-logo"><span class="bp-logo-mark">A</span>almadan</a>
-      <nav class="bp-nav">
-        <a href="/fiyat-rehberi" class="active">Fiyat Rehberi</a>
-        <a href="/hakkinda">Hakkında</a>
-        <a href="/iletisim">İletişim</a>
-      </nav>
-    </header>
+    {_SITE_HEADER_HTML}
     <section class="bp-hero">
       <div class="bp-hero-inner">
         <p class="bp-eyebrow">FİYAT REHBERİ</p>
@@ -10083,10 +10026,7 @@ async def price_guide_index():
       <div class="bp-feature-grid">{cards}</div>
       {_price_directory_html()}
     </main>
-    <footer class="bp-footer">
-      <a href="/fiyat-rehberi">Fiyat Rehberi</a> · <a href="/hakkinda">Hakkında</a> · <a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-kosullari">Kullanım Koşulları</a> · <a href="/iletisim">İletişim</a>
-      <p>© {datetime.now().year} Almadan</p>
-    </footer>
+    {_site_footer_html()}
   </body>
 </html>"""
     return HTMLResponse(page)
@@ -10153,17 +10093,10 @@ async def price_guide_topic(topic: str):
       "isPartOf": {{ "@type": "WebSite", "name": "Almadan", "url": "https://www.almadan.app" }}
     }}
     </script>
-    <link rel="stylesheet" href="/static/brand-pages.css?v=2">
+    <link rel="stylesheet" href="/static/brand-pages.css?v=3">
   </head>
   <body>
-    <header class="bp-header">
-      <a href="/" class="bp-logo"><span class="bp-logo-mark">A</span>almadan</a>
-      <nav class="bp-nav">
-        <a href="/fiyat-rehberi" class="active">Fiyat Rehberi</a>
-        <a href="/hakkinda">Hakkında</a>
-        <a href="/iletisim">İletişim</a>
-      </nav>
-    </header>
+    {_SITE_HEADER_HTML}
     <section class="bp-hero">
       <div class="bp-hero-inner">
         <p class="bp-eyebrow">{eyebrow}</p>
@@ -10180,10 +10113,7 @@ async def price_guide_topic(topic: str):
       {tips}
       <a class="bp-cta bp-cta-block" href="/fiyat-rehberi"><i data-lucide="arrow-left"></i> Tüm Rehberler</a>
     </main>
-    <footer class="bp-footer">
-      <a href="/fiyat-rehberi">Fiyat Rehberi</a> · <a href="/hakkinda">Hakkında</a> · <a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-kosullari">Kullanım Koşulları</a> · <a href="/iletisim">İletişim</a>
-      <p>© {datetime.now().year} Almadan</p>
-    </footer>
+    {_site_footer_html()}
   </body>
 </html>"""
     return HTMLResponse(page)

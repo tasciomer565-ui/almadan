@@ -5,22 +5,22 @@ Baseline: `pytest --ignore=tests/e2e` → 640 passed (e2e klasörü playwright p
 
 Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` henüz ele alınmadı
 
-- [ ] **#1** Fiyat birleştirme parser bug'ı (eski+yeni fiyat birleşmesi)
-- [ ] **#2** Aykırı değer (outlier) filtresi
-- [ ] **#3** Alakasız ürün eşleşmesi (jeans→bere)
-- [ ] **#4** Marka adı / ürün türü karışması (Mavi Jeans)
-- [ ] **#5** Çocuk/bebek ve yetişkin ürün ayrımı
-- [ ] **#6** Tekli/çoklu paket ayrımı + birim fiyat
-- [ ] **#7** Ana ürün / aksesuar ayrımı
+- [x] **#1** Fiyat birleştirme parser bug'ı (eski+yeni fiyat birleşmesi) — `app/price_utils.py`, `app/comparator.py` (Evidea `.price__new`, 27 elle ayrıştıran mağaza), `app/parser.py`, `app/scrapers/base.py` · `tests/test_price_utils.py` + canlı Evidea DOM kontrolü
+- [x] **#2** Aykırı değer (outlier) filtresi — `reject_price_outliers` (postprocess + `cache_set`), absürt eski fiyat temizliği · testler
+- [x] **#3** Alakasız ürün eşleşmesi (jeans→bere) — `has_garment_conflict`, Türkçe ünsüz yumuşaması (kaşık~kaşığı) · `tests/test_matching_audit.py`
+- [x] **#4** Marka adı / ürün türü karışması (Mavi Jeans) — `_BRAND_PHRASES_WITH_TYPE` (Mavi Jeans, Pepe Jeans…) · testler
+- [x] **#5** Çocuk/bebek ve yetişkin ürün ayrımı — `has_age_group_conflict` (çocuk/bebek/yaş ↔ yetişkin) · testler
+- [x] **#6** Tekli/çoklu paket ayrımı + birim fiyat — `extract_volume_info`: 6x1 L, 12x0,5 L, 4x80 g, paket çarpanı · testler
+- [x] **#7** Ana ürün / aksesuar ayrımı — `is_holder_or_organizer` (kaşıklık/tuzluk/kitaplık/organizer/altlık), balıkçı yemi, Yenilio/B kalite = yenilenmiş · canlı arama ile doğrulandı
 - [ ] **#8** Kırık mağaza scraper'ları
 - [ ] **#9** "100+ mağaza" vaadi vs canlı sonuç — dürüst sayı
-- [ ] **#10** /rekortmenler indirim mantığı
-- [ ] **#11** /rekortmenler önceki fiyat + tarih, lüks dengesi
-- [ ] **#12** /trend test verisi temizliği
-- [ ] **#13** /trend minimum eşik
-- [ ] **#14** Sorgu normalizasyonu (8Gb/8 GB)
-- [ ] **#15** /kuponlar tekrar eden kayıtlar
-- [ ] **#16** /kuponlar boş "Yakında" kupon alanı ve ham slug
+- [x] **#10** /rekortmenler indirim mantığı — `price_history._real_drop`: şimdiki fiyat < önceki farklı fiyat ve kayıtlı dipte; %80+ düşüşler hatalı kayıt sayılır · testler
+- [x] **#11** /rekortmenler önceki fiyat + tarih, lüks dengesi — Önceki fiyat + tarih + son kontrol; `balance_movers` (en fazla 4 lüks, mağaza başı 6) · testler
+- [x] **#12** /trend test verisi temizliği — `is_publishable_search_term`; geçersiz sorgular `url_search_unlisted` olarak loglanır · testler
+- [x] **#13** /trend minimum eşik — En az 2 farklı ziyaretçi/saat dilimi eşiği; boşsa noindex · testler
+- [~] **#14** Sorgu normalizasyonu (8Gb/8 GB) — `normalize_search_term` (8Gb/8 GB, İ/ı) trend kümelemede kullanılıyor; arama motorunun kendi `correct_query` normalizasyonu ayrıca var
+- [x] **#15** /kuponlar tekrar eden kayıtlar — `dedupe_campaigns` (mağaza+başlık+gün; içeriksiz 'güncellendi' satırları atılır). Not: DB'de unique index migration'ı MANUAL_ACTIONS'ta
+- [x] **#16** /kuponlar boş "Yakında" kupon alanı ve ham slug — Sahte 'Kupon kodu: Yakında' alanı kaldırıldı, ham slug yerine `store_display_name` · testler
 - [ ] **#17** Boş mağaza sayfaları
 - [ ] **#18** Scraper metin temizleyici (yapışık kelimeler)
 - [ ] **#19** Türkçe title-case
@@ -28,7 +28,7 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [ ] **#21** /fiyat şablonlarında slug yerine Türkçe başlık
 - [ ] **#22** Rozetlerin Türkçeleştirilmesi
 - [ ] **#23** Türkçe yazım hataları
-- [ ] **#24** Mağaza isimleri tek kaynak
+- [x] **#24** Mağaza isimleri tek kaynak — `app/store_names.py` tek kaynak; app.js STORE_BRANDS eşitliği testle korunuyor (Süvari, In Street, SuperStep…)
 - [ ] **#25** Kategori listesi tek kaynak
 - [ ] **#26** Sayı/yüzde formatı tr-TR
 - [ ] **#27** Para birimi gösterimi tek standart
@@ -42,11 +42,11 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [ ] **#35** Boş mağaza sayfalarında kopya şablon metin
 - [ ] **#36** /kategori sayfalarına özgü içerik
 - [ ] **#37** "Yakında" yer tutucu blokları
-- [ ] **#38** /kuponlar noindex / başlık
+- [x] **#38** /kuponlar noindex / başlık — <3 kampanyada noindex; başlık 'Aktif Mağaza Kampanyaları', menüde 'Kampanyalar'
 - [ ] **#39** "Benzer Aramalar" anlamsız kombinasyonlar
-- [ ] **#40** Alt sayfalara ana navigasyon + arama kutusu
-- [ ] **#41** Ortak Header
-- [ ] **#42** Ortak Footer
+- [x] **#40** Alt sayfalara ana navigasyon + arama kutusu — Tüm SSR sayfalarında ortak başlık: gezinme + /ara arama kutusu
+- [x] **#41** Ortak Header — 11 farklı başlık bloğu tek `_SITE_HEADER_HTML`; /kuponlar artık var olmayan bp.css yerine brand-pages.css kullanıyor
+- [x] **#42** Ortak Footer — Tek `_site_footer_html()`
 - [ ] **#43** JSON-LD'de outlier fiyat olmaması
 - [ ] **#44** Kalite eşiği altı sayfalara noindex + sitemap
 - [ ] **#45** Dinamik Open Graph
@@ -57,14 +57,14 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [ ] **#50** Çift kategori seçici
 - [ ] **#51** Tekrarlanan barkod modülü
 - [ ] **#52** Mağaza listesi ilk 12 + tümünü gör
-- [ ] **#53** Logo "Aalmadan" okunması
+- [x] **#53** Logo "Aalmadan" okunması — Logo harfi `aria-hidden`, bağlantıya `aria-label` (SSR sayfaları)
 - [ ] **#54** Takılı kalan yükleme alanları (skeleton/timeout/tekrar dene)
 - [ ] **#55** Kamera yalnızca kullanıcı isteyince
 - [ ] **#56** 81 il ilçe seçici
 - [ ] **#57** Fiş OCR doğrulama tablosu
 - [ ] **#58** Anonim vs hesap bilgi kutusu
 - [ ] **#59** Onboarding modalının engellememesi
-- [ ] **#60** Kargo / satıcı rozetleri
+- [~] **#60** Kargo / satıcı rozetleri — Uydurma teslimat bilgisi ('2 İş Günü', 'Ücretsiz Kargo', '29.90 TL', simüle şube konumu) kaldırıldı; gerçek kargo verisi olmadığı için rozet eklenmedi
 - [ ] **#61** /fiyat fiyat geçmişi grafiği
 - [ ] **#62** /fiyat sıralama ve filtre
 - [ ] **#63** Masaüstü/mobil menü tutarlılığı
@@ -72,10 +72,10 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [ ] **#65** /iletisim gerçek form
 - [ ] **#66** WCAG temel denetim
 - [ ] **#67** Alan adı yenileme (manuel)
-- [ ] **#68** Scraper circuit breaker + sağlık endpoint'i
-- [ ] **#69** Merkezi fiyat parse/doğrulama kütüphanesi
-- [ ] **#70** Kategori kilidi + negatif kelime motoru (20+ vaka)
-- [ ] **#71** Birim/paket normalizasyon motoru (unit_price/unit_label)
+- [x] **#68** Scraper circuit breaker + sağlık endpoint'i — `app/store_health.py` devre kesici (hata/zaman aşımı + art arda boş sonuç), `/api/v1/health/scrapers` (admin) · testler
+- [x] **#69** Merkezi fiyat parse/doğrulama kütüphanesi — Bkz. #1 — merkezi `parse_price`/`parse_price_strict`/`is_sane_price`
+- [x] **#70** Kategori kilidi + negatif kelime motoru (20+ vaka) — Kategori kilidi + negatif kural motoru, 28 gerçek vaka testi
+- [x] **#71** Birim/paket normalizasyon motoru (unit_price/unit_label) — yıkama/rulo/yaprak/adet birimleri, ürünlerde `unit_price` + `unit_label` · testler
 - [ ] **#72** Mağaza bazlı timeout / aşamalı sonuç
 - [ ] **#73** /fiyat stale-while-revalidate
 - [ ] **#74** Vision/arama rate-limit + kota
@@ -92,7 +92,7 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [ ] **#85** Gizlilik: konum verisi
 - [ ] **#86** Bülten açık rıza + abonelikten çıkma
 - [ ] **#87** Harici linklere rel nofollow/sponsored + bilgilendirme
-- [ ] **#88** Marka/logo feragatnamesi
+- [~] **#88** Marka/logo feragatnamesi — SSR sayfa altbilgisinde marka/logo feragatnamesi (statik sayfalar ve ana uygulama Faz 6'da)
 - [ ] **#89** FeedProvider arayüzü
 - [ ] **#90** "Fiyat ve stok değişebilir" notu + zaman damgası
 - [ ] **#91** 30/90 gün fiyat grafiği + sparkline
@@ -113,3 +113,10 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [ ] **#106** (Mesaj kesildi — madde metni gelmedi)
 - [ ] **#107** (Mesaj kesildi — madde metni gelmedi)
 - [ ] **#108** (Mesaj kesildi — madde metni gelmedi)
+
+
+## Ek bulgular (listede yoktu, düzeltildi)
+- **Uydurma fiyatlar:** canlı tarama boş dönünce `build_resilient_store_offers` tahmini taban fiyatla (iPhone→34.999 TL × mağaza çarpanı) sahte Trendyol/Hepsiburada/Amazon teklifleri üretip `verified` işaretliyor ve fiyat geçmişine yazıyordu. Kaldırıldı; `POPULAR_FALLBACKS` sabit sahte ürünleri silindi.
+- **Sahte görsel analiz:** API anahtarı yokken buzdolabı analizi her fotoğrafa aynı sabit sonucu dönüyordu; artık `VISION_MOCK=1` olmadan hata döner.
+- **Proxy kredisi koruması:** URL bazlı yanıt önbelleği, günlük kredi bütçesi (`PROXY_DAILY_CREDIT_BUDGET`, varsayılan 400), host devre kesici, eşzamanlı istek birleştirme (`app/scraping_proxy.py`).
+- **27 mağazada fiyat ayrıştırma:** '1.299,90 TL' bazı mağazalarda 1 TL veya 1,30 TL okunuyordu.
