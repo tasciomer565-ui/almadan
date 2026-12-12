@@ -116,6 +116,8 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 
 
 ## Ek bulgular (listede yoktu, düzeltildi)
+- Arama (ayakkabı numarası): "adidas samba 42" 40 doğru üründen 0 sonuç veriyordu (numara model numarası gibi zorunlu tutuluyordu) → ayakkabı bağlamında 35–48 numarası eşleştirme sorgusundan çıkarılıyor (TV inç değerleri korunur); canlı: 0 → 18 · `strip_size_tokens`
+- Arama (aksesuar kuyruğu/yaş): "bebek arabası" → "Bebek Arabası Yağmurluk", "mama sandalyesi" → "…Minderi" elenir; "erkek kol saati"/"kadın parfüm" aramasında çocuk ürünleri elenir; "logitech mouse" → mouse pad elenir; kitap ilanları ("Eser - Yazar - Yayınevi") medya sayılır
 - Arama (koli/tekli): "pınar süt 1 lt" yalnız 60–96'lık kolileri gösteriyordu. (1) Aykırı fiyat kalkanı toplam fiyatla çalıştığı için koliler medyanı şişirip tekli 1 L sütü "çok ucuz" diye atıyordu → birim (paket başı) fiyata geçildi; (2) "X 60 Adet" paket sayılmıyordu (2–48 sınırı) → "x N adet" her zaman paket; (3) "süt" aramasında Pınar Beyaz Peynir/Labne gibi başka gıda türleri eleniyor (`has_grocery_type_conflict`) · test: test_matching_audit
 - Gruplama (paket/sürüm): aynı mağazada "2. DualSense + PS5 Slim Digital" paketi düz "PS5 Slim 1 TB" (CD'li) konsolu yutuyordu → dijital/CD'li ve paket/tekil farkı birleştirmeyi engelliyor (`has_edition_conflict`)
 - Arama ("GPS + Cellular"): boşluklu "+" bağlacı "Plus" varyantı sanılıyordu; "apple watch series 10" Cellular modelleri eleniyordu (1 → 4 sonuç) · `app/brands.py`

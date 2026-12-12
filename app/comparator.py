@@ -990,6 +990,10 @@ def has_age_group_conflict(query: str, title: str) -> bool:
     q = (query or "").lower()
     t = (title or "").lower()
     if not _garment_types(q):
+        # Giyim dışı ama yetişkin cinsiyeti belirten aramalar ("erkek kol
+        # saati", "kadın parfüm"): çocuk ürünü elenir.
+        if _ADULT_TERMS_RE.search(q) and not _KID_TERMS_RE.search(q):
+            return bool(re.search(r"\b(çocuk|cocuk|kids|junior|erkek çocuk|kız çocuk)\b", t))
         return False
     q_kid = bool(_KID_TERMS_RE.search(q))
     t_kid = bool(_KID_TERMS_RE.search(t))
@@ -1057,6 +1061,30 @@ def is_part_or_accessory(query: str, title: str) -> bool:
         if pw in q_tokens:
             continue
         return True
+    return False
+
+
+# Sorgu ifadesinin HEMEN ardından gelen aksesuar ismi: "Bebek Arabası
+# Yağmurluk", "Bebek Arabası Cibinliği", "Mama Sandalyesi Minderi".
+_ACCESSORY_TAILS = (
+    "yağmurluk", "yağmurluğu", "yagmurluk", "cibinlik", "cibinliği", "minder",
+    "minderi", "tentesi", "tente", "ayak örtüsü", "ayak tulumu", "organizer",
+    "organizeri", "çanta", "çantası", "askısı", "kancası", "bardaklık",
+    "bardaklığı", "kılıf", "kılıfı", "örtüsü", "tekerleği", "tekerlek",
+    "yedek", "aparatı", "bağlantı aparatı", "adaptörü",
+)
+
+
+def is_query_followed_by_accessory(query: str, title: str) -> bool:
+    q = re.sub(r"\s+", " ", _tr_lower(query)).strip()
+    if len(q.split()) < 2:
+        return False
+    t = re.sub(r"\s+", " ", _lower_variants(title))
+    for tail in _ACCESSORY_TAILS:
+        if tail in q:
+            continue
+        if re.search(re.escape(q) + r" " + re.escape(tail) + r"(?![\wçğıöşü])", t):
+            return True
     return False
 
 
@@ -1507,6 +1535,8 @@ def is_logical_product(query: str, product_title: str) -> bool:
     if is_holder_or_organizer(query, product_title):
         return False
     if is_part_or_accessory(query, product_title):
+        return False
+    if is_query_followed_by_accessory(query, product_title):
         return False
     if has_grocery_type_conflict(query, product_title):
         return False
@@ -4453,6 +4483,27 @@ def reject_price_outliers(products: list[dict]) -> list[dict]:
     return out
 
 
+# Ayakkabı/terlik bağlamı: sorgudaki 35-48 arası sayı (yarım numara dahil)
+# ayakkabı numarasıdır; mağaza başlıkları numara içermez ("Adidas Samba OG
+# Unisex Beyaz Sneaker"). Numara model numarası gibi zorunlu tutulunca
+# "adidas samba 42" 40 doğru üründen 0 sonuç veriyordu.
+_FOOTWEAR_QUERY_RE = re.compile(
+    r"(?i)\b(ayakkabı|ayakkabi|sneaker|bot|bootie|çizme|cizme|terlik|sandalet|"
+    r"babet|loafer|numara|samba|gazelle|superstar|stan smith|campus|spezial|"
+    r"air force|air max|jordan|dunk|converse|chuck taylor|vans|crocs|ugg|"
+    r"timberland|skechers|new balance|asics|puma suede|nike|adidas)\b"
+)
+_SHOE_SIZE_RE = re.compile(r"(?<![\w.,])(3[5-9]|4[0-8])(?:[.,]5| ?1/2| ?1/3| ?2/3)?(?:\s*numara)?(?![\w.,])", re.I)
+
+
+def strip_size_tokens(query: str) -> str:
+    """Ayakkabı aramasında numarayı eşleştirme sorgusundan çıkarır."""
+    if not query or not _FOOTWEAR_QUERY_RE.search(query):
+        return query
+    stripped = re.sub(r"\s+", " ", _SHOE_SIZE_RE.sub(" ", query)).strip()
+    return stripped or query
+
+
 def postprocess_search_products(query: str, all_products: list) -> list[dict]:
     """Ham tarama/cache sonucunu kullaniciya (ve /fiyat sayfasina) gosterilen
     listeye cevirir: alaka/marka filtresi, dedup, magaza cesitliligi, limit,
@@ -4464,6 +4515,7 @@ def postprocess_search_products(query: str, all_products: list) -> list[dict]:
         corrected_query = correct_query(query)
     except Exception:
         corrected_query = query
+    corrected_query = strip_size_tokens(corrected_query)
 
     # Cache'ten (Supabase) gelen kayitlar eski sema olabilir -- eksik alanlari
     # tamamla, aksi halde asagidaki post-processing KeyError ile 500 doner.

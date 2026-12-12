@@ -410,3 +410,28 @@ def test_book_titles_detected_as_media(title, media):
 def test_mouse_pad_is_accessory(query, title, ok):
     from app.comparator import is_logical_product
     assert is_logical_product(query, title) is ok
+
+
+@pytest.mark.parametrize("query,expected", [
+    ("adidas samba 42", "adidas samba"),
+    ("nike air force 1 44.5", "nike air force 1"),
+    ("kadın terlik 38", "kadın terlik"),
+    ("samsung tv 43", "samsung tv 43"),
+    ("lg 43 inç tv", "lg 43 inç tv"),
+])
+def test_shoe_size_stripped_from_matching_query(query, expected):
+    from app.comparator import strip_size_tokens
+    assert strip_size_tokens(query) == expected
+
+
+@pytest.mark.parametrize("query,title,ok", [
+    ("bebek arabası", "Connect³ Bebek Arabası Yağmurluk", False),
+    ("bebek arabası", "TommyBaby Classic Çift Yön Bebek Arabası Tam Yatarlı", True),
+    ("bebek arabası yağmurluğu", "Bebek Arabası Yağmurluğu Şeffaf", True),
+    ("mama sandalyesi", "Mama Sandalyesi Minderi", False),
+    ("erkek kol saati", "Erkek Çocuk Dijital Kol Saati", False),
+    ("erkek kol saati", "Casio F-91W Erkek Kol Saati", True),
+])
+def test_accessory_tail_and_adult_queries(query, title, ok):
+    from app.comparator import is_logical_product
+    assert is_logical_product(query, title) is ok
