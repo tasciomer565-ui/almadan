@@ -50,25 +50,6 @@ def get_store_distance(
     return None
 
 
-def _base_price(name: str) -> float:
-    lower = name.casefold()
-    price_rules = (
-        (("yag", "yağ"), 185.0),
-        (("sut", "süt"), 32.0),
-        (("peynir",), 92.0),
-        (("un",), 78.0),
-        (("cay", "çay"), 148.0),
-        (("seker", "şeker"), 142.0),
-        (("kahve",), 175.0),
-        (("deterjan",), 225.0),
-        (("yumurta",), 115.0),
-    )
-    for keywords, price in price_rules:
-        if any(keyword in lower for keyword in keywords):
-            return price
-    return 55.0
-
-
 def normalize_offers(name: str, offers: dict[str, float] | None) -> dict[str, float]:
     if not offers:
         return {}
@@ -111,6 +92,10 @@ SHIPPING_RULES = {
 
 
 def get_shipping_fee(store: str, subtotal: float) -> float:
+    """Tahmini kargo ücreti (SHIPPING_RULES: genel eşik/ücret, mağazada
+    değişebilir). Kuralı bilinmeyen mağaza için 0 döner -- arayüz bunu
+    "ücretsiz" diye DEĞİL, shipping_known=False ile "mağazada kontrol et"
+    diye göstermeli."""
     if subtotal <= 0:
         return 0.0
     limit, fee = SHIPPING_RULES.get(store, (0.0, 0.0))
@@ -258,6 +243,7 @@ def optimize_market_basket(
                 "store": store,
                 "subtotal": round(subtotal, 2),
                 "shipping_fee": round(shipping_fee, 2),
+                "shipping_known": store in SHIPPING_RULES,
                 "total": total,
                 "items": breakdown,
             }
@@ -326,6 +312,7 @@ def optimize_market_basket(
         total = round(subtotal + shipping_fee, 2)
         group["subtotal"] = subtotal
         group["shipping_fee"] = round(shipping_fee, 2)
+        group["shipping_known"] = store in SHIPPING_RULES
         group["total"] = total
         groups.append(group)
         split_total += total

@@ -283,3 +283,11 @@ class CartOptimizationTests(unittest.TestCase):
         res_update = update_shared_list(list_id, update_payload)
         self.assertTrue(res_update["items"][0]["checked"])
         self.assertEqual(res_update["version"], 2)
+
+
+def test_unknown_store_shipping_is_not_claimed_free():
+    from app.shopping import optimize_market_basket
+    res = optimize_market_basket([{"name": "Süt 1 L", "quantity": 1, "offers": {"bim": 30.0, "migros": 40.0}}])
+    opt = res["single_store"]
+    assert opt["store"] == "bim"
+    assert opt["shipping_known"] is False

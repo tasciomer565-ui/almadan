@@ -6129,15 +6129,17 @@ function renderBackendOptimization(result, mode) {
           const rule = SHIPPING_RULES[option.store];
           const remaining = rule ? Math.max(1, Math.ceil(rule[0] - option.subtotal)) : 0;
           return `
-            <p style="font-size:11.5px; color:var(--red); font-weight:700; margin-top:6px;">+ Kargo Ücreti: ${currency.format(option.shipping_fee)}</p>
+            <p style="font-size:11.5px; color:var(--red); font-weight:700; margin-top:6px;">+ Tahmini kargo: ${currency.format(option.shipping_fee)}</p>
             ${remaining > 0 ? `
               <div style="margin-top:8px; padding:8px 10px; border-radius:8px; background:rgba(245,158,11,0.1); border:1px solid rgba(245,158,11,0.3); display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-                <span style="font-size:11.5px; color:#92400e; font-weight:700;">📦 Kargo Bedava İpucu: ${currency.format(option.shipping_fee)} kargo ödemek yerine ${currency.format(remaining)} tutarında ürün ekleyerek kargoyu bedavaya getirin!</span>
+                <span style="font-size:11.5px; color:#92400e; font-weight:700;">📦 Kargo Bedava İpucu: ${currency.format(option.shipping_fee)} kargo ödemek yerine ${currency.format(remaining)} tutarında ürün ekleyerek kargoyu bedavaya getirebilirsin.</span>
                 <button type="button" class="secondary-button" style="font-size:11px; padding:4px 9px; height:auto; border-radius:6px;" onclick="addShippingFillerToCart(${remaining})">+ Tamamlayıcı Ekle</button>
               </div>
             ` : ""}
           `;
-        })() : `<p style="font-size:11.5px; color:var(--green); font-weight:700; margin-top:6px;">✓ Kargo / Teslimat Ücretsiz</p>`}
+        })() : (option.shipping_known
+          ? `<p style="font-size:11.5px; color:var(--green); font-weight:700; margin-top:6px;">✓ Bu tutarda kargo ücretsiz (tahmini)</p>`
+          : `<p style="font-size:11.5px; color:var(--muted); font-weight:600; margin-top:6px;">Kargo / teslimat ücreti dahil değil — mağazada kontrol et.</p>`)}
       </div>
       <div class="opt-store-card" style="padding:14px; border:1px solid var(--line); border-radius:10px; background:var(--surface, #fff);">
         ${option.items.map(item => `
@@ -6172,7 +6174,7 @@ function renderBackendOptimization(result, mode) {
               <span class="opt-store-name" style="color: var(--ink);">${escapeHtml(storeDisplayName(group.store))}${distanceText}</span>
               <span class="opt-store-total" style="color: var(--green); font-weight: 800;">${currency.format(group.total)}</span>
             </div>
-            ${group.shipping_fee > 0 ? `<p style="font-size:11.5px; color:var(--red); font-weight:700; margin-bottom:6px;">+ Kargo Ücreti: ${currency.format(group.shipping_fee)}</p>` : `<p style="font-size:11.5px; color:var(--green); font-weight:700; margin-bottom:6px;">✓ Kargo / Teslimat Ücretsiz</p>`}
+            ${group.shipping_fee > 0 ? `<p style="font-size:11.5px; color:var(--red); font-weight:700; margin-bottom:6px;">+ Tahmini kargo: ${currency.format(group.shipping_fee)}</p>` : (group.shipping_known ? `<p style="font-size:11.5px; color:var(--green); font-weight:700; margin-bottom:6px;">✓ Bu tutarda kargo ücretsiz (tahmini)</p>` : `<p style="font-size:11.5px; color:var(--muted); font-weight:600; margin-bottom:6px;">Kargo ücreti dahil değil — mağazada kontrol et.</p>`)}
             ${group.items.map(item => `
               <div class="opt-item-row" style="display: flex; justify-content: space-between; font-size: 13px; padding: 5px 0;">
                 <span>
