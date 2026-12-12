@@ -14,6 +14,7 @@
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#121412">
+    <script src="/static/consent.js"></script>
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8816248752189045"
      crossorigin="anonymous"></script>
     <title>Gizlilik Politikası — Almadan</title>
@@ -51,7 +52,7 @@
   </head>
   <body>
     <header class="bp-header">
-      <a href="/" class="bp-logo"><span class="bp-logo-mark">A</span>almadan</a>
+      <a href="/" class="bp-logo" aria-label="Almadan ana sayfa"><span class="bp-logo-mark" aria-hidden="true">A</span>almadan</a>
       <nav class="bp-nav">
         <a href="/hakkinda">Hakkında</a>
         <a href="/gizlilik" class="active">Gizlilik</a>
@@ -63,19 +64,35 @@
       <div class="bp-hero-inner">
         <p class="bp-eyebrow">ŞEFFAFLIK</p>
         <h1>Gizlilik Politikası</h1>
-        <p class="bp-hero-copy">Verilerini nasıl topladığımızı, kullandığımızı ve haklarını açıkça anlatıyoruz. Hiçbir veri satılmaz veya reklam amacıyla paylaşılmaz.</p>
+        <p class="bp-hero-copy">Verilerini nasıl topladığımızı, kullandığımızı ve haklarını açıkça anlatıyoruz. Kişisel verilerin satılmaz; sitede gösterilen reklamların çerezleri aşağıda ayrıca açıklanır.</p>
       </div>
     </section>
 
     <main class="bp-main">
-      <span class="bp-updated"><i data-lucide="clock" style="width:13px;height:13px;"></i> Son güncelleme: 13 Ağustos 2026</span>
+      <span class="bp-updated"><i data-lucide="clock" style="width:13px;height:13px;"></i> Son güncelleme: 13 Aralık 2026</span>
+
+      <h2><i data-lucide="building-2"></i> Veri sorumlusu</h2>
+      <p class="bp-body">6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) kapsamında veri sorumlusu:</p>
+      <ul class="bp-list">
+        <li><i data-lucide="user-round"></i><span><strong>Unvan / Ad Soyad:</strong> [DOLDURULACAK]</span></li>
+        <li><i data-lucide="map-pin"></i><span><strong>Adres:</strong> [DOLDURULACAK]</span></li>
+        <li><i data-lucide="mail"></i><span><strong>E-posta:</strong> <a href="mailto:info@almadan.app">info@almadan.app</a></span></li>
+        <li><i data-lucide="file-badge"></i><span><strong>VERBİS kaydı:</strong> [DOLDURULACAK — kayıt yükümlülüğü yoksa bu satır kaldırılır]</span></li>
+      </ul>
 
       <h2><i data-lucide="database"></i> Hangi verileri topluyoruz?</h2>
       <ul class="bp-list">
         <li><i data-lucide="user"></i><span><strong>Hesap bilgileri:</strong> Kayıt olursan e-posta adresin ve tercihlerin saklanır. Kayıt olmadan da temel özellikleri kullanabilirsin.</span></li>
         <li><i data-lucide="smartphone"></i><span><strong>Cihaz tanımlayıcısı:</strong> Takip listeni cihazına bağlamak için rastgele üretilen anonim bir kimlik kullanılır.</span></li>
         <li><i data-lucide="link"></i><span><strong>Kullanım verileri:</strong> Yapıştırdığın ürün linkleri ve takibe aldığın ürünler, sana fiyat bildirimi gönderebilmek için saklanır.</span></li>
+        <li><i data-lucide="camera"></i><span><strong>Kamera ve fotoğraflar (isteğe bağlı):</strong> Kamera yalnızca sen barkod/fiş tarama düğmesine bastığında açılır. Barkod okuma cihazında yapılır. Fiş veya ürün fotoğrafı yüklersen görüntü, metnin okunması için OCR/görsel analiz hizmet sağlayıcısına (OCR.space; yapılandırılmışsa OpenAI) iletilir; görüntünün kendisi bizim sunucularımızda saklanmaz, yalnızca okunan ürün/fiyat satırları kaydedilir.</span></li>
+        <li><i data-lucide="map-pin"></i><span><strong>Konum (isteğe bağlı):</strong> Yakındaki mağazaları göstermek için tarayıcı konum izni istenir. İzin vermezsen il/ilçe seçimiyle devam edebilirsin. Konum yalnızca o anki sorgu için kullanılır, konum geçmişi tutulmaz.</span></li>
+        <li><i data-lucide="send"></i><span><strong>İletişim formu ve bildirimler:</strong> İletişim formunda verdiğin e-posta ve mesaj ile "yanlış fiyat/eşleşme" bildirimlerin, yalnızca yanıt vermek ve veriyi düzeltmek için saklanır.</span></li>
+        <li><i data-lucide="bell"></i><span><strong>Bildirim izni ve bülten (isteğe bağlı):</strong> Tarayıcı anlık bildirim aboneliği ve e-posta bülteni yalnızca açık onayınla başlar; her bildirimde/e-postada abonelikten çıkabilirsin.</span></li>
       </ul>
+
+      <h2><i data-lucide="server"></i> Hizmet sağlayıcılar ve yurt dışına aktarım</h2>
+      <p class="bp-body">Hizmeti sunmak için şu altyapı sağlayıcılarını kullanıyoruz: barındırma (Render), veritabanı ve kimlik doğrulama (Supabase), hata izleme (Sentry, yapılandırılmışsa), fiş okuma (OCR.space), reklam (Google AdSense). Bu sağlayıcıların sunucuları yurt dışında olabilir; aktarım KVKK m.9 kapsamındaki güvencelere dayanır. Sağlayıcılara yalnızca ilgili işlem için gereken veri iletilir.</p>
 
       <h2><i data-lucide="settings-2"></i> Verilerini nasıl kullanıyoruz?</h2>
       <ul class="bp-list">
@@ -83,7 +100,7 @@
         <li><i data-lucide="check"></i><span>Hedef fiyat bildirimlerini göndermek için</span></li>
         <li><i data-lucide="check"></i><span>Hizmeti iyileştirmek için (toplu, anonim istatistikler)</span></li>
       </ul>
-      <p class="bp-body">Verilerin üçüncü taraflara <strong>satılmaz</strong> ve reklam amacıyla paylaşılmaz.</p>
+      <p class="bp-body">Kişisel verilerin üçüncü taraflara <strong>satılmaz</strong>. Hesap, takip listesi, fiş ve iletişim verilerin reklam ortaklarıyla paylaşılmaz. Reklam çerezleri yalnızca bir sonraki bölümde açıklandığı şekilde, Google tarafından kullanılır.</p>
 
       <h2><i data-lucide="cookie"></i> Çerezler</h2>
       <p class="bp-body">Hizmetin çalışması için zorunlu çerezler kullanılır: oturum kimliği, cihaz kimliği ve güvenlik (CSRF) çerezi. Ayrıca sitede Google AdSense ile reklam gösterilebilir; Google ve reklam ortakları, ilgi alanına göre reklam sunmak için kendi çerezlerini kullanabilir. Bu çerezleri tarayıcı ayarlarından reddedebilir ya da <a href="https://adssettings.google.com" class="bp-link" target="_blank" rel="noopener">Google Reklam Ayarları</a>'ndan yönetebilirsin.</p>
@@ -127,7 +144,7 @@
     </main>
 
     <footer class="bp-footer">
-      <a href="/fiyat-rehberi">Fiyat Rehberi</a> · <a href="/hakkinda">Hakkında</a> · <a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-kosullari">Kullanım Koşulları</a> · <a href="/iletisim">İletişim</a>
+      <a href="/fiyat-rehberi">Fiyat Rehberi</a> · <a href="/hakkinda">Hakkında</a> · <a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-kosullari">Kullanım Koşulları</a> · <a href="/iletisim">İletişim</a> · <a href="#" data-consent-open>Çerez tercihleri</a>
       <p>© <span id="copyYear">2026</span> Almadan</p>
     </footer>
     <script>window.addEventListener('load', () => { if (window.lucide) lucide.createIcons(); const y = document.getElementById('copyYear'); if (y) y.textContent = new Date().getFullYear(); });</script>

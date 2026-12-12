@@ -94,3 +94,26 @@ def test_category_page_has_category_specific_term_links(monkeypatch):
     assert 'href="/fiyat/beyaz-peynir"' not in html
     assert "yakında" not in html.lower()
     main._CATEGORY_TERMS_CACHE.clear()
+
+
+def test_consent_script_loads_before_adsense_everywhere():
+    import re
+    from pathlib import Path
+    for name in ["gizlilik.html", "hakkinda.html", "iletisim.html", "kullanim-kosullari.html"]:
+        html = Path("public/static", name).read_text(encoding="utf-8")
+        assert html.index("/static/consent.js") < html.index("adsbygoogle.js"), name
+        assert "data-consent-open" in html, name
+    idx = Path("public/static/index.html").read_text(encoding="utf-8")
+    assert "/static/consent.js" in idx and "data-consent-open" in idx
+    js = Path("public/static/consent.js").read_text(encoding="utf-8")
+    assert re.search(r'gtag\("consent", "default"', js)
+    assert "requestNonPersonalizedAds = 1" in js
+
+
+def test_privacy_policy_has_controller_and_processing_sections():
+    from pathlib import Path
+    html = Path("public/static/gizlilik.html").read_text(encoding="utf-8")
+    for needle in ["Veri sorumlusu", "[DOLDURULACAK]", "Kamera ve fotoğraflar", "Konum (isteğe bağlı)",
+                   "yurt dışına aktarım", "OCR.space"]:
+        assert needle in html, needle
+    assert "Hiçbir veri satılmaz veya reklam amacıyla paylaşılmaz" not in html

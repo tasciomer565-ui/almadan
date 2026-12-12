@@ -218,8 +218,9 @@ _SITE_HEADER_HTML = """<header class="bp-header">
 def _site_footer_html() -> str:
     return f"""<footer class="bp-footer">
       <nav aria-label="Alt bilgi">
-        <a href="/hakkinda">Hakkında</a> · <a href="/fiyat-rehberi">Fiyat Rehberi</a> · <a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-kosullari">Kullanım Koşulları</a> · <a href="/iletisim">İletişim</a>
+        <a href="/hakkinda">Hakkında</a> · <a href="/fiyat-rehberi">Fiyat Rehberi</a> · <a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-kosullari">Kullanım Koşulları</a> · <a href="/iletisim">İletişim</a> · <a href="#" data-consent-open>Çerez tercihleri</a>
       </nav>
+      <script src="/static/consent.js" defer></script>
       <p class="bp-disclaimer">Fiyat ve stok bilgileri mağazalarda anlık değişebilir; satın almadan önce mağaza sayfasını kontrol et. Mağaza adları ve logoları ilgili sahiplerinin tescilli markalarıdır; Almadan bu mağazaların resmi temsilcisi değildir. Bazı mağaza bağlantıları ortaklık (affiliate) bağlantısı olabilir; bu, gösterilen fiyatı değiştirmez.</p>
       <p>© {datetime.now().year} Almadan</p>
     </footer>"""

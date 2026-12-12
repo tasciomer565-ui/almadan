@@ -33,3 +33,9 @@ Koddan tek başına çözülemeyen işler. Her madde: neden + net adımlar.
 ### 7. AdSense yeniden başvuru (#34)
 - İnce içerik temizliği yapıldı (boş mağaza/kupon/trend sayfaları noindex, şablon metinler kaldırıldı). Değişiklikler canlıya çıktıktan ve Google yeniden taradıktan sonra (~2-4 hafta) AdSense panelinden "İnceleme iste" adımını sen yapmalısın.
 - Sitemap'i yeniden üret: `python scripts/generate_sitemap.py` (Supabase env'leriyle çalıştırılırsa kampanyasız mağazalar sitemap'ten düşer).
+
+### 8. KVKK veri sorumlusu bilgileri (#81)
+- `public/static/gizlilik.html` → "Veri sorumlusu" bölümündeki `[DOLDURULACAK]` alanlarını (unvan/ad soyad, adres, VERBİS durumu) gerçek bilgilerle doldur. Kişisel kimlik/adres bilgisi uydurulmadı.
+
+### 9. Çerez onayı / CMP (#83)
+- Koda Google Consent Mode v2 ile çalışan hafif onay bandı eklendi (`public/static/consent.js`; varsayılan reddedildi, onaysız kişiselleştirilmemiş reklam). AB/İngiltere trafiğin varsa Google, sertifikalı bir CMP istiyor: AdSense → Gizlilik ve mesajlaşma → "Avrupa düzenlemeleri" mesajını açabilirsin (bu durumda bizim bant TR ziyaretçiler için kalır).
