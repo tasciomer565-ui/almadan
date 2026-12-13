@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import urllib.parse
 import re
 import requests
@@ -24,6 +25,8 @@ LOCAL_SOURCES = {"migros", "carrefoursa", "sokmarket", "metro"}
 # çalıştıramaz, sıraya girip toplam süreyi katlar. Kendi geniş havuzumuzu kullanıyoruz.
 _SCAN_EXECUTOR = ThreadPoolExecutor(max_workers=48, thread_name_prefix="scan")
 from app.store_health import guarded_call  # noqa: E402  (devre kesici)
+
+logger = logging.getLogger("almadan.search")
 
 YAHOO_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 
@@ -750,12 +753,19 @@ async def marketplace_scan(query: str, fallback: bool = False, forced_category: 
     except asyncio.TimeoutError:
         # Süre dolduğunda o ana kadar biten task'ların sonucunu kullan, geri kalanı iptal et.
         results_raw = []
+        pending = 0
         for t in all_tasks:
             if t.done() and not t.cancelled():
                 exc = t.exception()
                 results_raw.append(exc if exc else t.result())
             else:
+                pending += 1
                 t.cancel()
+        # Biten mağazaların sonuçlarıyla devam ediliyor; geç kalanlar thread'de
+        # bitince store_health'e "yavaş" kaydı düşer ve art arda 3 kez olursa
+        # 10 dk devre dışı kalır (mağaza bazlı zaman aşımı).
+        logger.info("marketplace_scan zaman aşımı: %d/%d mağaza 9.5 sn'de yanıt vermedi (q=%r)",
+                    pending, len(all_tasks), query[:60])
 
     all_products = []
     seen_urls = set()
