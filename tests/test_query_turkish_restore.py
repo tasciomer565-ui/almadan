@@ -71,3 +71,14 @@ def test_controller_query_does_not_demote_controllers():
     assert not is_secondary_item("ps5 kol", "BOOD PS5 Kablosuz Oyun Kolu Beyaz")
     assert is_secondary_item("ps5 kol", "PS5 Slim Digital Oyun Konsolu + DualSense Kol")
     assert is_secondary_item("ps5", "Sony DualSense Controller")
+
+
+@pytest.mark.parametrize("query,title,expected", [
+    ("erkek kot pantolon", "DeepSEA Hakiki Deri Erkek Spor Kemer Kısaltılabilir Kot Pantolon Kemeri", False),
+    ("erkek kot pantolon", "DeepSEA Erkek Slim Fit Kot Pantolon", True),
+    ("duvar boyası", "Filli Boya Duvar Boyası 2.5 L", True),
+    ("valiz", "Samsonite Valiz Kılıfı", False),
+])
+def test_accessory_tail_after_trailing_product_noun(query, title, expected):
+    from app.comparator import is_logical_product
+    assert is_logical_product(query, title) is expected

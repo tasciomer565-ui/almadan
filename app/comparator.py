@@ -1076,7 +1076,8 @@ _ACCESSORY_TAILS = (
     "minderi", "tentesi", "tente", "ayak örtüsü", "ayak tulumu", "organizer",
     "organizeri", "çanta", "çantası", "askısı", "kancası", "bardaklık",
     "bardaklığı", "kılıf", "kılıfı", "örtüsü", "tekerleği", "tekerlek",
-    "yedek", "aparatı", "bağlantı aparatı", "adaptörü",
+    "yedek", "aparatı", "bağlantı aparatı", "adaptörü", "kemeri", "askılığı",
+    "düğmesi", "yaması", "fırçası", "spreyi", "boyası", "kalıbı",
 )
 
 
@@ -1085,12 +1086,30 @@ def is_query_followed_by_accessory(query: str, title: str) -> bool:
     if len(q.split()) < 2:
         return False
     t = re.sub(r"\s+", " ", _lower_variants(title))
+    words = q.split()
+    # Sorgunun tamamı ya da sondaki ürün adı ("erkek kot pantolon" →
+    # "kot pantolon", "pantolon") + aksesuar eki: "Kot Pantolon Kemeri".
+    phrases = [" ".join(words[i:]) for i in range(len(words))]
     for tail in _ACCESSORY_TAILS:
         if tail in q:
             continue
-        if re.search(re.escape(q) + r" " + re.escape(tail) + r"(?![\wçğıöşü])", t):
-            return True
+        for ph in phrases:
+            single = " " not in ph
+            if single and (len(ph) < 5 or tail not in _SAFE_SINGLE_TAILS):
+                continue
+            if re.search(r"(?<![\wçğıöşü])" + re.escape(ph) + r" " + re.escape(tail) + r"(?![\wçğıöşü])", t):
+                return True
     return False
+
+
+# Tek kelimelik ürün adından sonra gelince kesin aksesuar olan ekler
+# ("pantolon kemeri", "telefon kılıfı"); "boyası/spreyi/fırçası" gibi tek
+# başına ürün de olabilenler ("duvar boyası") burada yok.
+_SAFE_SINGLE_TAILS = frozenset({
+    "kemeri", "kılıfı", "çantası", "askısı", "minderi", "yağmurluğu", "kancası",
+    "düğmesi", "yaması", "tekerleği", "adaptörü", "aparatı", "organizeri",
+    "örtüsü", "askılığı", "cibinliği", "tentesi", "bardaklığı",
+})
 
 
 def is_holder_or_organizer(query: str, title: str) -> bool:
