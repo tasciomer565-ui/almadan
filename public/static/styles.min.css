@@ -24,6 +24,10 @@ i[data-lucide] {
   --lime: #1b5e3f;
   /* Metin olarak kullanılan yeşil: koyu temada açık ton (WCAG AA 4.5:1). */
   --green-ink: #1b5e3f;
+  --ok-ink: #15803d;
+  --amber-ink: #b45309;
+  --danger-ink: #b91c1c;
+  --surface-soft: rgba(255, 255, 255, 0.82);
   --yellow: #d97706;
   --red: #b91c1c;
   --blue: #2563eb;
@@ -2387,6 +2391,7 @@ body.dark-theme .picked-badge {
 .analysis-status-badge.bg-red { background: #f8d7d3; color: #9d332a; }
 .analysis-status-badge.bg-yellow { background: #fae7a5; color: #775815; }
 .analysis-status-badge.bg-gray { background: var(--line); color: var(--muted); }
+body.dark-theme .analysis-status-badge.bg-gray { color: #b4bac3; }
 .analysis-status-badge.bg-blue { background: #d1ecf8; color: #1f5077; }
 
 .unit-price-row {
@@ -2427,6 +2432,10 @@ body.dark-theme {
   --border: #2e3240;
   --green-dark: #8ed7aa;
   --green-ink: #6fcf97;
+  --ok-ink: #4ade80;
+  --amber-ink: #fbbf24;
+  --danger-ink: #f87171;
+  --surface-soft: rgba(255, 255, 255, 0.04);
   --green-bg: rgba(142, 215, 170, 0.07);
   background-color: var(--bg);
   color: var(--ink);

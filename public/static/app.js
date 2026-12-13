@@ -2562,11 +2562,11 @@ async function showAdminDashboard() {
     document.getElementById("adminStatsBody").innerHTML = `
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:20px;">
         <div style="background:rgba(40,122,80,0.07); border-radius:10px; padding:14px; text-align:center;">
-          <div style="font-size:28px; font-weight:800; color:#287a50;">${cache_hit_rate_pct}%</div>
+          <div style="font-size:28px; font-weight:800; color:var(--green-ink);">${cache_hit_rate_pct}%</div>
           <div style="font-size:11px; color:var(--ink-light); margin-top:4px;">Cache Hit Oranı</div>
         </div>
         <div style="background:rgba(40,122,80,0.07); border-radius:10px; padding:14px; text-align:center;">
-          <div style="font-size:28px; font-weight:800; color:#287a50;">${total_searches}</div>
+          <div style="font-size:28px; font-weight:800; color:var(--green-ink);">${total_searches}</div>
           <div style="font-size:11px; color:var(--ink-light); margin-top:4px;">Toplam Arama (7 gün)</div>
         </div>
       </div>
@@ -2710,11 +2710,11 @@ function renderMarketAnalysisBanner(analysis) {
   const highStore = analysis.highest_store ? storeDisplayName(analysis.highest_store) : "En Pahalı";
 
   const fakeWarningHtml = analysis.fake_discount_count > 0
-    ? `<div style="margin-top:10px;padding:7px 10px;border-radius:6px;background:rgba(220,38,38,0.1);border:1px solid rgba(220,38,38,0.28);color:#b91c1c;font-size:11.5px;font-weight:700;display:flex;align-items:center;gap:6px;">
+    ? `<div style="margin-top:10px;padding:7px 10px;border-radius:6px;background:rgba(220,38,38,0.1);border:1px solid rgba(220,38,38,0.28);color:var(--danger-ink);font-size:11.5px;font-weight:700;display:flex;align-items:center;gap:6px;">
          <i data-lucide="shield-alert" style="width:14px;height:14px;flex-shrink:0;"></i>
          <span>Sahte İndirim Denetimi: ${analysis.fake_discount_count} satıcıda şişirilmiş eski fiyat tespit edildi!</span>
        </div>`
-    : `<div style="margin-top:10px;padding:6px 10px;border-radius:6px;background:rgba(22,163,74,0.08);border:1px solid rgba(22,163,74,0.2);color:#15803d;font-size:11px;font-weight:600;display:flex;align-items:center;gap:6px;">
+    : `<div style="margin-top:10px;padding:6px 10px;border-radius:6px;background:rgba(22,163,74,0.08);border:1px solid rgba(22,163,74,0.2);color:var(--ok-ink);font-size:11px;font-weight:600;display:flex;align-items:center;gap:6px;">
          <i data-lucide="shield-check" style="width:14px;height:14px;flex-shrink:0;"></i>
          <span>Sahte İndirim Denetimi: İncelenen ${analysis.store_count || 1} mağazada aldatıcı fiyat şişirmesi görülmedi.</span>
        </div>`;
@@ -2742,10 +2742,10 @@ function renderMarketAnalysisBanner(analysis) {
         ${escapeHtml(analysis.summary || "")}
       </p>
 
-      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:rgba(255,255,255,0.82);padding:10px 6px;border-radius:8px;border:1px solid rgba(0,0,0,0.07);">
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:var(--surface-soft);padding:10px 6px;border-radius:8px;border:1px solid var(--line);">
         <div style="text-align:center;min-width:0;">
-          <div style="font-size:10px;font-weight:700;color:#15803d;text-transform:uppercase;">En Ucuz</div>
-          <div style="font-size:clamp(11.5px,3.2vw,14px);font-weight:800;color:#15803d;margin-top:2px;white-space:nowrap;">${currency.format(analysis.cheapest_price || 0)}</div>
+          <div style="font-size:10px;font-weight:700;color:var(--ok-ink);text-transform:uppercase;">En Ucuz</div>
+          <div style="font-size:clamp(11.5px,3.2vw,14px);font-weight:800;color:var(--ok-ink);margin-top:2px;white-space:nowrap;">${currency.format(analysis.cheapest_price || 0)}</div>
           <div style="font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(cheapStore)}</div>
         </div>
         <div style="text-align:center;min-width:0;border-left:1px solid rgba(0,0,0,0.08);border-right:1px solid rgba(0,0,0,0.08);padding:0 4px;">
@@ -2754,14 +2754,14 @@ function renderMarketAnalysisBanner(analysis) {
           <div style="font-size:10px;color:var(--muted);">Adil Değer</div>
         </div>
         <div style="text-align:center;min-width:0;">
-          <div style="font-size:10px;font-weight:700;color:#b91c1c;text-transform:uppercase;">En Yüksek</div>
-          <div style="font-size:clamp(11.5px,3.2vw,14px);font-weight:800;color:#b91c1c;margin-top:2px;white-space:nowrap;">${currency.format(analysis.highest_price || 0)}</div>
+          <div style="font-size:10px;font-weight:700;color:var(--danger-ink);text-transform:uppercase;">En Yüksek</div>
+          <div style="font-size:clamp(11.5px,3.2vw,14px);font-weight:800;color:var(--danger-ink);margin-top:2px;white-space:nowrap;">${currency.format(analysis.highest_price || 0)}</div>
           <div style="font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(highStore)}</div>
         </div>
       </div>
 
       ${analysis.max_savings_tl >= 5 ? `
-        <div style="margin-top:8px;font-size:12px;font-weight:800;color:#15803d;text-align:center;">
+        <div style="margin-top:8px;font-size:12px;font-weight:800;color:var(--ok-ink);text-align:center;">
           💰 En ucuz mağazayı seçerek tam ${currency.format(analysis.max_savings_tl)} (%${Math.round(analysis.max_savings_pct || 0)}) tasarruf edersin!
         </div>
       ` : ""}
@@ -2939,15 +2939,15 @@ function showSearchResults(response) {
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
           <span style="font-size:11px;font-weight:800;color:var(--muted);">SIRALA:</span>
           <button type="button" onclick="applySearchSortAndFilter('${escapeHtml(activeStoreFilter)}', 'price_asc')"
-            style="font-size:11px;font-weight:700;padding:4px 9px;border-radius:6px;cursor:pointer;border:1px solid ${activeSortMode === 'price_asc' ? '#287a50' : 'var(--line)'};background:${activeSortMode === 'price_asc' ? '#287a50' : '#fff'};color:${activeSortMode === 'price_asc' ? '#fff' : 'var(--ink)'};">
+            style="font-size:11px;font-weight:700;padding:4px 9px;border-radius:6px;cursor:pointer;border:1px solid ${activeSortMode === 'price_asc' ? '#287a50' : 'var(--line)'};background:${activeSortMode === 'price_asc' ? '#287a50' : 'var(--surface)'};color:${activeSortMode === 'price_asc' ? '#fff' : 'var(--ink)'};">
             En Ucuz Fiyat
           </button>
           <button type="button" onclick="applySearchSortAndFilter('${escapeHtml(activeStoreFilter)}', 'discount_desc')"
-            style="font-size:11px;font-weight:700;padding:4px 9px;border-radius:6px;cursor:pointer;border:1px solid ${activeSortMode === 'discount_desc' ? '#287a50' : 'var(--line)'};background:${activeSortMode === 'discount_desc' ? '#287a50' : '#fff'};color:${activeSortMode === 'discount_desc' ? '#fff' : 'var(--ink)'};">
+            style="font-size:11px;font-weight:700;padding:4px 9px;border-radius:6px;cursor:pointer;border:1px solid ${activeSortMode === 'discount_desc' ? '#287a50' : 'var(--line)'};background:${activeSortMode === 'discount_desc' ? '#287a50' : 'var(--surface)'};color:${activeSortMode === 'discount_desc' ? '#fff' : 'var(--ink)'};">
             Gerçek İndirim Oranı
           </button>
           <button type="button" onclick="applySearchSortAndFilter('${escapeHtml(activeStoreFilter)}', 'unit_asc')"
-            style="font-size:11px;font-weight:700;padding:4px 9px;border-radius:6px;cursor:pointer;border:1px solid ${activeSortMode === 'unit_asc' ? '#287a50' : 'var(--line)'};background:${activeSortMode === 'unit_asc' ? '#287a50' : '#fff'};color:${activeSortMode === 'unit_asc' ? '#fff' : 'var(--ink)'};">
+            style="font-size:11px;font-weight:700;padding:4px 9px;border-radius:6px;cursor:pointer;border:1px solid ${activeSortMode === 'unit_asc' ? '#287a50' : 'var(--line)'};background:${activeSortMode === 'unit_asc' ? '#287a50' : 'var(--surface)'};color:${activeSortMode === 'unit_asc' ? '#fff' : 'var(--ink)'};">
             Birim Fiyat (Lt/Kg)
           </button>
         </div>
@@ -2956,7 +2956,7 @@ function showSearchResults(response) {
         <span style="font-size:11px;font-weight:800;color:var(--muted);">💳 KART NET FİYAT:</span>
         ${cardCampaigns.map(c => `
           <button type="button" class="card-campaign-pill" data-card-id="${c.id}" onclick="selectCardCampaign('${c.id}')"
-            style="font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:12px;cursor:pointer;border:1px solid ${selectedCard === c.id ? '#287a50' : 'var(--line)'};background:${selectedCard === c.id ? '#287a50' : '#fff'};color:${selectedCard === c.id ? '#fff' : 'var(--ink)'};">
+            style="font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:12px;cursor:pointer;border:1px solid ${selectedCard === c.id ? '#287a50' : 'var(--line)'};background:${selectedCard === c.id ? '#287a50' : 'var(--surface)'};color:${selectedCard === c.id ? '#fff' : 'var(--ink)'};">
             ${escapeHtml(c.label)}
           </button>
         `).join("")}
@@ -2965,12 +2965,12 @@ function showSearchResults(response) {
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
           <span style="font-size:11px;font-weight:800;color:var(--muted);">MAĞAZA:</span>
           <button type="button" onclick="applySearchSortAndFilter('ALL', '${escapeHtml(activeSortMode)}')"
-            style="font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:12px;cursor:pointer;border:1px solid ${activeStoreFilter === 'ALL' ? '#287a50' : 'var(--line)'};background:${activeStoreFilter === 'ALL' ? 'rgba(40,122,80,0.12)' : '#fff'};color:${activeStoreFilter === 'ALL' ? '#287a50' : 'var(--ink)'};">
+            style="font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:12px;cursor:pointer;border:1px solid ${activeStoreFilter === 'ALL' ? '#287a50' : 'var(--line)'};background:${activeStoreFilter === 'ALL' ? 'rgba(40,122,80,0.12)' : 'var(--surface)'};color:${activeStoreFilter === 'ALL' ? 'var(--green-ink)' : 'var(--ink)'};">
             Tümü (${allProducts.length})
           </button>
           ${storeKeys.map(sk => `
             <button type="button" onclick="applySearchSortAndFilter('${escapeHtml(sk)}', '${escapeHtml(activeSortMode)}')"
-              style="font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:12px;cursor:pointer;border:1px solid ${activeStoreFilter === sk ? '#287a50' : 'var(--line)'};background:${activeStoreFilter === sk ? 'rgba(40,122,80,0.12)' : '#fff'};color:${activeStoreFilter === sk ? '#287a50' : 'var(--ink)'};">
+              style="font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:12px;cursor:pointer;border:1px solid ${activeStoreFilter === sk ? '#287a50' : 'var(--line)'};background:${activeStoreFilter === sk ? 'rgba(40,122,80,0.12)' : 'var(--surface)'};color:${activeStoreFilter === sk ? 'var(--green-ink)' : 'var(--ink)'};">
               ${escapeHtml(storeDisplayName(sk))} (${storeCounts[sk]})
             </button>
           `).join("")}
@@ -3050,7 +3050,7 @@ function showSearchResults(response) {
           const isCheapestNode = !isOutOfStock && item.price === cheapestPrice;
           const priceDisplayHtml = isOutOfStock
             ? `<strong style="font-size: 15px; color: var(--muted); font-style: italic;">Stokta Yok</strong>`
-            : `<strong style="font-size: 17px; font-weight: 800; color: ${isCheapestNode ? 'var(--green)' : 'var(--ink)'};" class="price-display-strong">${currency.format(item.price)}</strong>`;
+            : `<strong style="font-size: 17px; font-weight: 800; color: ${isCheapestNode ? 'var(--green-ink)' : 'var(--ink)'};" class="price-display-strong">${currency.format(item.price)}</strong>`;
 
           const storeLinkHtml = !isOutOfStock && item.url
             ? `<a href="${escapeHtml(addAffiliateTag(item.url, item.source))}" target="_blank" rel="sponsored nofollow noopener noreferrer"
@@ -3084,7 +3084,7 @@ function showSearchResults(response) {
                  <i data-lucide="shield-alert" style="width: 13px; height: 13px; flex-shrink: 0;"></i> Şüpheli Fiyat Uyarısı!
                </div>`
             : item.extra_info?.fake_discount
-            ? `<div style="display: flex; align-items: center; gap: 4px; color: #b91c1c; font-size: 11px; margin-top: 5px; font-weight: 700;">
+            ? `<div style="display: flex; align-items: center; gap: 4px; color: var(--danger-ink); font-size: 11px; margin-top: 5px; font-weight: 700;">
                  <i data-lucide="alert-triangle" style="width: 12px; height: 12px; flex-shrink: 0;"></i> ${escapeHtml(item.extra_info.fake_discount_note || "Şişirilmiş eski fiyat / sözde indirim")}
                </div>`
             : "";
@@ -3135,7 +3135,7 @@ function showSearchResults(response) {
                     ${priceDisplayHtml}
                   </div>
                   ${originalPriceHtml}
-                  <span class="net-card-price-badge" data-raw-price="${Number(item.price || 0)}" style="display:none; font-size:10.5px; font-weight:700; color:#15803d; background:rgba(22,163,74,0.12); padding:2px 6px; border-radius:6px;"></span>
+                  <span class="net-card-price-badge" data-raw-price="${Number(item.price || 0)}" style="display:none; font-size:10.5px; font-weight:700; color:var(--ok-ink); background:rgba(22,163,74,0.12); padding:2px 6px; border-radius:6px;"></span>
                   ${(() => {
                     const t = item.price_trend;
                     if (!t) return "";
@@ -3152,7 +3152,7 @@ function showSearchResults(response) {
                 </div>
                 <div style="display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; align-items: center; margin-left: auto;">
                   ${!isOutOfStock && item.price > 0 ? `
-                    <button type="button" class="secondary-button" title="Fiyat %10 düşünce hedef alarm kur" style="padding: 5px 8px; font-size: 10.5px; height: auto; width: auto; border-radius: 7px; border-color: rgba(217,119,6,0.35); color: #b45309; background: rgba(245,158,11,0.08);" onclick="event.stopPropagation(); trackSearchResultWithTarget(this, ${index}, 10);">
+                    <button type="button" class="secondary-button" title="Fiyat %10 düşünce hedef alarm kur" style="padding: 5px 8px; font-size: 10.5px; height: auto; width: auto; border-radius: 7px; border-color: rgba(217,119,6,0.35); color: var(--amber-ink); background: rgba(245,158,11,0.08);" onclick="event.stopPropagation(); trackSearchResultWithTarget(this, ${index}, 10);">
                       🎯 -%10 Alarm
                     </button>
                   ` : ""}
@@ -3287,7 +3287,7 @@ function buildDynamicBrandFilterHtml(products, originalQuery) {
       </button>
       ${brands.map(([key, info]) => `
         <button type="button" class="brand-filter-chip" data-brand="${escapeHtml(key)}" onclick="filterSearchResultsByBrand('${escapeHtml(key)}', this)"
-          style="font-size:11px;font-weight:600;padding:4px 10px;border-radius:999px;border:1px solid var(--border,#e6e4dd);background:#fff;color:var(--ink);cursor:pointer;">
+          style="font-size:11px;font-weight:600;padding:4px 10px;border-radius:999px;border:1px solid var(--border,#e6e4dd);background:var(--surface,#fff);color:var(--ink);cursor:pointer;">
           ${escapeHtml(info.label)} (${info.count})
         </button>
       `).join("")}
@@ -3797,7 +3797,7 @@ async function findAlternativeSellers(parsed) {
 
     let html = urlAnalysisHtml + fakeDiscountWarning + `
       <div style="font-size:11px;font-weight:700;color:var(--ink-2);margin-bottom:8px;letter-spacing:.5px;text-transform:uppercase;">
-        ${alts.length} Mağaza Karşılaştırması ${maxPrice2 > minPrice2 + 1 ? `· <span style="color:#287a50;">${currency.format((maxPrice2-minPrice2))} tasarruf mümkün</span>` : ""}
+        ${alts.length} Mağaza Karşılaştırması ${maxPrice2 > minPrice2 + 1 ? `· <span style="color:var(--green-ink);">${currency.format((maxPrice2-minPrice2))} tasarruf mümkün</span>` : ""}
       </div>
       <div style="display:flex;flex-direction:column;gap:7px;">`;
 
@@ -3834,7 +3834,7 @@ async function findAlternativeSellers(parsed) {
           </div>
           <div style="font-weight:800;color:var(--green-dark);text-align:right;flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;">
             <span style="font-size:15px;">${finalPrice}${oldPriceDisplay}</span>
-            ${savingVsMax > 1 ? `<span style="font-size:10px;color:#287a50;font-weight:700;">−₺${savingVsMax.toFixed(0)}</span>` : ""}
+            ${savingVsMax > 1 ? `<span style="font-size:10px;color:var(--green-ink);font-weight:700;">−₺${savingVsMax.toFixed(0)}</span>` : ""}
           </div>
         </div>
       `;
@@ -4198,7 +4198,7 @@ function openProduct(id) {
         <div style="display: flex; flex-direction: column; gap: 8px;">
           ${comparison.map((item, idx) => {
             const isCheapest = idx === 0 && item.price < product.current_price;
-            const borderStyle = isCheapest ? "border: 1px solid var(--green); background: #eaf6ec;" : "border: 1px solid var(--line); background: white;";
+            const borderStyle = isCheapest ? "border: 1px solid var(--green); background: var(--green-bg);" : "border: 1px solid var(--line); background: var(--surface);";
             const badgeStyle = isCheapest ? "background: var(--green); color: white; padding: 2px 4px; border-radius: 4px; font-size: 9px; font-weight: 800; margin-left: 4px;" : "";
             return `
             <div style="display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-radius: 6px; ${borderStyle}">
@@ -5387,7 +5387,7 @@ function showBarcodeCategoryMismatch(productTitle, searchQuery, suggestedCategor
     <div class="dialog-body" style="max-width: 420px;">
       <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px;">
         <div style="width: 40px; height: 40px; background: rgba(40,122,80,0.1); border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-          <i data-lucide="${catInfo.icon}" style="width: 18px; height: 18px; color: #287a50;"></i>
+          <i data-lucide="${catInfo.icon}" style="width: 18px; height: 18px; color: var(--green-ink);"></i>
         </div>
         <div>
           <h3 style="margin: 0 0 2px; font-size: 16px;">Ürün sepete eklendi</h3>
@@ -7833,7 +7833,7 @@ async function showSellerSelectionDialog(parsed) {
       const linksHtml = links.length ? `
         <p style="font-size:13px; color:var(--ink-2); margin:16px 0 10px; text-align:left;">Bu mağazalarda kendin aramaya devam edebilirsin:</p>
         <div style="display:flex; flex-direction:column; gap:8px;">
-          ${links.map(l => `<a href="${escapeHtml(l.url)}" target="_blank" rel="nofollow noopener noreferrer" style="display:flex; justify-content:space-between; align-items:center; padding:11px 14px; border:1.5px solid var(--border); border-radius:10px; text-decoration:none; color:var(--ink); font-weight:600; font-size:14px;"><span>🔎 ${escapeHtml(l.label)}</span><span style="color:#287a50;">→</span></a>`).join("")}
+          ${links.map(l => `<a href="${escapeHtml(l.url)}" target="_blank" rel="nofollow noopener noreferrer" style="display:flex; justify-content:space-between; align-items:center; padding:11px 14px; border:1.5px solid var(--border); border-radius:10px; text-decoration:none; color:var(--ink); font-weight:600; font-size:14px;"><span>🔎 ${escapeHtml(l.label)}</span><span style="color:var(--green-ink);">→</span></a>`).join("")}
         </div>` : "";
       content.innerHTML = `
         <div style="text-align:center; padding: 24px 20px;">
@@ -7879,7 +7879,7 @@ async function showSellerSelectionDialog(parsed) {
       listHtml += `
         <p style="font-size:13px; color:var(--ink-2); margin:16px 0 10px;">Bu mağazalarda kendin aramaya devam edebilirsin:</p>
         <div style="display:flex; flex-direction:column; gap:8px;">
-          ${fallbackLinks.map(l => `<a href="${escapeHtml(l.url)}" target="_blank" rel="nofollow noopener noreferrer" style="display:flex; justify-content:space-between; align-items:center; padding:11px 14px; border:1.5px solid var(--border); border-radius:10px; text-decoration:none; color:var(--ink); font-weight:600; font-size:14px;"><span>🔎 ${escapeHtml(l.label)}</span><span style="color:#287a50;">→</span></a>`).join("")}
+          ${fallbackLinks.map(l => `<a href="${escapeHtml(l.url)}" target="_blank" rel="nofollow noopener noreferrer" style="display:flex; justify-content:space-between; align-items:center; padding:11px 14px; border:1.5px solid var(--border); border-radius:10px; text-decoration:none; color:var(--ink); font-weight:600; font-size:14px;"><span>🔎 ${escapeHtml(l.label)}</span><span style="color:var(--green-ink);">→</span></a>`).join("")}
         </div>`;
     }
     content.innerHTML = listHtml;
@@ -7930,7 +7930,7 @@ function renderSellerResults() {
   const savings = maxPrice - minPrice;
   if (hint) {
     hint.innerHTML = savings > 1
-      ? `💰 En pahalı satıcıya göre <b style="color:#287a50;">${currency.format(savings)}</b> tasarruf edebilirsin!`
+      ? `💰 En pahalı satıcıya göre <b style="color:var(--green-ink);">${currency.format(savings)}</b> tasarruf edebilirsin!`
       : "Bir mağaza seçip takibe alarak fiyat düşüşlerini takip et.";
   }
 
