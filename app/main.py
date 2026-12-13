@@ -132,10 +132,9 @@ def require_admin_secret(request: Request) -> None:
         raise HTTPException(status_code=503, detail="Admin paneli yapılandırılmamış (ADMIN_DEBUG_SECRET eksik).")
     from app.security import check_rate_limit
     check_rate_limit(request, "admin_secret_auth", limit=10, window_seconds=60)
-    candidate = (
-        request.headers.get("x-admin-secret", "").strip()
-        or request.query_params.get("secret", "").strip()
-    )
+    # Yalnız başlık: ?secret= sorgu parametresi erişim loglarına, tarayıcı
+    # geçmişine ve Referer'a sızar (panel zaten X-Admin-Secret gönderiyor).
+    candidate = request.headers.get("x-admin-secret", "").strip()
     if not candidate or not hmac.compare_digest(candidate, ADMIN_DEBUG_SECRET):
         raise HTTPException(status_code=401, detail="Geçersiz admin anahtarı")
 
