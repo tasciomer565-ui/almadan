@@ -1,7 +1,8 @@
 # AUDIT_PROGRESS — almadan.app 108 madde
 
 Dal: `fix/almadan-108-audit` (main'e dokunulmadı, deploy yapılmadı).
-Baseline: `pytest --ignore=tests/e2e` → 640 passed (e2e klasörü playwright paketi kurulu olmadığı için toplanamıyor).
+Son doğrulama: `pytest --ignore=tests/e2e` → **995 passed, 0 failed** (e2e klasörü playwright paketi kurulu olmadığı için hariç tutuldu).
+Özet (108 madde): **97 tamamlandı `[x]`** · **8 dış bağımlılık/manuel onay `[~]`** · **3 manuel/2. faz `[!]`** · **0 açık `[ ]`**.
 
 Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` henüz ele alınmadı
 

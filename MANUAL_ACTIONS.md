@@ -49,3 +49,10 @@ Sepet optimizasyonundaki "mağazaya uzaklık" değerleri sabit tablo + hash ile 
 
 ### 12. Service worker değişikliği sonrası kontrol (#80)
 SW artık kök kapsamdan (`/sw.js`) kaydoluyor; daha önce hiç kaydolmuyordu. Deploy sonrası gerçek bir telefonda: siteyi aç → birkaç saniye bekle → uçak modunda yeniden aç (ana sayfa açılmalı); bildirim açılmışsa test bildirimi gönder.
+
+### 13. Yeni özellik ortam değişkenleri ve cron (Dalga A/B/C)
+- **Resmi Affiliate Link Sarmalayıcı (#89, #98):** Partner başvuruları onaylandığında Render ortam değişkenlerine `AFFILIATE_TAG_AMAZON`, `AFFILIATE_TRENDYOL_ID`, `AFFILIATE_HEPSIBURADA_ID`, `AFFILIATE_N11_ID` değerlerini gir; tanımlı değilse URL'ler olduğu gibi kalır.
+- **Barkod Etiket OCR Fallback (#75):** Render'da `OCR_SPACE_API_KEY` tanımlı olmalı; yoksa uç dürüst biçimde `503` döner.
+- **Özellik Bayrakları (#108):** Üretim varsayılanları güvenlidir (WhatsApp onaysızsa gizli, sahte kargo rozeti kapalı). İstediğin bayrağı `FF_<BAYRAK_ADI>=1|0` ile anlık açıp kapatabilirsin (ör. `FF_WHATSAPP_NOTIFICATIONS=1`).
+- **Ölü Link Temizleyici (#107):** İsteğe bağlı olarak GitHub Actions cron'una haftalık `POST https://www.almadan.app/cron/check-dead-links` (`X-Cron-Secret: $CRON_SECRET`) veya yerelde `python scripts/clean_dead_links.py --limit 50` ekleyebilirsin.
+- **2. Faza Ertelenenler:** `#94` (Tarayıcı eklentisi MV3) ve `#95` (Telegram botu) plan gereği bu fazda açılmadı.
