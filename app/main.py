@@ -218,7 +218,7 @@ _SITE_HEADER_HTML = """<header class="bp-header">
 def _site_footer_html() -> str:
     return f"""<footer class="bp-footer">
       <nav aria-label="Alt bilgi">
-        <a href="/hakkinda">Hakkında</a> · <a href="/fiyat-rehberi">Fiyat Rehberi</a> · <a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-kosullari">Kullanım Koşulları</a> · <a href="/iletisim">İletişim</a> · <a href="#" data-consent-open>Çerez tercihleri</a>
+        <a href="/rehber">Alışveriş Rehberleri</a> · <a href="/fiyat-rehberi">Fiyat Rehberi</a> · <a href="/hakkinda">Hakkında</a> · <a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-kosullari">Kullanım Koşulları</a> · <a href="/iletisim">İletişim</a> · <a href="#" data-consent-open>Çerez tercihleri</a>
       </nav>
       <script src="/static/consent.js" defer></script>
       <p class="bp-disclaimer">Fiyat ve stok bilgileri mağazalarda anlık değişebilir; satın almadan önce mağaza sayfasını kontrol et. Mağaza adları ve logoları ilgili sahiplerinin tescilli markalarıdır; Almadan bu mağazaların resmi temsilcisi değildir. Bazı mağaza bağlantıları ortaklık (affiliate) bağlantısı olabilir; bu, gösterilen fiyatı değiştirmez.</p>
@@ -10360,6 +10360,11 @@ def price_landing_page(slug: str):
 
     <main class="bp-main">
       <h2><i data-lucide="tag"></i> Güncel Fiyatlar</h2>
+      <form id="fiyatLiveSearchForm" style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px;" aria-label="Sayfa içi canlı fiyat araması">
+        <input id="fiyatLiveQuery" type="search" value="{title_term}" aria-label="Ürün veya model ara" placeholder="Model, gramaj veya marka ekle…" style="flex:1;min-width:210px;min-height:40px;padding:0 12px;border:1px solid var(--border,#dfe3dc);border-radius:8px;font-size:13.5px;background:var(--surface,#fff);color:var(--ink,#121412);">
+        <button type="submit" id="fiyatLiveSubmit" class="bp-cta" style="margin:0;border:none;cursor:pointer;padding:8px 16px;font-size:13px;">Canlı Ara / Yenile</button>
+      </form>
+      <p id="fiyatLiveStatus" role="status" aria-live="polite" style="font-size:12.5px;color:var(--ink-2);margin:0 0 10px;"></p>
       {_price_page_toolbar_html(products[:15])}
       <div class="bp-feature-grid" id="priceGrid">
         {products_html}
@@ -10372,7 +10377,54 @@ def price_landing_page(slug: str):
     </main>
 
     {_site_footer_html()}
-    <script>window.addEventListener('load', () => {{ if (window.lucide) lucide.createIcons(); }});</script>
+    <script>
+      window.addEventListener('load', () => {{
+        if (window.lucide) lucide.createIcons();
+        const form = document.getElementById('fiyatLiveSearchForm');
+        const input = document.getElementById('fiyatLiveQuery');
+        const statusEl = document.getElementById('fiyatLiveStatus');
+        const grid = document.getElementById('priceGrid');
+        const btn = document.getElementById('fiyatLiveSubmit');
+        if (!form || !input || !grid) return;
+        const esc = (s) => String(s || '').replace(/[&<>"']/g, (m) => ({{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}}[m]));
+        const fmt = (n) => new Intl.NumberFormat('tr-TR', {{ minimumFractionDigits: 2, maximumFractionDigits: 2 }}).format(Number(n) || 0);
+        form.addEventListener('submit', async (ev) => {{
+          ev.preventDefault();
+          const q = input.value.trim();
+          if (q.length < 2) return;
+          if (btn) btn.disabled = true;
+          if (statusEl) statusEl.textContent = '"' + q + '" için mağazalar taranıyor…';
+          try {{
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 30000);
+            const r = await fetch('/api/search?query=' + encodeURIComponent(q) + '&category=general', {{ signal: ctrl.signal }});
+            clearTimeout(timer);
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            const data = await r.json();
+            const items = (data.products || []).filter((p) => (p.price || 0) > 0).slice(0, 15);
+            if (!items.length) {{
+              if (statusEl) statusEl.textContent = '"' + q + '" için yeni sonuç bulunamadı; mevcut liste korunuyor.';
+              return;
+            }}
+            grid.innerHTML = items.map((p, idx) => {{
+              const st = esc(p.source || 'Mağaza');
+              const url = esc(p.url || '#');
+              const unit = p.extra_info && p.extra_info.unit_price && p.extra_info.unit
+                ? ' · ' + fmt(p.extra_info.unit_price) + ' ₺/' + esc(p.extra_info.unit) : '';
+              return '<div class="bp-feature" data-price="' + Number(p.price).toFixed(2) + '" data-store="' + st + '" data-order="' + idx + '">'
+                + '<h3>' + esc(p.title || 'Ürün') + '</h3>'
+                + '<p>' + fmt(p.price) + ' ₺ — ' + st + unit + '</p>'
+                + '<a href="' + url + '" rel="nofollow noopener noreferrer sponsored" target="_blank">Ürüne Git</a></div>';
+            }}).join('');
+            if (statusEl) statusEl.textContent = '"' + q + '" için ' + items.length + ' güncel sonuç listelendi.';
+          }} catch (e) {{
+            if (statusEl) statusEl.textContent = 'Canlı arama şu anda yanıt vermedi. Tekrar deneyebilirsin.';
+          }} finally {{
+            if (btn) btn.disabled = false;
+          }}
+        }});
+      }});
+    </script>
   </body>
 </html>"""
     # Eski (stale) veriden cizilen sayfa HTML cache'e girmez: arka plan
@@ -10589,6 +10641,26 @@ def _seo_query_chips(terms: list[str]) -> str:
             '</div>'
         )
     return "".join(chips)
+
+
+@app.get("/rehber", response_class=HTMLResponse)
+def shopping_guides_index():
+    """Özgün Türkçe alışveriş rehberleri dizini (#46)."""
+    from app.guides import render_guides_index_html
+    return HTMLResponse(render_guides_index_html(_SITE_HEADER_HTML, _site_footer_html()))
+
+
+@app.get("/rehber/{slug}", response_class=HTMLResponse)
+def shopping_guide_detail(slug: str):
+    """Özgün Türkçe alışveriş rehberi detay sayfası (#46)."""
+    from app.guides import GUIDES_BY_SLUG, render_guide_detail_html
+    guide = GUIDES_BY_SLUG.get((slug or "").strip().lower())
+    if not guide:
+        return HTMLResponse(
+            _branded_404_page("Rehber bulunamadı", "Aradığın alışveriş rehberi bulunamadı."),
+            status_code=404,
+        )
+    return HTMLResponse(render_guide_detail_html(guide, _SITE_HEADER_HTML, _site_footer_html()))
 
 
 @app.get("/fiyat-rehberi", response_class=HTMLResponse)

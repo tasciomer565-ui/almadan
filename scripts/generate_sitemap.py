@@ -31,6 +31,7 @@ from app.cache import make_cache_key, cache_get_stale  # noqa: E402
 
 STATIC_PAGES = [
     ("index.html", "daily", "1.0"),
+    ("rehber", "weekly", "0.7"),
     ("hakkinda", "monthly", "0.6"),
     ("gizlilik", "monthly", "0.3"),
     ("kullanim-kosullari", "monthly", "0.3"),
@@ -125,6 +126,10 @@ def build_sitemap() -> str:
 
     for path, freq, prio in STATIC_PAGES:
         add(path, freq, prio)
+
+    from app.guides import SHOPPING_GUIDES
+    for guide in SHOPPING_GUIDES:
+        add(f"rehber/{guide.slug}", "monthly", "0.7")
 
     for category in ALL_STORES_MAP:
         add(f"kategori/{CATEGORY_URL_SLUGS.get(category, category)}", "weekly", "0.6")

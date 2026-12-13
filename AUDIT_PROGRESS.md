@@ -50,8 +50,8 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [x] **#43** JSON-LD'de outlier fiyat olmaması — AggregateOffer low/high `reject_price_outliers` sonrası; stokta yoksa `OutOfStock` · test: test_price_page_cache_first
 - [x] **#44** Kalite eşiği altı noindex + sitemap — `app/seo_rules.py` merkezileştirildi: `/fiyat/*` (<4 geçerli fiyatlı ürün veya <2 mağaza → noindex), `/trend` (<3 terim → noindex), `/kuponlar` (<3 kampanya → noindex), `/rekortmenler` (<3 düşüş → noindex), boş `/magaza/*` → noindex; `scripts/generate_sitemap.py` yalnızca indekslenebilir URL'leri üretir · `tests/test_dalga_a_core.py`, `tests/test_records_trend_audit.py`
 - [x] **#45** Dinamik Open Graph — /fiyat: en ucuz ürünün https görseli og:image + twitter summary_large_image + og:image:alt; yoksa icon-512 · test: test_price_page_cache_first
-- [ ] **#46** 4-5 özgün alışveriş rehberi
-- [ ] **#47** /fiyat sayfalarında etkileşim
+- [x] **#46** 4-5 özgün alışveriş rehberi — `app/guides.py` + `GET /rehber` ve `GET /rehber/{slug}` (5 derinlikli Türkçe rehber: sahte indirim tespiti, market birim fiyat hesaplama, elektronik garanti/fiyat geçmişi, mağazada barkod karşılaştırma, akıllı sepet & bütçe planlama; Article + FAQPage + Breadcrumb JSON-LD, kontrol listeleri, sitemap & footer iç linkleri) · `tests/test_dalga_b1.py`
+- [x] **#47** /fiyat sayfalarında etkileşim — `/fiyat/{slug}` sayfasına sayfa içi canlı yeniden arama formu (`#fiyatLiveSearchForm` → `/api/search`) ve anlık grid güncelleme + mevcut sıralama/mağaza filtresi eklendi · `tests/test_dalga_b1.py`
 - [x] **#48** Canonical / www / trailing slash — `canonical_url_middleware`: almadan.app→301 www, sondaki / → 301 (static/api/cron/auth/.well-known hariç; onrender.com dokunulmaz) · test: test_canonical_audit
 - [ ] **#49** Ana sayfanın sadeleştirilmesi
 - [x] **#50** Çift kategori seçici — kontrol edildi: görünür tek seçici hero hap düğmeleri; `searchCategorySelector` yalnız JS uyumluluğu için gizli (display:none), kullanıcıya iki seçici gösterilmiyor
