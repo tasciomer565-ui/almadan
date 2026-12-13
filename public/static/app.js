@@ -3106,7 +3106,7 @@ function showSearchResults(response) {
 
           return `
             <div class="search-result-card"
-                 data-title-lower="${escapeHtml(String(item.title || "").toLowerCase())}"
+                 data-title-lower="${escapeHtml(foldTitleKey(String(item.title || "")))}"
                  data-base-price="${item.price}"
                  data-base-original-price="${item.original_price || 0}"
                  data-is-importer="false"
@@ -3252,22 +3252,37 @@ window.addSearchResultToCart = function(index, btnEl) {
   }
 };
 
+// Büyük/küçük harf ve I/İ/ı/i farkını yok sayan anahtar: "HUAWEI", "Huawei",
+// "İPHONE" ve "iPhone" aynı anahtara düşer (marka çipleri + filtre eşleşmesi).
+function foldTitleKey(text) {
+  return String(text || "")
+    .toLocaleLowerCase("tr-TR")
+    .replace(/ı/g, "i")
+    .replace(/i\u0307/g, "i");
+}
+
 function buildDynamicBrandFilterHtml(products, originalQuery) {
   if (!Array.isArray(products) || products.length < 2) return "";
   const stopWords = new Set(
-    String(originalQuery || "")
-      .toLowerCase()
+    foldTitleKey(originalQuery)
       .split(/\s+/)
       .concat(["ve", "ile", "için", "icin", "ml", "gr", "kg", "lt", "l", "adet", "paket", "set", "1", "2", "3", "4", "5", "6"])
   );
+  // Başlık başındaki durum/satış kelimeleri marka değildir ("Yenilenmiş
+  // Apple iPhone 15" → Apple). Türkçe küçültme: "YENİLENMİŞ".toLowerCase()
+  // noktalı "i̇" üretip aynı kelimeyi iki ayrı çip yapıyordu.
+  const conditionWords = new Set(["yenilenmiş", "yenilenmis", "yeni", "ikinci", "el", "2.el", "outlet", "teşhir", "teshir", "orijinal", "orjinal", "sıfır", "sifir", "kutulu", "distribütör", "ithalatçı", "ithalatçi"]);
+  const trLower = foldTitleKey;
   const tokenCounts = {};
   products.forEach((p) => {
-    const firstWord = String(p.title || "")
-      .trim()
-      .split(/\s+/)[0]
-      ?.replace(/[^\wğüşıöçĞÜŞİÖÇ'-]/gi, "");
+    const words = String(p.title || "").trim().split(/\s+/)
+      .map((w) => w.replace(/[^\wğüşıöçĞÜŞİÖÇ'-]/gi, ""))
+      .filter(Boolean);
+    let idx = 0;
+    while (idx < words.length && conditionWords.has(trLower(words[idx]))) idx += 1;
+    const firstWord = words[idx];
     if (!firstWord || firstWord.length < 2) return;
-    const key = firstWord.toLowerCase();
+    const key = trLower(firstWord);
     if (stopWords.has(key)) return;
     if (!tokenCounts[key]) tokenCounts[key] = { label: firstWord, count: 0 };
     tokenCounts[key].count += 1;
@@ -3298,7 +3313,7 @@ function buildDynamicBrandFilterHtml(products, originalQuery) {
 window.filterSearchResultsByBrand = function(brandKey, btnEl) {
   document.querySelectorAll(".brand-filter-chip").forEach((b) => {
     const active = b === btnEl;
-    b.style.background = active ? "#141715" : "#fff";
+    b.style.background = active ? "#141715" : "var(--surface, #fff)";
     b.style.color = active ? "#fff" : "var(--ink)";
     b.style.borderColor = active ? "#141715" : "var(--border,#e6e4dd)";
   });
@@ -3319,7 +3334,7 @@ window.selectCardCampaign = function(cardId) {
 
   document.querySelectorAll(".card-campaign-pill").forEach(btn => {
     const active = btn.getAttribute("data-card-id") === camp.id;
-    btn.style.background = active ? "#287a50" : "#fff";
+    btn.style.background = active ? "#287a50" : "var(--surface, #fff)";
     btn.style.color = active ? "#fff" : "var(--ink)";
     btn.style.borderColor = active ? "#287a50" : "var(--line)";
   });

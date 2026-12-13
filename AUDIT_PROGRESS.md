@@ -116,6 +116,7 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 
 
 ## Ek bulgular (listede yoktu, düzeltildi)
+- Arama UI (marka çipleri): "Yenilenmiş" gibi durum kelimeleri marka çipi oluyordu ve "YENİLENMİŞ"/"HUAWEI" JS küçültmesi (i̇/ı) yüzünden aynı marka iki çip görünüyordu ("Huawei (3)" + "HUAWEI (3)"). Durum kelimeleri atlanıyor, anahtar I/İ/ı/i katlamalı (`foldTitleKey`); pasif çip zemini koyu temaya uyumlu · tarayıcıda doğrulandı ("akıllı saat" → Huawei (6))
 - Proxy limiti: günlük kredi sayacı yalnız bellekteydi; Render her uyandığında/yeniden başladığında ve her worker'da sıfırdan başlıyordu → bütçe fiilen aşılabiliyordu. Sayaç Upstash Redis'e (atomik INCRBY, 2 gün TTL) taşındı, süreç başında günün değeri okunuyor · `app/scraping_proxy.py`, `app/redis_cache.py` · test: test_scraping_proxy_budget
 - Arama (eş ad + paket tekilleştirme): "ıslak mendil" 39 ham sonuçtan 6'ya iniyordu: "Islak Havlu" eş adı tanınmıyordu ve aynı mağazanın 1/12/24'lü paketleri tek ürüne birleşiyordu → eş ad eklendi, paket adedi farkı birleştirmeyi engelliyor; canlı: 6 → 20 · test: test_matching_audit
 - Arama (ölçü karşılaştırma): "7450/6900 MB/S" hız değerleri depolama ölçüsü sayılıyor ve ölçü kümeleri birebir eşit aranıyordu → "ssd 1tb" gerçek 1 TB SSD'leri eliyordu (6 → 16 sonuç). Hızlar ölçü dışı, kümeler kapsama ile karşılaştırılıyor ("8 GB 128 GB" ~ "128 GB"); HDD/SSD türü ayrıştırılıyor · `app/brands.py`
