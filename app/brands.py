@@ -146,7 +146,8 @@ _UNIT_CANON = {
     "inc": ("inch", 1.0), "inch": ("inch", 1.0), "cm": ("cm", 1.0),
 }
 _SPEC_RE = re.compile(
-    r"(?<![a-z0-9])(\d{1,5}(?:[.,]\d{1,2})?)\s*(gb|tb|mb|ml|cl|lt|l|kg|gr|g|mah|w|inch|inc|cm)(?![a-z])"
+    # "/s" ile biten hız değerleri ("7450/6900 MB/S", "1050MB/s") ölçü değildir.
+    r"(?<![a-z0-9])(\d{1,5}(?:[.,]\d{1,2})?)\s*(gb|tb|mb|ml|cl|lt|l|kg|gr|g|mah|w|inch|inc|cm)(?![a-z])(?!\s*/\s*s)"
 )
 # Marka dışı model kodu: hem harf hem rakam içeren belirteç (s24, a15, 65uq8000).
 _MODEL_RE = re.compile(r"(?<![a-z0-9])(?=[a-z0-9-]*[a-z])(?=[a-z0-9-]*\d)[a-z0-9]+(?:-[a-z0-9]+)*(?![a-z0-9])")
@@ -237,7 +238,13 @@ def _specs_conflict(a: ProductSignature, b: ProductSignature) -> bool:
         kinds_a[kind].add(val)
     for kind, val in b.specs:
         kinds_b[kind].add(val)
-    return any(kinds_a[k] != kinds_b[k] for k in kinds_a.keys() & kinds_b.keys())
+    # Kapsama: bir taraf diğerinin değerlerini içeriyorsa çatışma yok
+    # ("8 GB 128 GB" ~ "128 GB"); ikisi de farklı değer taşıyorsa çatışır
+    # (128 GB vs 256 GB, "8 GB 128 GB" vs "8 GB 256 GB").
+    return any(
+        not (kinds_a[k] <= kinds_b[k] or kinds_b[k] <= kinds_a[k])
+        for k in kinds_a.keys() & kinds_b.keys()
+    )
 
 
 def same_product_score(title_a: str, title_b: str) -> float:

@@ -1538,6 +1538,14 @@ def is_logical_product(query: str, product_title: str) -> bool:
         return False
     if is_query_followed_by_accessory(query, product_title):
         return False
+    # Disk türü: "hdd" araması SSD'yi, "ssd" araması HDD'yi getirmesin.
+    _ql, _tl = _tr_lower(query), _tr_lower(product_title)
+    _q_hdd = bool(re.search(r"\b(hdd|harddisk|hard disk|sabit disk)\b", _ql))
+    _q_ssd = bool(re.search(r"\bssd\b", _ql))
+    if _q_hdd and not _q_ssd and re.search(r"\bssd\b", _tl):
+        return False
+    if _q_ssd and not _q_hdd and re.search(r"\bhdd\b(?!')", _tl) and not re.search(r"\bssd\b", _tl):
+        return False
     if has_grocery_type_conflict(query, product_title):
         return False
 

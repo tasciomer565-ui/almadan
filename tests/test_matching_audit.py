@@ -443,3 +443,15 @@ def test_generic_query_keeps_multipacks():
     assert title_matches_query("selpak peçete", "Selpak Peçete 12li Paket")
     # Ölçü belirten sorguda tekli/paket ayrımı korunur
     assert not title_matches_query("pınar süt 1 lt", "Pınar %1 Yağlı Süt 1 Lt X 6 Adet")
+
+
+@pytest.mark.parametrize("query,title,ok", [
+    ("ssd 1tb", "Samsung 990 Pro MZ-V9P1T0BW 1 TB 7450/6900 MB/S M.2 NVMe SSD", True),
+    ("hdd 1tb", "SanDisk Taşınabilir SSD 1 TB, 600 MB/sn Aktarım Hızı, Taşınabilir HDD'den 4 Kat Daha Hızlı", False),
+    ("hdd 1tb", "WD My Passport 2.5\" 1 TB USB HDD", True),
+    ("ssd 1tb", "WD My Passport 2.5\" 1 TB USB HDD", False),
+])
+def test_disk_type_and_speed_specs(query, title, ok):
+    from app.comparator import is_logical_product
+    from app.brands import title_matches_query
+    assert (is_logical_product(query, title) and title_matches_query(query, title)) is ok
