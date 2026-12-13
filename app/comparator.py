@@ -647,6 +647,42 @@ def extract_warranty_type(title: str) -> str | None:
     return None
 
 
+_COLOR_WORDS = {
+    "siyah": "Siyah", "black": "Siyah", "beyaz": "Beyaz", "white": "Beyaz",
+    "mavi": "Mavi", "blue": "Mavi", "lacivert": "Lacivert", "navy": "Lacivert",
+    "kırmızı": "Kırmızı", "kirmizi": "Kırmızı", "red": "Kırmızı", "bordo": "Bordo",
+    "yeşil": "Yeşil", "yesil": "Yeşil", "green": "Yeşil", "haki": "Haki",
+    "sarı": "Sarı", "sari": "Sarı", "yellow": "Sarı", "turuncu": "Turuncu", "orange": "Turuncu",
+    "pembe": "Pembe", "pink": "Pembe", "mor": "Mor", "purple": "Mor", "lila": "Lila",
+    "gri": "Gri", "gray": "Gri", "grey": "Gri", "füme": "Füme", "fume": "Füme",
+    "gümüş": "Gümüş", "gumus": "Gümüş", "silver": "Gümüş", "altın": "Altın", "gold": "Altın",
+    "bej": "Bej", "krem": "Krem", "ekru": "Ekru", "kahverengi": "Kahverengi",
+    "titanyum": "Titanyum", "lavanta": "Lavanta", "turkuaz": "Turkuaz",
+}
+_SIZE_RE = re.compile(r"(?<![a-z0-9])(xxs|xs|s|m|l|xl|xxl|xxxl|2xl|3xl|4xl)\s+beden\b|beden[:\s]+(xxs|xs|s|m|l|xl|xxl|xxxl|2xl|3xl|\d{2})\b|(?<![a-z0-9])(\d{2})\s+(?:numara|beden)\b")
+_STORAGE_RE = re.compile(r"(?<![\d/.,])(\d{1,4})\s*(gb|tb)\b(?!\s*ram)")
+
+
+def extract_variant_attrs(title: str) -> dict:
+    """Başlıktan varyant özellikleri: renk, beden/numara, depolama.
+    Örn. "Apple iPhone 15 128 GB Siyah" → {"color": "Siyah", "storage": "128 GB"}.
+    Yalnız açıkça yazılanı döndürür; tahmin yok."""
+    t = _lower_variants(title or "")
+    out: dict = {}
+    for w in re.findall(r"[a-zçğıöşü]+", t):
+        if w in _COLOR_WORDS:
+            out["color"] = _COLOR_WORDS[w]
+            break
+    m = _SIZE_RE.search(t)
+    if m:
+        out["size"] = (m.group(1) or m.group(2) or m.group(3) or "").upper()
+    ms = [x for x in _STORAGE_RE.finditer(t) if not (x.group(2) == "gb" and int(x.group(1)) < 32)]
+    if ms:
+        best = max(ms, key=lambda x: int(x.group(1)) * (1024 if x.group(2) == "tb" else 1))
+        out["storage"] = f"{best.group(1)} {best.group(2).upper()}"
+    return out
+
+
 def is_refurbished_title(title: str) -> bool:
     """Baslik yenilenmis/teshir/outlet/ikinci el urun sinyali iceriyor mu?
 
@@ -4758,7 +4794,9 @@ def postprocess_search_products(query: str, all_products: list) -> list[dict]:
 
     # Arama kelimeleri (marka/urun turu) her sonucta var -- ayni urun mu
     # kararinda sayilmamali (bkz. same_product).
-    dedup_ignore = set(corrected_query.lower().split()) | set(query.lower().split())
+    # Renk kelimeleri de: aynı mağazadaki renk varyantları tek kart olur
+    # (renkler extra_info.colors'a yazılır, kartta "N renk").
+    dedup_ignore = set(corrected_query.lower().split()) | set(query.lower().split()) | set(_COLOR_WORDS)
     deduped_products = []
     for p in filtered_products:
         title = p.get("title", "")
@@ -4781,8 +4819,18 @@ def postprocess_search_products(query: str, all_products: list) -> list[dict]:
         if match_idx == -1:
             deduped_products.append(p)
         else:
-            if p["price"] < deduped_products[match_idx]["price"]:
-                deduped_products[match_idx] = p
+            # Birleşen aynı-mağaza varyantlarının renklerini sakla: kartta
+            # "3 renk" gösterilir, yoksa diğer renkler sessizce kayboluyordu.
+            kept = deduped_products[match_idx]
+            colors = set(kept.get("extra_info", {}).get("colors") or [])
+            for item in (kept, p):
+                c = extract_variant_attrs(item.get("title", "")).get("color")
+                if c:
+                    colors.add(c)
+            winner = p if p["price"] < kept["price"] else kept
+            if len(colors) > 1:
+                winner.setdefault("extra_info", {})["colors"] = sorted(colors)
+            deduped_products[match_idx] = winner
     filtered_products = deduped_products
 
     # Separate into in-stock and out-of-stock

@@ -132,3 +132,28 @@ def test_pack_fallback_when_few_singles():
     assert "Coca Cola 1 lt 4'lü" in kept and "Coca-Cola 1 lt 6 lı" in kept
     assert "Coca Cola Zero 1 Lt 6 Adet" not in kept               # varyant
     assert "Coca Cola 1 Lt X 96 Adet" not in kept                 # koli
+
+
+@pytest.mark.parametrize("title,expected", [
+    ("Apple iPhone 15 128 GB Siyah", {"color": "Siyah", "storage": "128 GB"}),
+    ("Nike Air Force 1 Beyaz Erkek 42 Numara", {"color": "Beyaz", "size": "42"}),
+    ("Erkek Kot Pantolon Mavi M Beden", {"color": "Mavi", "size": "M"}),
+    ("Samsung 990 Pro 1 TB NVMe SSD", {"storage": "1 TB"}),
+    ("Kingston 16 GB DDR4 RAM", {}),
+    ("Kahve Makinesi 1.2 L", {}),
+])
+def test_extract_variant_attrs(title, expected):
+    from app.comparator import extract_variant_attrs
+    assert extract_variant_attrs(title) == expected
+
+
+def test_same_store_color_variants_are_recorded():
+    from app.comparator import postprocess_search_products
+    raw = [
+        {"title": "Apple iPhone 15 128 GB Siyah", "price": 50000.0, "source": "amazon", "url": "https://x/1"},
+        {"title": "Apple iPhone 15 128 GB Mavi", "price": 51000.0, "source": "amazon", "url": "https://x/2"},
+        {"title": "Apple iPhone 15 128 GB Pembe", "price": 49000.0, "source": "amazon", "url": "https://x/3"},
+    ]
+    out = postprocess_search_products("iphone 15 128 gb", raw)
+    assert len(out) == 1 and out[0]["price"] == 49000.0
+    assert out[0]["extra_info"]["colors"] == ["Mavi", "Pembe", "Siyah"]

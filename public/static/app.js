@@ -2928,6 +2928,8 @@ function showSearchResults(response) {
           }
           if (item.extra_info?.warranty === "official") allLabels.push("Resmi Garanti");
           if (item.extra_info?.warranty === "importer") allLabels.push("İthalatçı Garantili");
+          const colorList = Array.isArray(item.extra_info?.colors) ? item.extra_info.colors : [];
+          if (colorList.length > 1) allLabels.push(`${colorList.length} renk`);
           const badgesHtml = allLabels.map(lbl => {
             let colorClass = "bg-gray";
             let badgeTitle = "";
@@ -2940,6 +2942,7 @@ function showSearchResults(response) {
             if (lbl === "Şüpheli Fiyat") { colorClass = "bg-red"; badgeTitle = "Bu fiyat, ürünün geçmiş ortalama fiyatına göre anormal derecede düşük veya son anda yükseltilip indirim gösterilmiş olabilir. Satın almadan önce fiyat geçmişini kontrol et."; }
             if (lbl === "Birim Fiyat Riski") { colorClass = "bg-red"; badgeTitle = "Bu ürünün birim fiyatı (ör. ml/gr başına), aynı kategorideki diğer seçeneklere göre dezavantajlı."; }
             if (lbl === "Birim Fiyat Avantajı") colorClass = "bg-green";
+            if (/^\d+ renk$/.test(lbl)) { badgeTitle = `Bu mağazada şu renkler de var: ${colorList.join(", ")}. Gösterilen fiyat en ucuz rengin fiyatı.`; }
             if (lbl === "Resmi Garanti") { colorClass = "bg-blue"; badgeTitle = "Mağaza başlığında Türkiye/resmi distribütör garantisi belirtilmiş. Satın almadan önce satıcı ve garanti belgesini mağazada kontrol et."; }
             if (lbl === "İthalatçı Garantili") { badgeTitle = "İthalatçı firma garantisi: üretici/resmi distribütör garantisinden farklıdır; servis ve garanti koşullarını mağazada kontrol et."; }
             if (lbl === "Yenilenmiş") { colorClass = "bg-yellow"; badgeTitle = "Yenilenmiş / ikinci el ürün (ör. A/B/C kalite, outlet). Sıfır ürünle aynı değildir; garanti ve kozmetik durumu mağazada kontrol et."; }
