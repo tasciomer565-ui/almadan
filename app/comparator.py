@@ -1421,8 +1421,19 @@ def is_secondary_item(query: str, title: str) -> bool:
     # icin ham lower() ile "Şarj İstasyonu" hic eslesmiyordu.
     qn, tn = _normalize_tr(query or ""), _normalize_tr(title or "")
     tn = tn.replace("\u0307", "")
+    # Sorgu bu yan ürünü zaten istiyorsa ("ps5 kol" → oyun kolu/controller)
+    # geriye itilmez; yoksa kolların hepsi "ikincil" sayılıp 54 bin TL'lik
+    # konsol paketi listenin başına çıkıyordu.
+    q_stems = {w for w in re.findall(r"[a-z0-9]+", qn) if len(w) >= 3}
+    wants_controller = bool(q_stems & {"kol", "kolu", "gamepad", "joystick", "controller", "dualsense"})
+    if wants_controller and re.search(r"(?<![a-z0-9])konsol", tn) and "konsol" not in qn:
+        return True  # kol aranırken konsol paketi asıl ürün değil
     for term in _SECONDARY_ITEM_TERMS:
         term_n = _normalize_tr(term)
+        if wants_controller and term_n in ("oyun kolu", "controller", "kumanda"):
+            continue
+        if any(w.startswith(qs) for qs in q_stems for w in term_n.split() if len(qs) >= 4):
+            continue
         # kelime basinda eslesme ("tutucu" evet, "standart" icindeki "stand" hayir)
         if re.search(r"(?<![a-z0-9])" + re.escape(term_n), tn) and term_n not in qn:
             return True
@@ -1655,6 +1666,8 @@ def is_logical_product(query: str, product_title: str) -> bool:
         "taşıyıcı", "taşıyıcısı", "vantuz",
         "mouse pad", "mousepad", "mouse padi", "bileklik destekli pad",
         "klavye kılıfı", "tuş takımı sticker",
+        "aksesuarı", "aksesuarları", "aksesuar seti", "ızgara teli", "izgara teli",
+        "pişirme kağıdı", "pisirme kagidi", "yağlı kağıt",
     ]
     
     # Kelime sınırıyla: eskiden alt dize eşleşmesiydi -- "kapak" "kapaklı"
@@ -1671,10 +1684,38 @@ def is_logical_product(query: str, product_title: str) -> bool:
         if pat.search(title_words) and not pat.search(query_words_lv):
             return False
 
+    if is_compat_accessory(query, product_title):
+        return False
+
     if not has_meaningful_overlap(query, product_title):
         return False
 
     return True
+
+
+_COMPAT_RE = re.compile(r"(?<![\wçğıöşü])(?:ile\s+)?(?:uyumlu|uyumludur|compatible)(?![\wçğıöşü])")
+
+
+def is_compat_accessory(query: str, title: str) -> bool:
+    """"Philips HD9257 XL Uyumlu Airfryer Izgara Teli", "Galaxy S24 ile Uyumlu
+    Kılıf": aranan ürünün adı "uyumlu" kelimesinin HEMEN önünde geçiyorsa ürün
+    onun için yapılmış bir aksesuardır. "Android ve iOS Uyumlu Kulaklık" gibi
+    gerçek ürünler etkilenmez: uyumlu'nun önündeki kelimeler sorguda yok."""
+    q_lower = _lower_variants(query)
+    if any(w in q_lower for w in ("uyumlu", "muadil", "compatible", "yedek", "aksesuar")):
+        return False
+    q_tokens = {
+        t for t in re.findall(r"[a-z0-9çğıöşü]+", q_lower)
+        if len(t) >= 2 and t not in _GENERIC_DESCRIPTOR_TOKENS
+    }
+    if not q_tokens:
+        return False
+    t_lower = _lower_variants(title)
+    for m in _COMPAT_RE.finditer(t_lower):
+        before = re.findall(r"[a-z0-9çğıöşü]+", t_lower[: m.start()])[-3:]
+        if any(w in q_tokens for w in before):
+            return True
+    return False
 
 def apply_gender_to_query(query: str, user_gender: str | None) -> str:
     if not user_gender or user_gender not in ("erkek", "kadın"):
