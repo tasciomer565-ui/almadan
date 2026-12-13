@@ -756,6 +756,11 @@ def has_edition_conflict(a: str, b: str) -> bool:
         return True
     if bool(_BUNDLE_RE.search(la)) != bool(_BUNDLE_RE.search(lb)):
         return True
+    # Paket adedi (yoksa 1): "90 Yaprak 1 Paket" ile "90 Yaprak 12'li Paket"
+    # aynı mağazada tek ürüne birleşip 12'li/24'lü paketler kayboluyordu.
+    from app.brands import extract_pack_count
+    if (extract_pack_count(a) or 1) != (extract_pack_count(b) or 1):
+        return True
     return False
 
 
@@ -1323,6 +1328,11 @@ _TITLE_ALIASES: list[tuple[re.Pattern, str]] = [
     (re.compile(r"\bairfryer\b", re.I), "fritöz"),
     (re.compile(r"cep telefonu|akıllı telefon|akilli telefon|smartphone", re.I), "telefon"),
     (re.compile(r"\bkulakl[ıi]k\b|earbuds|headphone|kulaküstü|kulak içi", re.I), "kulaklık"),
+    # "Islak Havlu" / "Islak Bebek Havlusu" = ıslak mendil
+    (re.compile(r"[ıiIİ]slak\s+(bebek\s+)?(bak[ıi]m\s+)?havlu", re.I), "ıslak mendil"),
+    (re.compile(r"[ıiIİ]slak\s+mendil", re.I), "ıslak havlu"),
+    (re.compile(r"\bsneaker\b", re.I), "spor ayakkabı"),
+    (re.compile(r"\bpowerbank\b|power bank|taşınabilir şarj", re.I), "powerbank taşınabilir şarj cihazı"),
 ]
 
 

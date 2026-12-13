@@ -455,3 +455,14 @@ def test_disk_type_and_speed_specs(query, title, ok):
     from app.comparator import is_logical_product
     from app.brands import title_matches_query
     assert (is_logical_product(query, title) and title_matches_query(query, title)) is ok
+
+
+def test_wet_towel_alias_and_pack_dedupe():
+    from app.comparator import is_logical_product, postprocess_search_products
+    assert is_logical_product("ıslak mendil", "Sleepy Sensitive Islak Havlu 90 lı")
+    items = [
+        {"title": "Sleepy Sensitive Hipoalerjenik-Alkolsüz 90 Yaprak 1 Paket Islak Mendil", "price": 53.49, "source": "pazarama", "url": "https://p/1"},
+        {"title": "Sleepy Sensitive 90 Yaprak 12'li Paket Islak Mendil", "price": 488.01, "source": "pazarama", "url": "https://p/2"},
+        {"title": "Sleepy Sensitive 90 Yaprak 24'lü Paket Islak Mendil", "price": 909.19, "source": "pazarama", "url": "https://p/3"},
+    ]
+    assert len(postprocess_search_products("ıslak mendil", items)) == 3
