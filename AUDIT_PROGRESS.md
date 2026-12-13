@@ -83,7 +83,7 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [~] **#76** WhatsApp vaadinin kontrolü — WhatsApp gönderimi `whatsapp_enabled()` + Meta onaylı şablon gerektiriyor, yoksa sessizce atlanıyor; ana sayfadaki koşulsuz 'WhatsApp'tan haber veririz' vaadi koşullu hale getirildi. Kanalın canlıda açık olup olmadığı `/api/admin/notification-channels` ile kontrol edilmeli (MANUAL_ACTIONS: WhatsApp Business)
 - [x] **#77** Ortak liste paylaşım güvenliği — yeni kimlikler `secrets.token_urlsafe(12)` (16 karakter; eskiden kripto olmayan `random` ile 6 karakter, linki bilen okuyup YAZABİLİYORDU); eski kimlikler okunmaya devam eder; GET/PUT 90/dk, oluşturma 10/10 dk, bulunamayan kimlik denemesi 20/10 dk (tarama engeli); en fazla 300 öğe, ad ≤200 karakter, birleştirme sonrası da 300 sınırı · test: test_shared_list_security_audit, test_cart_optimization
 - [~] **#78** Hata loglama — yakalanmamış hatalar `almadan.errors` logger'ına traceback ile + son 50 hata `/api/admin/health/errors` (admin). Harici izleme (Sentry vb.) hesap gerektirir → MANUAL_ACTIONS
-- [ ] **#79** B2B X-API-Key kota/rotasyon
+- [x] **#79** B2B X-API-Key kota/rotasyon — `app/b2b_keys.py` + `app/security.py:require_api_key` entegrasyonu (anahtar bazlı dakikalık + günlük kota, kullanım logu, güvenli rotasyon), admin uçları (`POST /api/admin/api-keys/b2b`, `POST /api/admin/api-keys/{key_hash}/rotate`, `GET /api/admin/api-keys/usage`) · `tests/test_dalga_c2.py`, `tests/test_b2b_lookup.py`
 - [x] **#80** PWA / SW / Web Push — KRİTİK: app.min.js window load'dan sonra yüklendiği için `load` dinleyicisi hiç tetiklenmiyor, SW HİÇ kaydolmuyordu (offline + push çalışmıyordu). readyState kontrolü eklendi; kayıt `/static/sw.js` (kapsam /static/, 7 gün önbellek) → `/sw.js` kapsam `/` (no-cache). Eski kayıttaki push aboneliği yeni kayda taşınıyor. SW artık SSR/image-proxy yanıtlarını sınırsız önbelleğe yazmıyor. Headless Chrome (CDP) ile doğrulandı: kayıt + kontrol + çevrimdışı açılış OK · test: test_canonical_audit
 - [~] **#81** KVKK veri sorumlusu bölümü — gizlilik.html'de 'Veri sorumlusu' bölümü; kimlik/adres `[DOLDURULACAK]` (MANUAL_ACTIONS #8)
 - [x] **#82** Gizlilik: AdSense çelişkisi — 'Hiçbir veri reklam amacıyla paylaşılmaz' iddiası kaldırıldı, AdSense paylaşımı açıkça anlatıldı
@@ -93,7 +93,7 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [x] **#86** Bülten açık rıza + abonelikten çıkma — zorunlu açık rıza kutucuklu `POST /api/v1/newsletter/subscribe` + `#newsletterSubscribeForm`, HMAC imzalı tek tıkla `GET /abonelikten-cik` & `POST /api/v1/unsubscribe` ve e-postalarda `List-Unsubscribe` başlığı + abonelikten çıkma linki · `tests/test_dalga_a2.py`
 - [x] **#87** Harici linkler — tüm `target=_blank` linklerde `noopener noreferrer`, mağaza/ürün linklerinde `sponsored nofollow`; SSR footer'da affiliate bilgilendirmesi
 - [x] **#88** Marka/logo feragatnamesi — SSR altbilgisinin yanı sıra tüm statik sayfalara (`hakkinda.html`, `gizlilik.html`, `iletisim.html`, `kullanim-kosullari.html`) ve ana uygulama footer'ına (`index.html`) eklendi · `tests/test_dalga_a_core.py`
-- [ ] **#89** FeedProvider arayüzü
+- [x] **#89** FeedProvider arayüzü — `app/feeds.py` (`FeedProvider` ABC + `JsonFeedProvider`, `CsvFeedProvider`, `XmlFeedProvider`, fiyat/başlık/GTIN doğrulaması) + `POST /api/admin/feeds/import` · `tests/test_dalga_c2.py`
 - [x] **#90** "Fiyat ve stok değişebilir" notu + zaman damgası /fiyat sayfasında (bkz. #20) ve tüm SSR footer'larında
 - [x] **#91** 30/90 gün fiyat grafiği + sparkline — `renderInlineSparklineSvg` (takip kartlarında hafif SVG sparkline) + `renderPriceHistoryChart(key, 30|90)` 30/90 gün seçici + `GET /api/products/price-history?days=30|90` & `POST /api/v1/products/price-histories` (Supabase `get_daily_histories` + yerel fallback) · `tests/test_dalga_b2.py`
 - [ ] **#92** Kart Net Fiyatı paneli
@@ -102,7 +102,7 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [ ] **#95** Telegram bot modülü
 - [ ] **#96** Market sepeti tek/bölünmüş hesaplayıcı
 - [ ] **#97** Aktüel katalog kart veri modeli
-- [ ] **#98** Affiliate feed içe aktarma + link sarmalayıcı
+- [x] **#98** Affiliate feed içe aktarma + link sarmalayıcı — `app/feeds.py:AffiliateLinkWrapper` (ortam değişkeninden resmi ortaklık etiketi ekleme, güvenli URL koruma) + `GET /api/v1/affiliate/wrap` + `POST /api/admin/feeds/import` · `tests/test_dalga_c2.py`
 - [x] **#99** Varyant parser (beden/renk/GB) — `extract_variant_attrs`: renk (TR/EN sözlük, 'kahve makinesi' gibi yanlış eşleşmesiz), beden/numara (S–4XL, '42 numara'), depolama (≥32 GB / TB; RAM hariç). Aynı mağazanın renk varyantları tek karta birleşiyor (renk kelimeleri tekrar karşılaştırmasında yok sayılıyor), birleşen renkler `extra_info.colors` → kartta 'N renk' rozeti (açıklama: renk listesi + fiyatın en ucuz renge ait olduğu). Canlı: 'iphone 15' pazarama/vatan 'Mavi, Siyah'; 'erkek kot pantolon' flo 'Lacivert, Mavi' · test: tests/test_query_turkish_restore.py
 - [x] **#100** Resmi/yetkili satıcı filtresi — `extract_warranty_type`: başlıktaki 'Türkiye/Apple/Samsung garantili', 'resmi distribütör', 'yetkili satıcı' → official; 'ithalatçı garantili' → importer (extra_info.warranty). Sonuç kartlarında 'Resmi Garanti' / 'İthalatçı Garantili' rozeti (açıklamalı; satıcı doğrulaması olmadığı belirtiliyor) + 'Sadece resmi garantili (N)' filtresi; marka filtresiyle birlikte çalışıyor. Tarayıcıda doğrulandı ('ps5': 5 ithalatçı, 1 resmi) · test: tests/test_query_turkish_restore.py
 - [ ] **#101** "Fırsatı Paylaş" görsel kart
@@ -111,7 +111,7 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [x] **#104** Market/temel tüketim kategorilerinde birim fiyat varsayılan sıralama — `showSearchResults` tüketim ürünlerinde (`grocery` veya ≥%50 `L/kg/adet/yaprak/yıkama/rulo` birimli sonuçlarda) `unit_asc` sıralamasını varsayılan ve öne çıkan seçenek yapar · `tests/test_dalga_b2.py`
 - [ ] **#105** (Mesaj kesildi — madde metni gelmedi)
 - [ ] **#106** (Mesaj kesildi — madde metni gelmedi)
-- [ ] **#107** (Mesaj kesildi — madde metni gelmedi)
+- [x] **#107** Ölü / stoksuz ürün linki periyodik temizleyici — `app/link_checker.py` (SSRF korumalı HEAD/GET doğrulaması, 404/410/stoksuz pasife çekme) + `scripts/clean_dead_links.py` + `POST /cron/check-dead-links` · `tests/test_dalga_c2.py`
 - [x] **#108** Merkezi `featureFlags` konfigürasyonu — `app/feature_flags.py` + `GET /api/v1/feature-flags` + `app.js` `loadFeatureFlags`/`isFeatureEnabled`/`data-feature-flag` (WhatsApp onaysızsa gizli, kargo rozeti kapalı, demo fiş kaydı kapalı, `FF_*` env override destekli) · `tests/test_dalga_a_core.py`
 
 

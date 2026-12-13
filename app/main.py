@@ -8368,6 +8368,107 @@ def api_v1_barcode_ocr_label(payload: BarcodeLabelOcrRequest, request: Request) 
     }
 
 
+class B2BKeyCreatePayload(BaseModel):
+    label: str = Field(..., min_length=2, max_length=120)
+    daily_quota: int = Field(default=1000, ge=10, le=100000)
+    per_minute_limit: int = Field(default=60, ge=5, le=600)
+    partner: str = Field(default="partner", max_length=60)
+
+
+@app.post("/api/admin/api-keys/b2b")
+def admin_create_b2b_key(body: B2BKeyCreatePayload, user=Depends(require_admin)) -> dict:
+    """Admin: kota tanımlı yeni B2B X-API-Key üretir (#79)."""
+    from app.b2b_keys import create_b2b_key
+    return create_b2b_key(
+        label=body.label,
+        daily_quota=body.daily_quota,
+        per_minute_limit=body.per_minute_limit,
+        partner=body.partner,
+    )
+
+
+@app.post("/api/admin/api-keys/{key_hash}/rotate")
+def admin_rotate_b2b_key(key_hash: str, user=Depends(require_admin)) -> dict:
+    """Admin: mevcut B2B API anahtarını güvenle döndürür, eskisini pasife çeker (#79)."""
+    from app.b2b_keys import rotate_b2b_key
+    try:
+        return rotate_b2b_key(key_hash)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.get("/api/admin/api-keys/usage")
+def admin_b2b_keys_usage(user=Depends(require_admin)) -> dict:
+    """Admin: B2B API anahtarlarının günlük kota ve toplam kullanım özeti (#79)."""
+    from app.b2b_keys import get_b2b_usage_summary
+    return get_b2b_usage_summary()
+
+
+@app.post("/cron/check-dead-links")
+def cron_check_dead_links(request: Request, limit: int = 30) -> dict:
+    """Periyodik ölü / 404 / stoksuz ürün linki temizleyici (#107)."""
+    cron_secret = os.getenv("CRON_SECRET", "").strip()
+    incoming = (request.headers.get("x-cron-secret") or request.query_params.get("secret") or "").strip()
+    if not cron_secret or not incoming or not hmac.compare_digest(incoming, cron_secret):
+        raise HTTPException(status_code=401, detail="Geçersiz cron anahtarı.")
+    from app.link_checker import clean_dead_product_links
+    return clean_dead_product_links(limit=max(1, min(limit, 100)))
+
+
+class FeedImportPayload(BaseModel):
+    format: str = Field(..., pattern="^(json|csv|xml)$")
+    source: str = Field(..., min_length=2, max_length=60)
+    content: str = Field(..., min_length=5)
+    save_barcodes: bool = Field(default=True)
+
+
+@app.post("/api/admin/feeds/import")
+def admin_import_affiliate_feed(payload: FeedImportPayload, user=Depends(require_admin)) -> dict:
+    """Resmi affiliate XML/CSV/JSON beslemesini FeedProvider ile içe aktarır (#89, #98)."""
+    from app.feeds import AffiliateLinkWrapper, get_feed_provider
+    try:
+        provider = get_feed_provider(payload.format, source=payload.source)
+        items = provider.parse(payload.content)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Besleme ayrıştırılamadı: {exc}") from exc
+
+    db = load_db()
+    feed_offers = db.setdefault("feed_offers", [])
+    barcodes = db.setdefault("barcode_products", {})
+    imported = 0
+    for fp in items[:1000]:
+        offer = fp.to_offer_dict()
+        offer["url"] = AffiliateLinkWrapper.wrap(offer["url"], fp.source)
+        feed_offers.append(offer)
+        imported += 1
+        if payload.save_barcodes and fp.gtin and fp.gtin not in barcodes:
+            barcodes[fp.gtin] = {
+                "barcode": fp.gtin,
+                "title": fp.title,
+                "brand": fp.brand,
+                "image_url": fp.image_url,
+                "search_query": fp.title,
+                "category": fp.category,
+                "source": f"feed_{fp.source}",
+                "created_at": utc_now(),
+                "updated_at": utc_now(),
+            }
+    if len(feed_offers) > 5000:
+        db["feed_offers"] = feed_offers[-5000:]
+    save_db(db)
+    return {"imported": imported, "format": payload.format, "source": payload.source}
+
+
+@app.get("/api/v1/affiliate/wrap")
+def api_v1_affiliate_wrap(url: str, source: str = "") -> dict:
+    """Ürün bağlantısını tanımlı resmi ortaklık parametreleriyle sarmalar (#98)."""
+    from app.feeds import AffiliateLinkWrapper
+    if not url or not url.strip().startswith(("http://", "https://")):
+        raise HTTPException(status_code=400, detail="Geçerli bir http/https bağlantısı gir.")
+    wrapped = AffiliateLinkWrapper.wrap(url.strip(), source)
+    return {"original_url": url.strip(), "wrapped_url": wrapped, "source": source}
+
+
 @app.get("/api/v1/locations/tr")
 def api_v1_locations_tr(q: str = "") -> dict:
     """Türkiye 81 il ve ilçeleri — aranabilir hafif veri seti (#56, uydurma mesafe yok)."""

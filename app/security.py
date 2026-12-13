@@ -589,6 +589,8 @@ async def require_api_key(request: Request) -> dict:
     key_hash = hash_api_key(raw_key)
 
     # 1. Ortam değişkeni ile tanımlanmış kurumsal B2B anahtarı kontrolü
+    from app.b2b_keys import enforce_b2b_quota_and_log, get_active_local_b2b_key
+
     env_b2b_key = (
         os.getenv("B2B_API_KEY", "").strip()
         or os.getenv("NE_GIYSEM_API_KEY", "").strip()
@@ -599,9 +601,27 @@ async def require_api_key(request: Request) -> dict:
             "label": "Ne Giysem B2B (Env)",
             "active": True,
             "partner": "ne_giysem",
+            "daily_quota": int(os.getenv("B2B_DAILY_QUOTA", "5000")),
+            "per_minute_limit": 120,
         }
-        check_rate_limit(request, f"public_api:{key_hash}", limit=120, window_seconds=60)
+        enforce_b2b_quota_and_log(
+            key_hash,
+            endpoint=request.url.path,
+            daily_quota=key_row["daily_quota"],
+            per_minute_limit=key_row["per_minute_limit"],
+        )
         return key_row
+
+    # 1b. Yerel/döndürülmüş B2B anahtar deposu kontrolü (#79)
+    local_key = get_active_local_b2b_key(key_hash)
+    if local_key:
+        enforce_b2b_quota_and_log(
+            key_hash,
+            endpoint=request.url.path,
+            daily_quota=int(local_key.get("daily_quota", 1000)),
+            per_minute_limit=int(local_key.get("per_minute_limit", 60)),
+        )
+        return local_key
 
     # 2. Supabase api_keys tablosu kontrolü
     rows = []
@@ -623,8 +643,13 @@ async def require_api_key(request: Request) -> dict:
 
     key_row = rows[0]
 
-    # Anahtar başına rate limit -- IP değil, api key bazlı (paylaşılan IP'lerde adil olsun diye).
-    check_rate_limit(request, f"public_api:{key_hash}", limit=60, window_seconds=60)
+    # Anahtar başına dakikalık + günlük kota ve kullanım logu (#79)
+    enforce_b2b_quota_and_log(
+        key_hash,
+        endpoint=request.url.path,
+        daily_quota=int(key_row.get("daily_quota") or 1000),
+        per_minute_limit=int(key_row.get("per_minute_limit") or 60),
+    )
 
     return key_row
 
