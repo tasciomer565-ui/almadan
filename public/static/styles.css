@@ -22,6 +22,8 @@ i[data-lucide] {
   --green-dark: #14472f;
   --green-bg: rgba(27, 94, 63, 0.08);
   --lime: #1b5e3f;
+  /* Metin olarak kullanılan yeşil: koyu temada açık ton (WCAG AA 4.5:1). */
+  --green-ink: #1b5e3f;
   --yellow: #d97706;
   --red: #b91c1c;
   --blue: #2563eb;
@@ -97,7 +99,7 @@ button {
   width: 32px;
   height: 32px;
   place-items: center;
-  color: #ffffff;
+  color: var(--paper, #ffffff);
   background: var(--ink);
   border-radius: 9px;
   font-size: 16px;
@@ -130,7 +132,7 @@ button {
 }
 
 .nav-item.active {
-  color: #ffffff;
+  color: var(--paper, #ffffff);
   background: var(--ink);
 }
 
@@ -176,7 +178,7 @@ button {
 .network-status svg {
   width: 14px;
   height: 14px;
-  color: var(--green);
+  color: var(--green-ink);
 }
 
 .network-status.offline {
@@ -237,7 +239,7 @@ button {
 
 .eyebrow {
   margin: 0 0 8px;
-  color: var(--green);
+  color: var(--green-ink);
   font-family: var(--font);
   font-size: 12px;
   font-weight: 700;
@@ -327,7 +329,7 @@ h1 {
 .receipt-store-name {
   font-size: 12px;
   font-weight: 600;
-  color: var(--green);
+  color: var(--green-ink);
   background: var(--green-bg);
   padding: 4px 11px;
   border-radius: 999px;
@@ -354,7 +356,7 @@ h1 {
   font-style: italic;
   font-weight: 400;
   font-size: 1.12em;
-  color: var(--green);
+  color: var(--green-ink);
   background: none;
   padding: 0;
   border-radius: 0;
@@ -395,7 +397,7 @@ h1 {
 .hero-cat-pill.active {
   background: var(--ink);
   border-color: var(--ink);
-  color: #ffffff;
+  color: var(--paper, #ffffff);
   box-shadow: none;
 }
 
@@ -421,6 +423,16 @@ h1 {
   background: var(--green) !important;
   border-color: var(--green) !important;
   transform: translateY(-1px);
+}
+
+/* Koyu tema: zemin var(--ink) açık renk olduğundan beyaz yazı okunmuyordu
+   (kontrast 1.17). Hover'da yeşil zemin + beyaz yazı korunur. */
+body.dark-theme .hero-submit-btn {
+  color: var(--paper) !important;
+}
+
+body.dark-theme .hero-submit-btn:hover {
+  color: #ffffff !important;
 }
 
 .hero-barcode-btn {
@@ -462,7 +474,7 @@ h1 {
 .hero-quick-chip:hover {
   background: var(--surface);
   border-color: var(--green);
-  color: var(--green);
+  color: var(--green-ink);
 }
 
 /* Sağ Kolon: Editoryal Örnek Fiyat Analizi Kartı */
@@ -525,7 +537,7 @@ h1 {
 .intel-try-btn:hover {
   background: var(--ink);
   border-color: var(--ink);
-  color: #ffffff;
+  color: var(--paper, #ffffff);
 }
 
 .intel-pillars {
@@ -890,7 +902,7 @@ body.dark-theme .supported-stores-list span:hover {
   height: 44px;
   border-radius: 12px;
   background: var(--green-bg);
-  color: var(--green);
+  color: var(--green-ink);
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -962,7 +974,7 @@ body.dark-theme .supported-stores-list span:hover {
   align-items: center;
   gap: 7px;
   padding: 9px 0;
-  color: var(--green);
+  color: var(--green-ink);
   background: transparent;
   border: 0;
   font-weight: 700;
@@ -1184,6 +1196,29 @@ body.dark-theme .offline-cache-banner {
   background: #fbefcb;
 }
 
+/* Koyu tema: açık zeminli rozetler koyu zemine alınır (kontrast 1.45 → AA). */
+body.dark-theme .verdict {
+  background: rgba(142, 215, 170, 0.14);
+}
+
+body.dark-theme .verdict.wait {
+  color: #f3d58a;
+  background: rgba(245, 197, 66, 0.14);
+}
+
+.picked-badge {
+  font-size: 10px;
+  font-weight: 800;
+  color: #92400e;
+  background: rgba(245, 158, 11, 0.14);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+body.dark-theme .picked-badge {
+  color: #fbbf24;
+}
+
 .forecast-chip {
   display: inline-flex;
   width: fit-content;
@@ -1204,7 +1239,7 @@ body.dark-theme .offline-cache-banner {
 .tracking-forecast {
   display: block;
   margin-top: 6px;
-  color: var(--green);
+  color: var(--green-ink);
   font-size: 11px;
   font-weight: 700;
 }
@@ -1235,7 +1270,7 @@ body.dark-theme .offline-cache-banner {
 }
 
 .forecast-label {
-  color: var(--green);
+  color: var(--green-ink);
   font-size: 10px;
   font-weight: 800;
 }
@@ -1348,7 +1383,7 @@ body.dark-theme .offline-cache-banner {
 }
 
 .sponsor-label {
-  color: var(--lime);
+  color: var(--green-ink);
   font-size: 10px;
   font-weight: 800;
 }
@@ -1504,7 +1539,7 @@ body.dark-theme .offline-cache-banner {
 
 .tracking-price span {
   margin-top: 3px;
-  color: var(--green);
+  color: var(--green-ink);
   font-size: 12px;
   font-weight: 700;
 }
@@ -1599,7 +1634,7 @@ body.dark-theme .offline-cache-banner {
 }
 
 .analytics-heading span {
-  color: var(--green);
+  color: var(--green-ink);
   font-size: 10px;
   font-weight: 800;
 }
@@ -1610,7 +1645,7 @@ body.dark-theme .offline-cache-banner {
 }
 
 .analytics-heading svg {
-  color: var(--green);
+  color: var(--green-ink);
 }
 
 .analytics-canvas {
@@ -1778,7 +1813,7 @@ body.dark-theme .offline-cache-banner {
   width: fit-content;
   margin: 2px 0 14px auto;
   padding: 2px 0;
-  color: var(--green);
+  color: var(--green-ink);
   background: transparent;
   border: 0;
   font: inherit;
@@ -2102,7 +2137,7 @@ body.dark-theme .offline-cache-banner {
   }
 
   .mobile-nav-item.active {
-    color: var(--lime);
+    color: var(--green-ink);
   }
 
   .mobile-nav-item svg {
@@ -2391,6 +2426,7 @@ body.dark-theme {
   --line: #262930;
   --border: #2e3240;
   --green-dark: #8ed7aa;
+  --green-ink: #6fcf97;
   --green-bg: rgba(142, 215, 170, 0.07);
   background-color: var(--bg);
   color: var(--ink);
@@ -2445,7 +2481,8 @@ body.dark-theme .nav-item {
 }
 
 body.dark-theme .nav-item.active {
-  color: var(--lime);
+  /* Zemin var(--ink) koyu temada açık renk: metin koyu yeşil kalmalı. */
+  color: var(--green);
 }
 
 body.dark-theme .glassmorphic-card {
@@ -2827,7 +2864,7 @@ body.dark-theme .opt-store-card {
   font-family: "Manrope", sans-serif;
   font-size: 18px;
   font-weight: 800;
-  color: var(--green);
+  color: var(--green-ink);
 }
 
 .opt-savings-tag {
@@ -3120,7 +3157,7 @@ body.dark-theme .opt-savings-tag {
 .receipt-saved-card > svg {
   width: 28px;
   height: 28px;
-  color: var(--green);
+  color: var(--green-ink);
   flex: 0 0 auto;
 }
 
@@ -3277,7 +3314,7 @@ body.dark-theme .opt-savings-tag {
 }
 
 .optimizer-kicker {
-  color: var(--green);
+  color: var(--green-ink);
   font-size: 11px;
   font-weight: 800;
 }
@@ -3290,7 +3327,7 @@ body.dark-theme .opt-savings-tag {
 .opt-item-row small {
   display: block;
   margin-top: 2px;
-  color: var(--green);
+  color: var(--green-ink);
   font-size: 11px;
 }
 
@@ -3540,7 +3577,7 @@ body.dark-theme .quantum-node-card {
   padding: 0; text-decoration: underline dotted;
   text-underline-offset: 3px;
 }
-.reminder-toggle:hover { color: var(--green); }
+.reminder-toggle:hover { color: var(--green-ink); }
 
 .reminder-form {
   display: none;
@@ -3567,7 +3604,7 @@ body.dark-theme .quantum-node-card {
 .reminder-result {
   margin-top: 6px; padding: 8px 10px;
   background: var(--green-bg); border-radius: 6px;
-  font-size: 12px; color: var(--green); font-weight: 500;
+  font-size: 12px; color: var(--green-ink); font-weight: 500;
   display: none;
 }
 .reminder-result.show { display: block; }
@@ -3606,7 +3643,7 @@ body.dark-theme .quantum-node-card {
 .btn-follow {
   padding: 6px 14px; font-size: 12px; font-weight: 600;
   border: 1.5px solid var(--green); border-radius: 6px;
-  background: var(--bg); color: var(--green);
+  background: var(--bg); color: var(--green-ink);
   cursor: pointer; transition: all .15s; margin-top: auto;
 }
 .btn-follow:hover   { background: var(--green); color: #fff; }
@@ -3623,7 +3660,7 @@ body.dark-theme .quantum-node-card {
 .store-follower-count {
   font-size: 11px; color: var(--ink-2); font-weight: 500;
 }
-.store-card.followed .store-follower-count { color: var(--green); }
+.store-card.followed .store-follower-count { color: var(--green-ink); }
 
 /* ── Rehber Popup'ları ──────────────────────────────────────────────────── */
 .guide-popup {
@@ -3679,7 +3716,7 @@ body.dark-theme .quantum-node-card {
 /* ── Link Kılavuzu Popup ─────────────────────────────────────────────────── */
 .inline-help-btn {
   background: none; border: none; cursor: pointer;
-  color: var(--green); font-size: inherit; font-family: inherit;
+  color: var(--green-ink); font-size: inherit; font-family: inherit;
   text-decoration: underline dotted; text-underline-offset: 3px;
   padding: 0; font-weight: 600;
 }
@@ -3725,7 +3762,7 @@ body.dark-theme .quantum-node-card {
 .link-guide-tip {
   margin-top: 16px; padding: 10px 14px;
   background: var(--green-bg); border-radius: 8px;
-  font-size: 12px; color: var(--green); font-weight: 500;
+  font-size: 12px; color: var(--green-ink); font-weight: 500;
 }
 
 /* ── Ana Arama Barkod Butonu & Scanner ──────────────────────────────────── */
@@ -3737,7 +3774,7 @@ body.dark-theme .quantum-node-card {
   cursor: pointer; white-space: nowrap; transition: all .15s;
   flex-shrink: 0;
 }
-.barcode-search-btn:hover { border-color: var(--green); color: var(--green); }
+.barcode-search-btn:hover { border-color: var(--green); color: var(--green-ink); }
 .barcode-search-btn i { width: 18px; height: 18px; }
 
 .main-barcode-scan-area {
@@ -3778,7 +3815,7 @@ body.dark-theme .quantum-node-card {
   display: flex; align-items: center;
   transition: color .15s;
 }
-.paste-btn-inline:hover { color: var(--green); }
+.paste-btn-inline:hover { color: var(--green-ink); }
 .paste-btn-inline i { width: 18px; height: 18px; }
 
 .clean-search-actions {
@@ -3797,7 +3834,7 @@ body.dark-theme .quantum-node-card {
   cursor: pointer; white-space: nowrap; transition: all .15s;
   flex-shrink: 0;
 }
-.barcode-btn-clean:hover { border-color: var(--green); color: var(--green); }
+.barcode-btn-clean:hover { border-color: var(--green); color: var(--green-ink); }
 .barcode-btn-clean i { width: 18px; height: 18px; }
 
 .link-hint-btn {
@@ -3806,7 +3843,7 @@ body.dark-theme .quantum-node-card {
   color: var(--ink-2); font-size: 12px; font-family: var(--font);
   cursor: pointer; padding: 0; transition: color .15s;
 }
-.link-hint-btn:hover { color: var(--green); }
+.link-hint-btn:hover { color: var(--green-ink); }
 .link-hint-btn i { width: 13px; height: 13px; }
 
 /* ── Barkod Outline Butonu (arama alanı) ────────────────────────────────── */
@@ -3829,7 +3866,7 @@ body.dark-theme .quantum-node-card {
   color: var(--muted); font-size: 12px; font-family: var(--font);
   padding: 0; transition: color .15s; width: fit-content;
 }
-.link-hint-btn:hover { color: var(--green); }
+.link-hint-btn:hover { color: var(--green-ink); }
 .link-hint-btn svg { width: 13px; height: 13px; }
 
 /* ── Mağaza Karşılaştırma Grid ──────────────────────────────────────────── */
@@ -3964,7 +4001,7 @@ body.dark-theme .price-chart-container {
 }
 
 .price-change-down {
-  color: var(--green);
+  color: var(--green-ink);
   font-size: 11px;
   font-weight: 700;
 }

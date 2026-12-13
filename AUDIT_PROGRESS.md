@@ -70,7 +70,7 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [ ] **#63** Masaüstü/mobil menü tutarlılığı
 - [x] **#64** "Hatalı fiyat bildir" butonu + endpoint — `POST /api/v1/feedback/price-report` (kind=match|price|stock, shown_price, 10/60s rate limit), sonuç kartında 'Fiyat yanlış' butonu, `/api/admin/feedback/reports` · test: test_price_report_audit
 - [x] **#65** /iletisim gerçek form — `POST /api/v1/contact` (CSRF, 3/10dk rate limit, honeypot, e-posta doğrulama, konu listesi), `db.contact_messages`, `/api/admin/contact-messages` · test: test_price_report_audit
-- [ ] **#66** WCAG temel denetim
+- [x] **#66** WCAG temel denetim — tarayıcıda otomatik tarama (alt metin, erişilebilir ad, etiketsiz alan, yinelenen id, başlık sırası, kontrast). Etiketsiz 7 form alanına `aria-label`. Koyu temada AA altı kontrastlar: yeşil metin (#1b5e3f koyu zeminde 2.2–2.5) → `--green-ink` (koyu temada #6fcf97); 'Karşılaştır' butonu (1.17), aktif kategori/menü, logo, 'GERÇEK FIRSAT' (1.45) ve 'SEÇKİ' rozetleri düzeltildi. Son tarama: açık ve koyu temada ana sayfada 0 kontrast hatası (dekoratif mağaza baş harfleri hariç) · dosyalar: styles.css, app.js, index.html
 - [ ] **#67** Alan adı yenileme (manuel)
 - [x] **#68** Scraper circuit breaker + sağlık endpoint'i — `app/store_health.py` devre kesici (hata/zaman aşımı + art arda boş sonuç), `/api/v1/health/scrapers` (admin) · testler
 - [x] **#69** Merkezi fiyat parse/doğrulama kütüphanesi — Bkz. #1 — merkezi `parse_price`/`parse_price_strict`/`is_sane_price`

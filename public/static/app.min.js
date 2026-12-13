@@ -731,11 +731,11 @@ async function loadLatestCampaigns() {
                 <div style="width:32px;height:32px;border-radius:9px;background:${brand.bg};color:${brand.color};display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;flex-shrink:0;box-shadow:0 2px 6px rgba(0,0,0,0.08);">${storeName.charAt(0).toUpperCase()}</div>
                 <span style="font-size:13px;font-weight:800;color:var(--ink);">${storeName}</span>
               </div>
-              <span style="font-size:10px;font-weight:800;color:var(--green);background:var(--green-bg);padding:3px 8px;border-radius:999px;">AKTİF</span>
+              <span style="font-size:10px;font-weight:800;color:var(--green-ink);background:var(--green-bg);padding:3px 8px;border-radius:999px;">AKTİF</span>
             </div>
             <div style="font-size:13.5px;font-weight:800;color:var(--ink);line-height:1.35;">🔥 ${title}</div>
             ${desc ? `<div style="font-size:12px;color:var(--ink-2);line-height:1.45;">${desc}</div>` : ""}
-            <div style="margin-top:auto;padding-top:4px;font-size:11.5px;font-weight:700;color:var(--green);display:flex;align-items:center;gap:4px;">
+            <div style="margin-top:auto;padding-top:4px;font-size:11.5px;font-weight:700;color:var(--green-ink);display:flex;align-items:center;gap:4px;">
               Kampanyayı İncele <span>→</span>
             </div>
           </a>`;
@@ -775,12 +775,12 @@ async function loadEditorialPicks() {
                 <div style="width:28px;height:28px;border-radius:8px;background:${brand.bg};color:${brand.color};display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;flex-shrink:0;">${(p.source || "?").charAt(0).toUpperCase()}</div>
                 <span style="font-size:12px;font-weight:700;color:var(--ink-2);">${escapeHtml(brand.name || storeDisplayName(p.source) || "")}</span>
               </div>
-              <span style="font-size:10px;font-weight:800;color:#b45309;background:rgba(245,158,11,0.14);padding:2px 7px;border-radius:999px;">⭐ SEÇKİ</span>
+              <span class="picked-badge">⭐ SEÇKİ</span>
             </div>
             <div style="font-size:13.5px;font-weight:800;color:var(--ink);line-height:1.35;">${title}</div>
-            ${priceStr ? `<div style="font-size:16px;font-weight:800;color:var(--green);">${priceStr} <span style="font-size:11px;font-weight:600;color:var(--ink-2);">başlayan</span></div>` : ""}
+            ${priceStr ? `<div style="font-size:16px;font-weight:800;color:var(--green-ink);">${priceStr} <span style="font-size:11px;font-weight:600;color:var(--ink-2);">başlayan</span></div>` : ""}
             ${note ? `<div style="font-size:11.5px;color:var(--ink-2);line-height:1.4;">${note}</div>` : ""}
-            <div style="margin-top:auto;padding-top:4px;font-size:11.5px;font-weight:800;color:var(--green);display:flex;align-items:center;gap:4px;">
+            <div style="margin-top:auto;padding-top:4px;font-size:11.5px;font-weight:800;color:var(--green-ink);display:flex;align-items:center;gap:4px;">
               Mağazaları Kıyasla <span>→</span>
             </div>
           </a>`;
@@ -2530,7 +2530,7 @@ async function showAdminDashboard() {
   const content = document.getElementById("dialogContent");
   if (!dialog || !content) return;
 
-  content.innerHTML = `<div class="dialog-body" style="max-width: 560px;"><p class="eyebrow" style="color:var(--green);">YÖNETİCİ PANELİ</p><h2>Sistem İstatistikleri</h2><div id="adminStatsBody" style="margin-top:16px;"><span class="spinner"></span> Yükleniyor...</div></div>`;
+  content.innerHTML = `<div class="dialog-body" style="max-width: 560px;"><p class="eyebrow" style="color:var(--green-ink);">YÖNETİCİ PANELİ</p><h2>Sistem İstatistikleri</h2><div id="adminStatsBody" style="margin-top:16px;"><span class="spinner"></span> Yükleniyor...</div></div>`;
   if (!dialog.open) dialog.showModal();
   lucide.createIcons();
 
@@ -2806,7 +2806,7 @@ function showSearchResults(response) {
     const c = response.clarification;
     content.innerHTML = `
       <div class="dialog-body" style="text-align: center; padding: 32px 20px;">
-        <i data-lucide="search" style="width: 40px; height: 40px; color: var(--green); margin-bottom: 14px;"></i>
+        <i data-lucide="search" style="width: 40px; height: 40px; color: var(--green-ink); margin-bottom: 14px;"></i>
         <h2 style="margin-bottom: 6px;">${escapeHtml(c.question)}</h2>
         <p style="color: var(--muted); margin-bottom: 20px; font-size: 13px;">Daha isabetli sonuçlar için bir seçenek seç.</p>
         <div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-bottom: 20px;">
@@ -2834,7 +2834,7 @@ function showSearchResults(response) {
       suggestionHtml = `
         <p style="margin-top: 16px; font-size: 15px; color: var(--ink);">
           Bunu mu demek istediniz:
-          <a href="#" style="color: var(--green); font-weight: 700; text-decoration: underline;" onclick="event.preventDefault(); triggerSuggestionSearch(${inlineJsArg(suggestion)});">
+          <a href="#" style="color: var(--green-ink); font-weight: 700; text-decoration: underline;" onclick="event.preventDefault(); triggerSuggestionSearch(${inlineJsArg(suggestion)});">
             ${escapeHtml(suggestion)}
           </a>
         </p>
@@ -2901,7 +2901,7 @@ function showSearchResults(response) {
     const chips = genericProductSizes[matchingKey];
     sizeChipsHtml = `
       <div class="search-refinement-chips" style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; align-items: center; background: rgba(40, 122, 80, 0.05); padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(40, 122, 80, 0.15);">
-        <span style="font-size: 11px; font-weight: 700; color: var(--green); margin-right: 4px;">EBAT HIZLI FİLTRE:</span>
+        <span style="font-size: 11px; font-weight: 700; color: var(--green-ink); margin-right: 4px;">EBAT HIZLI FİLTRE:</span>
         ${chips.map(sz => `
           <button type="button" class="secondary-button" style="padding: 4px 10px; border-radius: 12px; font-size: 10px; font-weight: 700; height: auto;" onclick="event.preventDefault(); triggerSuggestionSearch(${inlineJsArg(`${matchingKey} ${sz}`)});">
             ${escapeHtml(sz)}
@@ -3001,7 +3001,7 @@ function showSearchResults(response) {
     <div class="dialog-body" style="max-width: 100%; width: 100%;">
       <div class="search-result-header" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; padding-right: 36px; gap: 12px; flex-wrap: wrap;">
         <div>
-          <p class="eyebrow" style="color: var(--green); font-weight: 700; margin-bottom: 4px;">Karşılaştırma Sonuçları</p>
+          <p class="eyebrow" style="color: var(--green-ink); font-weight: 700; margin-bottom: 4px;">Karşılaştırma Sonuçları</p>
           <h2 style="margin: 0; font-size: 20px; padding-right: 0;">"${escapeHtml(originalQuery)}" İçin En İyi Teklifler</h2>
         </div>
         <button class="secondary-button" id="forceRefreshBtn" style="font-size: 12px; padding: 7px 13px; height: auto; flex-shrink: 0; white-space: nowrap; display: inline-flex; align-items: center; border-radius: 9px;"
@@ -3174,7 +3174,7 @@ function showSearchResults(response) {
                               ✨ Dolabıma Ekle
                             </a>`;
                   })()}
-                  <button type="button" class="secondary-button" style="padding: 7px 11px; font-size: 11.5px; height: auto; width: auto; border-radius: 8px; border-color: rgba(40,122,80,0.35); color: var(--green);" onclick="event.stopPropagation(); addSearchResultToCart(${index}, this);">
+                  <button type="button" class="secondary-button" style="padding: 7px 11px; font-size: 11.5px; height: auto; width: auto; border-radius: 8px; border-color: rgba(40,122,80,0.35); color: var(--green-ink);" onclick="event.stopPropagation(); addSearchResultToCart(${index}, this);">
                     <i data-lucide="shopping-cart" style="width:12px; height:12px; margin-right:4px;"></i> + Sepet
                   </button>
                   ${storeLinkHtml}
@@ -3408,7 +3408,7 @@ function buildSmartDiscoveryExtensionHtml(query, category) {
   return `
     <div style="margin-bottom:14px; padding:11px 14px; border-radius:10px; background:rgba(40,122,80,0.05); border:1px dashed rgba(40,122,80,0.3); display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
       <div style="font-size:12px; color:var(--ink);">
-        <strong style="color:var(--green);">💡 ${escapeHtml(muadilTitle)}</strong>
+        <strong style="color:var(--green-ink);">💡 ${escapeHtml(muadilTitle)}</strong>
         <span style="display:block; font-size:11.5px; color:var(--ink-2); margin-top:2px;">${escapeHtml(muadilQuery)}</span>
       </div>
       <button type="button" class="secondary-button" style="font-size:11.5px; padding:6px 12px; height:auto; border-radius:8px; white-space:nowrap;" onclick="closeDialog(); runTextProductSearch(${inlineJsArg(muadilQuery)});">
@@ -3636,7 +3636,7 @@ function showParsedProduct(parsed) {
           <span>Toplam Servis Sayısı</span>
           <input id="parsedServings" type="number" value="${parsed.extra_info && parsed.extra_info.servings ? parsed.extra_info.servings : ""}" placeholder="Örn. 60">
         </label>
-        <div id="parsedServingPriceRow" class="form-hint" style="margin-top: -6px; color: var(--green); font-weight: 700; min-height: 16px;"></div>
+        <div id="parsedServingPriceRow" class="form-hint" style="margin-top: -6px; color: var(--green-ink); font-weight: 700; min-height: 16px;"></div>
         ` : ""}
         ${isCosmetics ? `
         <label class="manual-field">
@@ -3657,7 +3657,7 @@ function showParsedProduct(parsed) {
         <p id="parsedPriceHistoryEmptyState" class="hidden" style="font-size: 12px; color: var(--muted); margin: 0; padding: 8px 0; text-align: center;">Bu ürün için henüz fiyat geçmişi kaydı yok. Fiyat değişimleri izlendikçe burada görünecek.</p>
         <div id="parsedPriceHistoryChartInner">
           <p class="source-name" style="margin-top: 0; margin-bottom: 8px; font-weight: 600; color: var(--ink);">Fiyat Değişim Grafiği (Son 90 Gün)</p>
-          <p id="priceHistoryLowestInfo" style="font-size:12px; color:var(--green); font-weight:700; margin:0 0 8px;"></p>
+          <p id="priceHistoryLowestInfo" style="font-size:12px; color:var(--green-ink); font-weight:700; margin:0 0 8px;"></p>
           <div style="position: relative; height: 160px; width: 100%;">
             <canvas id="parsedPriceHistoryChart"></canvas>
           </div>
@@ -4191,7 +4191,7 @@ function openProduct(id) {
       <div class="price-chart-container" style="margin: 18px 0; padding: 12px; background: #f4f6f2; border: 1px solid var(--line); border-radius: 8px;">
         <p class="source-name" style="margin-top: 0; margin-bottom: 10px; font-weight: 700; color: var(--green-dark); display: flex; align-items: center; justify-content: space-between;">
           <span style="display: flex; align-items: center; gap: 6px;"><i data-lucide="arrow-left-right" style="width: 14px; height: 14px;"></i> Diğer Mağazalardaki Fiyatlar</span>
-          <button onclick="refreshProductComparison('${product.id}')" style="background: none; border: none; color: var(--green); font-size: 11px; font-weight: 700; cursor: pointer; padding: 0; display: flex; align-items: center; gap: 4px;">
+          <button onclick="refreshProductComparison('${product.id}')" style="background: none; border: none; color: var(--green-ink); font-size: 11px; font-weight: 700; cursor: pointer; padding: 0; display: flex; align-items: center; gap: 4px;">
             <i data-lucide="refresh-cw" style="width: 11px; height: 11px;"></i> Yenile
           </button>
         </p>
@@ -6160,7 +6160,7 @@ function renderBackendOptimization(result, mode) {
     resultsDiv.innerHTML = `
       ${fallbackWarningHtml}
       <div class="optimizer-summary" style="padding: 16px; margin-bottom: 14px; border: 1.5px solid #16a34a; border-radius: 12px; background: rgba(22, 163, 74, 0.06);">
-        <span class="optimizer-kicker" style="color: var(--green); font-weight: 800; font-size: 11px; letter-spacing: 0.06em;">🏆 EN UCUZ TEK MARKET SEÇENEĞİ</span>
+        <span class="optimizer-kicker" style="color: var(--green-ink); font-weight: 800; font-size: 11px; letter-spacing: 0.06em;">🏆 EN UCUZ TEK MARKET SEÇENEĞİ</span>
         <h4 style="color: var(--green-dark, #166534); font-size: 24px; font-weight: 800; margin: 4px 0;">${currency.format(option.total)}</h4>
         <p style="font-size: 13px; color: var(--ink);">Tüm sepeti <strong>${escapeHtml(storeDisplayName(option.store))}</strong>${distanceText} mağazasından alarak en pahalı seçeneğe göre <strong>${currency.format(option.savings)}</strong> tasarruf edersin.</p>
         ${option.shipping_fee > 0 ? (() => {
@@ -6176,7 +6176,7 @@ function renderBackendOptimization(result, mode) {
             ` : ""}
           `;
         })() : (option.shipping_known
-          ? `<p style="font-size:11.5px; color:var(--green); font-weight:700; margin-top:6px;">✓ Bu tutarda kargo ücretsiz (tahmini)</p>`
+          ? `<p style="font-size:11.5px; color:var(--green-ink); font-weight:700; margin-top:6px;">✓ Bu tutarda kargo ücretsiz (tahmini)</p>`
           : `<p style="font-size:11.5px; color:var(--muted); font-weight:600; margin-top:6px;">Kargo / teslimat ücreti dahil değil — mağazada kontrol et.</p>`)}
       </div>
       <div class="opt-store-card" style="padding:14px; border:1px solid var(--line); border-radius:10px; background:var(--surface, #fff);">
@@ -6196,7 +6196,7 @@ function renderBackendOptimization(result, mode) {
   resultsDiv.innerHTML = `
     ${fallbackWarningHtml}
     <div class="optimizer-summary" style="padding: 16px; margin-bottom: 14px; border: 1.5px solid #16a34a; border-radius: 12px; background: rgba(22, 163, 74, 0.06);">
-      <span class="optimizer-kicker" style="color: var(--green); font-weight: 800; font-size: 11px; letter-spacing: 0.06em;">⚡ BÖLÜNMÜŞ SEPET OPTİMİZASYONU</span>
+      <span class="optimizer-kicker" style="color: var(--green-ink); font-weight: 800; font-size: 11px; letter-spacing: 0.06em;">⚡ BÖLÜNMÜŞ SEPET OPTİMİZASYONU</span>
       <h4 style="color: var(--green-dark, #166534); font-size: 24px; font-weight: 800; margin: 4px 0;">${currency.format(split.total)}</h4>
       <p style="font-size: 13px; color: var(--ink);">En ucuz tek mağazaya göre sepeti bölerek ek <strong>${currency.format(split.savings)}</strong> tasarruf edersin.</p>
     </div>
@@ -6210,9 +6210,9 @@ function renderBackendOptimization(result, mode) {
           <div class="opt-store-card" style="padding:14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface, #fff);">
             <div class="opt-store-header" style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 8px; font-weight: 800;">
               <span class="opt-store-name" style="color: var(--ink);">${escapeHtml(storeDisplayName(group.store))}${distanceText}</span>
-              <span class="opt-store-total" style="color: var(--green); font-weight: 800;">${currency.format(group.total)}</span>
+              <span class="opt-store-total" style="color: var(--green-ink); font-weight: 800;">${currency.format(group.total)}</span>
             </div>
-            ${group.shipping_fee > 0 ? `<p style="font-size:11.5px; color:var(--red); font-weight:700; margin-bottom:6px;">+ Tahmini kargo: ${currency.format(group.shipping_fee)}</p>` : (group.shipping_known ? `<p style="font-size:11.5px; color:var(--green); font-weight:700; margin-bottom:6px;">✓ Bu tutarda kargo ücretsiz (tahmini)</p>` : `<p style="font-size:11.5px; color:var(--muted); font-weight:600; margin-bottom:6px;">Kargo ücreti dahil değil — mağazada kontrol et.</p>`)}
+            ${group.shipping_fee > 0 ? `<p style="font-size:11.5px; color:var(--red); font-weight:700; margin-bottom:6px;">+ Tahmini kargo: ${currency.format(group.shipping_fee)}</p>` : (group.shipping_known ? `<p style="font-size:11.5px; color:var(--green-ink); font-weight:700; margin-bottom:6px;">✓ Bu tutarda kargo ücretsiz (tahmini)</p>` : `<p style="font-size:11.5px; color:var(--muted); font-weight:600; margin-bottom:6px;">Kargo ücreti dahil değil — mağazada kontrol et.</p>`)}
             ${group.items.map(item => `
               <div class="opt-item-row" style="display: flex; justify-content: space-between; font-size: 13px; padding: 5px 0;">
                 <span>
@@ -6438,7 +6438,7 @@ async function renderCart() {
 
     resultsDiv.innerHTML = `
       <div style="padding: 14px; background: rgba(40,122,80,0.06); border: 1px solid var(--green); border-radius: 8px; margin-bottom: 14px;">
-        <span style="font-size: 11px; font-weight: 800; color: var(--green);">KATEGORİ BAZLI EN AVANTAJLI SEÇENEK</span>
+        <span style="font-size: 11px; font-weight: 800; color: var(--green-ink);">KATEGORİ BAZLI EN AVANTAJLI SEÇENEK</span>
         <h4 style="font-family: 'Manrope', sans-serif; font-size: 22px; font-weight: 800; margin: 4px 0 0 0; color: var(--green-dark);">
           ${currency.format(grandTotal)}
         </h4>
@@ -6456,7 +6456,7 @@ async function renderCart() {
                 ${opt.best.store.toUpperCase()}: ${currency.format(opt.best.subtotal)}
               </span>
             </div>
-            ${opt.best.couponDiscount > 0 ? `<div style="font-size:11px; color:var(--green); font-weight:600; margin-bottom:6px;">-${opt.best.couponDiscount} TL Kupon Uygulandı</div>` : ""}
+            ${opt.best.couponDiscount > 0 ? `<div style="font-size:11px; color:var(--green-ink); font-weight:600; margin-bottom:6px;">-${opt.best.couponDiscount} TL Kupon Uygulandı</div>` : ""}
             <div style="display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--line); padding-top: 6px;">
               ${opt.best.breakdowns.map(b => `
                 <div class="opt-item-row" style="font-size: 12px;">
@@ -6551,7 +6551,7 @@ async function renderCart() {
 
     resultsDiv.innerHTML = `
       <div style="padding: 14px; background: rgba(40,122,80,0.06); border: 1px solid var(--green); border-radius: 8px; margin-bottom: 14px;">
-        <span style="font-size: 11px; font-weight: 800; color: var(--green);">BÖLÜNMÜŞ SEPET EN İYİ DEĞER</span>
+        <span style="font-size: 11px; font-weight: 800; color: var(--green-ink);">BÖLÜNMÜŞ SEPET EN İYİ DEĞER</span>
         <h4 style="font-family: 'Manrope', sans-serif; font-size: 22px; font-weight: 800; margin: 4px 0 0 0; color: var(--green-dark);">
           ${currency.format(absoluteTotal)}
         </h4>
@@ -7432,7 +7432,7 @@ const LINK_GUIDE_APPS = [
     name: "Migros, CarrefourSA, A101, BİM",
     steps: `Ürün sayfasını aç → tarayıcının <b>adres çubuğuna</b> dokun → linki kopyala → Almadan'a yapıştır.
             <div style="margin-top: 6px;">
-              <a href="#" onclick="event.preventDefault(); const d = document.getElementById('marketAppsDetails'); if(d.style.display==='none'){d.style.display='block'; this.innerText='Mobil uygulamalar için anlatımı gizle ▴';}else{d.style.display='none'; this.innerText='Mobil uygulamalar için tek tek anlatım ▾';}" style="color: var(--green); font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; padding: 4px 0;">Mobil uygulamalar için tek tek anlatım ▾</a>
+              <a href="#" onclick="event.preventDefault(); const d = document.getElementById('marketAppsDetails'); if(d.style.display==='none'){d.style.display='block'; this.innerText='Mobil uygulamalar için anlatımı gizle ▴';}else{d.style.display='none'; this.innerText='Mobil uygulamalar için tek tek anlatım ▾';}" style="color: var(--green-ink); font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; padding: 4px 0;">Mobil uygulamalar için tek tek anlatım ▾</a>
             </div>
             <div id="marketAppsDetails" style="display: none; margin-top: 8px; padding: 12px; background: rgba(0,0,0,0.03); border: 1px solid rgba(0,0,0,0.05); border-radius: 8px; font-size: 13px; line-height: 1.6; color: var(--ink);">
               <div style="margin-bottom: 6px;"><b>Migros:</b> Ürün sayfasının sağ üst köşesindeki <i>Paylaş</i> butonuna bas → <i>Bağlantıyı Kopyala</i>'yı seç.</div>
@@ -8100,7 +8100,7 @@ async function loadRecommendations() {
       const q = encodeURIComponent(p.product_title);
       return `
         <div class="store-card" style="padding:16px; display:flex; flex-direction:column; gap:8px;">
-          <div style="font-size:11px; font-weight:700; color:var(--green); letter-spacing:.05em;">${storeLabel}</div>
+          <div style="font-size:11px; font-weight:700; color:var(--green-ink); letter-spacing:.05em;">${storeLabel}</div>
           <div style="font-size:14px; font-weight:700; color:var(--ink); line-height:1.4; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; height:40px;">${escapedTitle}</div>
           <div style="font-size:16px; font-weight:800; color:var(--green-dark); margin-top:4px;">${priceStr}</div>
           <a href="/?q=${q}&auto=1" class="btn-follow" style="text-align:center; text-decoration:none; margin-top:8px; display:block;">Fiyat Karşılaştır</a>
