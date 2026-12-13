@@ -144,7 +144,7 @@ _lock = _threading.Lock()
 _resp_cache: dict[tuple[str, bool], tuple[float, str]] = {}
 _inflight: dict[tuple[str, bool], _threading.Event] = {}
 _host_fail: dict[str, tuple[int, float]] = {}
-_budget = {"day": "", "used": 0}
+_budget = {"day": "", "used": 0, "synced": ""}
 
 
 def _today() -> str:
@@ -155,20 +155,59 @@ def _credit_cost(render_js: bool) -> int:
     return 5 if render_js else 1
 
 
-def _budget_allows(cost: int) -> bool:
+def _budget_key(day: str) -> str:
+    return f"proxy_credits|{day}"
+
+
+def _roll_day_locked() -> None:
+    if _budget["day"] != _today():
+        _budget["day"] = _today()
+        _budget["used"] = 0
+        _budget["synced"] = ""
+
+
+def _sync_budget_from_store() -> None:
+    """Günün paylaşılan sayacını (Redis) bir kez oku: bellek içi sayaç her
+    yeniden başlatmada / her worker'da sıfırdan başladığı için günlük bütçe
+    fiilen aşılabiliyordu."""
+    day = _today()
     with _lock:
-        if _budget["day"] != _today():
-            _budget["day"] = _today()
-            _budget["used"] = 0
+        _roll_day_locked()
+        if _budget["synced"] == day:
+            return
+        _budget["synced"] = day
+    try:
+        from app.redis_cache import rget_int
+        stored = rget_int(_budget_key(day))
+    except Exception:
+        stored = None
+    if stored:
+        with _lock:
+            if _budget["day"] == day:
+                _budget["used"] = max(_budget["used"], stored)
+
+
+def _budget_allows(cost: int) -> bool:
+    _sync_budget_from_store()
+    with _lock:
+        _roll_day_locked()
         return _budget["used"] + cost <= PROXY_DAILY_CREDIT_BUDGET
 
 
 def _budget_spend(cost: int) -> None:
     with _lock:
-        if _budget["day"] != _today():
-            _budget["day"] = _today()
-            _budget["used"] = 0
+        _roll_day_locked()
         _budget["used"] += cost
+        day = _budget["day"]
+    try:
+        from app.redis_cache import rincrby
+        shared = rincrby(_budget_key(day), cost, ttl_seconds=2 * 86400)
+    except Exception:
+        shared = None
+    if shared is not None:
+        with _lock:
+            if _budget["day"] == day:
+                _budget["used"] = max(_budget["used"], shared)
 
 
 def _host(url: str) -> str:
@@ -217,7 +256,7 @@ def _reset_proxy_state_for_tests() -> None:
         _resp_cache.clear()
         _inflight.clear()
         _host_fail.clear()
-        _budget.update(day="", used=0)
+        _budget.update(day="", used=0, synced="")
 
 
 def _provider_get(target_url: str, render_js: bool, timeout: int) -> str | None:

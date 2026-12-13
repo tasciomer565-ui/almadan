@@ -16,6 +16,7 @@ Koddan tek başına çözülemeyen işler. Her madde: neden + net adımlar.
 ### 3. Proxy kredi bütçesi (ScrapingDog/ScrapingBee)
 - Render ortam değişkeni: `PROXY_DAILY_CREDIT_BUDGET` (varsayılan 400/gün). Aylık kota / 30 civarına ayarla. JS render 5 kredi sayılır.
 - `PROXY_RESPONSE_TTL` (sn, varsayılan 1800) aynı URL'nin tekrar ücretli çekilmesini engeller.
+- Günlük kredi sayacı artık Upstash Redis'te (`proxy_credits|YYYY-MM-DD`, INCRBY) tutuluyor: Render yeniden başlasa da / birden çok worker olsa da bütçe aşılmaz. `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` tanımlı değilse sayaç yalnız bellek içinde kalır (her yeniden başlatmada sıfırlanır) — Render'da tanımlı olduklarını kontrol et.
 - Durum: `/api/v1/health/scrapers` (admin oturumuyla) → `proxy.credits_used_today`, `circuit_breaker.in_cooldown`.
 
 ### 4. Kampanya tablosunda tekrar önleme (#15)
