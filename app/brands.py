@@ -371,8 +371,20 @@ def _title_tokens(title: str) -> list[str]:
 
 
 def _query_numbers(query: str) -> set[str]:
-    """Sorguda tek başına duran 1-3 haneli sayılar ("iphone 15" -> {"15"})."""
-    return {t for t in _title_tokens(query) if t.isdigit() and len(t) <= 3}
+    """Sorguda tek başına duran 1-4 haneli sayılar ("iphone 15" -> {"15"},
+    "rtx 4060" -> {"4060"}). 4 haneli model numaraları eskiden yok sayılıyordu:
+    "rtx 4060" aramasında RTX 3050/5050 kartları da "eşleşme" sayılıyordu."""
+    return {t for t in _title_tokens(query) if t.isdigit() and len(t) <= 4}
+
+
+def _glued_number_tokens(query: str) -> set[str]:
+    """Sorguda ayrı yazılan önek+sayı çiftlerinin bitişik biçimi:
+    "rtx 4060" → {"rtx4060"}, "galaxy s 24" değil (yalnız harf+sayı)."""
+    toks = _title_tokens(query)
+    return {
+        f"{a}{b}" for a, b in zip(toks, toks[1:])
+        if a.isalpha() and b.isdigit()
+    }
 
 
 def is_specific_query(query: str) -> bool:
@@ -410,8 +422,20 @@ def title_matches_query(query: str, title: str) -> bool:
     # sonuçtan 1'i kalıyordu). Yalnız tipik depolama boyutları ve GB/TB için:
     # "iphone 15" sorgusu "15 W" gibi ölçülerle eşleşmesin.
     storage_vals = {str(int(v)) for kind, v in t_sig.specs if kind in ("gb", "tb") and float(v).is_integer()}
+    # Birimsiz gramaj/hacim ("nutella 750", "pınar süt 500"): başlıktaki
+    # "750 gr" token'lardan çıkarıldığı için 38 ham sonucun tamamı eleniyordu.
+    # Ekran boyutu da ("samsung tv 55" → '55 inch'). Küçük sayılar (< 40)
+    # model numarasıyla karışmasın diye dışarıda ("iphone 15" ≠ "15 ml").
+    measure_vals = {
+        str(int(v)) for kind, v in t_sig.specs
+        if kind in ("g", "ml", "inch") and float(v).is_integer() and v >= 40
+    }
+    glued = _glued_number_tokens(query)
     numbers_ok = all(
-        n in tokens or (n in _STORAGE_SIZES and n in storage_vals)
+        n in tokens
+        or (n in _STORAGE_SIZES and n in storage_vals)
+        or n in measure_vals
+        or any(g.endswith(n) and g in tokens for g in glued)
         for n in q_numbers
     )
     if not q_sig.models <= tokens or not numbers_ok:

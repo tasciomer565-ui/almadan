@@ -37,3 +37,18 @@ def test_restore_leaves_foreign_and_already_turkish_words(query):
 ])
 def test_correct_query_typos_and_suffixes(query, expected):
     assert correct_query(query) == expected
+
+
+@pytest.mark.parametrize("query,title,expected", [
+    ("nutella 750", "Nutella Kakaolu Fındık Kreması 750 gr", True),
+    ("nutella 750", "Nutella 400 Gr", False),
+    ("pinar sut 500", "Pınar Süt 500 ml", True),
+    ("iphone 15", "Apple 15 ml", False),
+    ("rtx 4060", "MSI GeForce RTX 3050 VENTUS 2X XS 8G OC", False),
+    ("rtx 4060", "MSI GeForce RTX 5050 8G SHADOW RTX5050 8GB", False),
+    ("rtx 4060", "Asus Dual GeForce RTX 4060 OC 8GB", True),
+    ("rtx 4060", "Oyuncu Bilgisayarı Ryzen 5 16GB RTX4060", True),
+])
+def test_bare_numbers_match_measures_and_4digit_models(query, title, expected):
+    from app.brands import title_matches_query
+    assert title_matches_query(query, title) is expected
