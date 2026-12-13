@@ -813,6 +813,8 @@ function bindEvents() {
   // Onboarding modal — backdrop tıklamasında kapat
   const onboardingModal = document.getElementById("onboardingModal");
   if (onboardingModal) {
+    // Esc ile kapatma da "görüldü" sayılsın (yoksa her ziyarette yeniden açılır).
+    onboardingModal.addEventListener("close", () => localStorage.setItem(_ONBOARDING_KEY, "1"));
     onboardingModal.addEventListener("click", (e) => {
       if (e.target === onboardingModal) closeOnboarding();
     });
