@@ -4509,3 +4509,16 @@ main > * {
   font-weight: 700;
   color: var(--ink-2, #687068);
 }
+
+/* Keşfet sekmesi boş durum (#49) */
+.discover-tab-empty {
+  margin: 8px 0 24px;
+  padding: 18px 16px;
+  border: 1px dashed var(--line, #d6dbe1);
+  border-radius: 12px;
+  color: var(--ink-2);
+  font-size: 13.5px;
+  line-height: 1.5;
+  text-align: center;
+}
+

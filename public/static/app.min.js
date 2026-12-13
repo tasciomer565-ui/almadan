@@ -1187,7 +1187,9 @@ window.openAccountDialog = () => showAccount();
 /* ── Keşfet Modüler Sekme Geçişi (audit #49) ─────────────────────────────── */
 window.switchDiscoverTab = function(tab, btn) {
   document.querySelectorAll("#discoverModuleTabs .discover-mod-tab[data-discover-tab]").forEach((b) => {
-    b.classList.toggle("active", b === btn || b.getAttribute("data-discover-tab") === tab);
+    const on = b === btn || b.getAttribute("data-discover-tab") === tab;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-selected", on ? "true" : "false");
   });
   const strip = document.querySelector("#discoverView .feature-strip-grid");
   const camps = document.getElementById("latestCampaignsSection");
@@ -1215,6 +1217,19 @@ window.switchDiscoverTab = function(tab, btn) {
     setShow(strip, false); setShow(camps, false); setShow(picks, false);
     setShow(radarHeading, false); setShow(dealGrid, false);
     setShow(recs, true); setShow(recent, true);
+  }
+  // İçeriği olmayan sekme boş ekran göstermesin (yeni kullanıcıda "Geçmiş"
+  // bölümleri henüz gizli; kampanya yoksa "Aktif Kampanyalar" da boş).
+  const empty = document.getElementById("discoverTabEmpty");
+  if (empty) {
+    const shown = [strip, camps, picks, dealGrid, recs, recent].some((el) => el && el.offsetHeight > 0);
+    const messages = {
+      history: "Henüz geçmişin yok. Bir ürün arayıp incelediğinde son baktıkların ve sana özel öneriler burada görünür.",
+      campaigns: "Şu an listelenecek aktif kampanya yok. Mağaza kampanyaları güncellendikçe burada görünür.",
+      radar: "Fiyat radarın boş. Bir ürünü takibe aldığında fiyat değişimleri burada görünür.",
+    };
+    empty.textContent = messages[tab] || "";
+    empty.hidden = shown || !messages[tab];
   }
 };
 

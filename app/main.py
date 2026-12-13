@@ -4239,7 +4239,23 @@ def _is_bad_barcode_cache(entry: dict) -> bool:
         return True
     if str(entry.get("source") or "") in _BAD_BARCODE_CACHE_SOURCES:
         return True
+    if str(entry.get("source") or "") == "local_seed":
+        # Tohum kaydı yalnızca koddaki güncel BARCODE_DATABASE ile aynıysa
+        # geçerli: sözlükteki uydurma/yanlış kayıtlar (ör. 5449000000996
+        # "Coca-Cola 1 L"; gerçekte 330 ml) düzeltilince veritabanına bir kez
+        # yazılmış eski kopyası yanlış ürünü göstermeye devam ediyordu.
+        from app.comparator import BARCODE_DATABASE
+        seed = BARCODE_DATABASE.get(str(entry.get("barcode") or ""))
+        if not seed or seed.get("title") != entry.get("title"):
+            return True
     return str(entry.get("title") or "").strip().lower() in _BAD_BARCODE_CACHE_TITLES
+
+
+_BARCODE_VARIANT_WORDS = (
+    "vanil", "cherry", "kiraz", "limon", "lemon", "lime", "zero", "light", "diet",
+    "şekersiz", "sekersiz", "laktozsuz", "çilek", "cilek", "muz", "kakao", "portakal",
+    "orange", "mango", "şeftali", "seftali", "elma", "karpuz", "kahve", "nane",
+)
 
 
 def _validate_barcode_results(barcode_title: str, search_query: str, results: list[dict]) -> list[dict]:
@@ -4259,11 +4275,18 @@ def _validate_barcode_results(barcode_title: str, search_query: str, results: li
                 if len(w) > 2 and not _QTY_RE.fullmatch(w) and not w.isdigit()]
 
     word_sets = [ws for ws in (_words(barcode_title), _words(search_query)) if ws]
+    # Barkod tek bir ürüne aittir: başlıkta olmayan aroma/varyant kelimesi
+    # taşıyan sonuç başka üründür (Coca-Cola 330 ml barkoduna "Vanilla",
+    # "Cherry", "Zero" geliyordu).
+    ref_text = f"{barcode_title} {search_query}".casefold()
     validated: list[dict] = []
     weak: list[tuple[int, dict]] = []
     for r in results:
         candidate = r.get("title") or r.get("name") or ""
         cand_lower = candidate.casefold()
+        if any(re.search(rf"(?<![a-zçğıöşü]){v}", cand_lower) and not re.search(rf"(?<![a-zçğıöşü]){v}", ref_text)
+               for v in _BARCODE_VARIANT_WORDS):
+            continue
         score = fm.score(barcode_title, candidate)
         ratios = [sum(1 for w in ws if w in cand_lower) / len(ws) for ws in word_sets]
         ratio = max(ratios) if ratios else 0.0
