@@ -11299,73 +11299,24 @@ def editorial_picks(limit: int = 8):
         except Exception:
             rows = []
     if not rows:
-        curated_picks = [
-            {
-                "title": "iPhone 15 128 GB",
-                "source": "amazon",
-                "url": "/ara?q=iPhone+15+128+GB",
-                "search_query": "iPhone 15 128 GB",
-                "price": 51499.0,
-                "note": "4 pazaryerinde anlık fiyat ve resmi distribütör kıyaslaması",
-            },
-            {
-                "title": "Philips Airfryer XXL",
-                "source": "hepsiburada",
-                "url": "/ara?q=Philips+Airfryer+XXL",
-                "search_query": "Philips Airfryer XXL",
-                "price": 4699.0,
-                "note": "Sahte indirim denetimiyle en düşük gerçek satıcı fiyatı",
-            },
-            {
-                "title": "Yudum Ayçiçek Yağı 5 L",
-                "source": "migros",
-                "url": "/ara?q=Yudum+Ay%C3%A7i%C3%A7ek+Ya%C4%9F%C4%B1+5+L",
-                "search_query": "Yudum Ayçiçek Yağı 5 L",
-                "price": 249.90,
-                "note": "Litre başına birim fiyat analiziyle market karşılaştırması",
-            },
-            {
-                "title": "Bej Su İtici Klasik Trençkot",
-                "source": "boyner",
-                "url": "/ara?q=Bej+Tren%C3%A7kot",
-                "search_query": "Bej Trençkot",
-                "price": 1799.0,
-                "note": "Mevsim geçişi kapsül gardırop kilit parçası · 6 mağaza kıyaslandı",
-            },
-            {
-                "title": "Stanley Quencher Termos 1.18 L",
-                "source": "trendyol",
-                "url": "/ara?q=Stanley+Termos+1.18+L",
-                "search_query": "Stanley Termos 1.18 L",
-                "price": 1849.0,
-                "note": "Orijinal satıcı kontrolü ve son 30 günün fiyat eğrisi",
-            },
-            {
-                "title": "La Roche-Posay Anthelios SPF50+",
-                "source": "gratis",
-                "url": "/ara?q=La+Roche+Posay+G%C3%BCne%C5%9F+Kremi",
-                "search_query": "La Roche Posay Güneş Kremi",
-                "price": 549.0,
-                "note": "ml başına birim fiyat avantajı ve kozmetik zinciri kıyası",
-            },
-            {
-                "title": "Beyaz Deri Günlük Sneaker",
-                "source": "trendyol",
-                "url": "/ara?q=Beyaz+Deri+Sneaker",
-                "search_query": "Beyaz Deri Sneaker",
-                "price": 1249.0,
-                "note": "Her kombine uyumlu temel parça · En ucuz mağaza radarı",
-            },
-            {
-                "title": "Çaykur Rize Turist Çayı 1 Kg",
-                "source": "carrefoursa",
-                "url": "/ara?q=%C3%87aykur+Rize+Turist+%C3%87ay%C4%B1+1+Kg",
-                "search_query": "Çaykur Rize Turist Çayı 1 Kg",
-                "price": 169.90,
-                "note": "Kg birim fiyatı ile zincir marketlerde en hesaplı seçenek",
-            },
-        ]
-        rows = curated_picks[:limit]
+        # Editoryal tablo boşsa: son 48 saatte en az 2 mağazada gerçekten
+        # karşılaştırılmış aramalar (product_cache). Eskiden burada SABİT
+        # fiyatlı uydurma liste vardı ("iPhone 15 — 51.499 ₺"); o da yoksa
+        # boş liste döner ve ön yüz "Almadan Seçti" bloğunu gizler.
+        from app.cache import recent_verified_offers
+        for item in recent_verified_offers(limit=limit):
+            if not is_publishable_search_term(item["query"]):
+                continue
+            cheapest = item["cheapest"]
+            rows.append({
+                "title": tr_capitalize(item["query"]),
+                "search_query": item["query"],
+                "source": cheapest.get("source"),
+                "url": f"/ara?q={quote_plus(item['query'])}",
+                "price": float(cheapest["price"]),
+                "note": f"{item['store_count']} mağazada karşılaştırıldı",
+                "created_at": item["refreshed_at"],
+            })
     return {"picks": rows}
 
 

@@ -12,7 +12,7 @@ import json
 import logging
 import os
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 import requests
@@ -302,3 +302,54 @@ def cache_invalidate(cache_key: str) -> None:
         requests.delete(url, headers=_headers(), timeout=3)
     except Exception as exc:
         logger.warning("cache_invalidate error: %s", exc)
+
+
+def recent_verified_offers(limit: int = 8, max_age_hours: float = 48.0,
+                           min_stores: int = 2) -> list[dict]:
+    """Son max_age_hours içinde tazelenmiş, en az min_stores mağazada GERÇEK
+    fiyatı olan önbellek kayıtları: [{query, cheapest(product), store_count,
+    refreshed_at}]. Sabit/uydurma veri yok; Supabase kapalıysa [] döner.
+    Tazelik expires_at - CACHE_TTL_HOURS ile hesaplanır (created_at upsert'te
+    güncellenmiyordu)."""
+    if not _enabled():
+        return []
+    try:
+        r = requests.get(
+            f"{SUPABASE_URL}/rest/v1/{CACHE_TABLE}",
+            headers=_headers(),
+            params={"select": "query,products,expires_at", "order": "expires_at.desc",
+                    "limit": str(max(limit * 6, 30))},
+            timeout=6,
+        )
+        rows = r.json() if r.ok else []
+    except Exception as exc:
+        logger.warning("recent_verified_offers okunamadı: %s", exc)
+        return []
+    now = datetime.now(timezone.utc)
+    out: list[dict] = []
+    seen: set[str] = set()
+    for row in rows if isinstance(rows, list) else []:
+        try:
+            refreshed = (datetime.fromisoformat(str(row["expires_at"]).replace("Z", "+00:00"))
+                         - timedelta(hours=CACHE_TTL_HOURS))
+        except Exception:
+            continue
+        if (now - refreshed).total_seconds() > max_age_hours * 3600:
+            continue
+        query = str(row.get("query") or "").strip()
+        key = _norm(query)
+        if not query or key in seen:
+            continue
+        offers = [p for p in (row.get("products") or [])
+                  if isinstance(p, dict) and float(p.get("price") or 0) > 0
+                  and not (p.get("extra_info") or {}).get("out_of_stock")]
+        stores = {str(p.get("source") or "").lower() for p in offers if p.get("source")}
+        if len(stores) < min_stores:
+            continue
+        seen.add(key)
+        out.append({"query": query, "cheapest": min(offers, key=lambda p: float(p["price"])),
+                    "store_count": len(stores), "refreshed_at": refreshed.isoformat()})
+        if len(out) >= limit:
+            break
+    return out
+
