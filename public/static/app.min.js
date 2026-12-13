@@ -945,7 +945,7 @@ function requestHeaders(extra = {}, method = "GET") {
 
 async function api(path, options = {}) {
   const method = String(options.method || "GET").toUpperCase();
-  const { timeoutMs, ...fetchOptions } = options;
+  const { timeoutMs, _csrfRetried, ...fetchOptions } = options;
   // timeoutMs: sunucu takılırsa yükleme ekranı sonsuza dek açık kalmasın.
   let timer = null;
   if (timeoutMs && !fetchOptions.signal) {
@@ -977,6 +977,17 @@ async function api(path, options = {}) {
   const data = contentType.includes("application/json")
     ? await response.json()
     : { detail: await response.text() || `Sunucu hatası (${response.status})` };
+
+  // CSRF çerezi/token'ı 2 saatte doluyor: sekme uzun açık kaldıysa ilk POST
+  // 403 alıyor ve sunucu bayat çerezi siliyor. Yeni çerezi almak için ucuz bir
+  // GET yapıp isteği BİR KEZ tekrarla (kullanıcının ilk işlemi sessizce
+  // kaybolmasın). Body'si akış (FormData/Blob değil) olmayan isteklerde güvenli.
+  if (response.status === 403 && !options._csrfRetried
+      && /CSRF/i.test(String(data?.detail || ""))
+      && ["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
+    try { await fetch("/health", { credentials: "same-origin", cache: "no-store" }); } catch (_) {}
+    return api(path, { ...options, _csrfRetried: true });
+  }
 
   if (!response.ok) {
     const err = new Error(apiErrorMessage(data, response.status));
@@ -5934,12 +5945,12 @@ function renderReceiptReview() {
             const price = Number(item.price || 0);
             return `
             <tr>
-              <td><input type="text" aria-label="Ürün adı ${idx + 1}" value="${escapeHtml(item.title || "")}" onchange="updatePendingReceiptItem(${idx}, 'title', this.value)"></td>
-              <td><input type="number" min="0.1" step="0.1" aria-label="Adet ${idx + 1}" value="${qty}" onchange="updatePendingReceiptItem(${idx}, 'quantity', this.value)"></td>
-              <td><input type="number" min="0" step="0.01" aria-label="Birim fiyat ${idx + 1}" value="${price.toFixed(2)}" onchange="updatePendingReceiptItem(${idx}, 'price', this.value)"></td>
-              <td><select aria-label="Kategori ${idx + 1}" onchange="updatePendingReceiptItem(${idx}, 'category', this.value)">${receiptCategoryOptions(item.category || "grocery")}</select></td>
-              <td><strong id="receiptRowTotal-${idx}">${currency.format(price * qty)}</strong></td>
-              <td><button type="button" class="icon-button light" onclick="removePendingReceiptItem(${idx})" title="Kalemi çıkar" aria-label="Satırı sil">✕</button></td>
+              <td data-label="Ürün adı" class="rv-name"><input type="text" aria-label="Ürün adı ${idx + 1}" value="${escapeHtml(item.title || "")}" onchange="updatePendingReceiptItem(${idx}, 'title', this.value)"></td>
+              <td data-label="Adet"><input type="number" inputmode="decimal" min="0.1" step="0.1" aria-label="Adet ${idx + 1}" value="${qty}" onchange="updatePendingReceiptItem(${idx}, 'quantity', this.value)"></td>
+              <td data-label="Birim ₺"><input type="number" inputmode="decimal" min="0" step="0.01" aria-label="Birim fiyat ${idx + 1}" value="${price.toFixed(2)}" onchange="updatePendingReceiptItem(${idx}, 'price', this.value)"></td>
+              <td data-label="Kategori"><select aria-label="Kategori ${idx + 1}" onchange="updatePendingReceiptItem(${idx}, 'category', this.value)">${receiptCategoryOptions(item.category || "grocery")}</select></td>
+              <td data-label="Tutar" class="rv-total"><strong id="receiptRowTotal-${idx}">${currency.format(price * qty)}</strong></td>
+              <td class="rv-remove"><button type="button" class="icon-button light" onclick="removePendingReceiptItem(${idx})" title="Kalemi çıkar" aria-label="Satırı sil">✕</button></td>
             </tr>`;
           }).join("")}
         </tbody>

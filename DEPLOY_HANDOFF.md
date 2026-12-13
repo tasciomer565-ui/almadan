@@ -51,3 +51,33 @@ Aşağıdaki 3 izlemeyi 5 dakika aralıkla ekle, uyarıyı `info@almadan.app` ad
 
 - `/health` ayrıca Render'ın uyku moduna karşı keep-alive işlevi görüyor.
 - **Ölçüm (13.12.2026):** `/health` 0,30 sn, ana sayfa 0,30 sn.
+
+## 5. KVKK — tebligat adresi (MERGE KAPISI)
+- `public/static/gizlilik.html` → "Veri sorumlusu" bölümünde **Adres** satırı hâlâ `[DOLDURULACAK]`.
+- Ad Soyad (Ömer Taşcı) yazıldı, VERBİS satırı kaldırıldı, e-posta info@almadan.app.
+- Açık tebligat adresini ilettiğinde güncellenecek. Bu satır dolmadan `main`'e merge yapılmayacak.
+
+## 6. GitHub push yetkisi
+- Depo `tasciomer565-ui/almadan`. Bu bilgisayardaki gh'de **aktif hesap `tasciomer566-hue`** ve bu hesabın depoya yazma yetkisi yok (push 403).
+- Depo sahibi hesap (`tasciomer565-ui`) gh'de oturum açmış ama aktif değil.
+- **Seçenekler:**
+  - Terminalde aktif hesabı değiştir: `gh auth switch --user tasciomer565-ui`
+  - Ya da `tasciomer566-hue` hesabına depoda yazma yetkisi ver: GitHub → Settings → Collaborators.
+
+## 7. Gerçek telefonda 2 dakikalık test (otomatik test edilemeyenler)
+Tarayıcı paneli kameraya ve service worker'a izin vermediği için şunlar gerçek cihazda denenmeli:
+1. **Kamera:** "Barkod Tara"ya bas → kamera izni iste → izin ver → bir ürün barkodu okut (örn. Coca-Cola 330 ml kutusu).
+2. **İzin reddi:** Kamera iznini reddet → "Kamera erişimi yok" uyarısı ve manuel giriş / fotoğraf yükleme seçenekleri görünmeli. Bu akış otomatik testte doğrulandı.
+3. **PWA:** Chrome menüsü → "Ana ekrana ekle" → uygulamayı aç → uçak modunda tekrar aç (önbellekten açılmalı).
+
+## E2E sonuçları (13.12.2026, yerel, 390×844 ve 412×915)
+| Akış | Sonuç |
+|---|---|
+| JS hatası / 5xx | 85 istekte 0 adet 5xx, yakalanmamış JS hatası yok. Not: panel service worker kaydına izin vermiyor; canlı sitede de aynı, uygulama hatası değil |
+| Keşfet sekmeleri | ✅ Düzeltildi: "Geçmiş" sekmesi yeni kullanıcıda boş ekran gösteriyordu; boş durum mesajı + `role=tab` / `aria-selected` eklendi |
+| Barkod | ✅ Yalnız tıklayınca açılıyor. Kamera yoksa manuel giriş ve fotoğraf yedeği çalışıyor. **Düzeltildi:** veritabanındaki eski yanlış tohum kaydı ("Coca-Cola 1 L") ve sonuçlara karışan aromalı ürünler (Vanilla/Cherry) |
+| Fiş doğrulama tablosu | ✅ Düzeltildi: mobilde ürün adı sütunu 2 harfe iniyordu; kart düzenine geçildi, iOS'un otomatik yakınlaştırmasını önlemek için 16 px giriş yazısı |
+| PNG paylaşım kartı | ✅ 1080×1080 PNG (~900 KB) hatasız üretildi |
+| `/fiyat/gri-kasik` | ✅ "1 milyar" yok, aralık 119–1.799 ₺, canlı arama çalışıyor. **Düzeltildi:** "Tüm Sonuçları Gör" sorguyu taşımıyordu (`/` → `/ara?q=…`) |
+| `/rehber` + 5 rehber | ✅ 200, canonical, JSON-LD (Article+FAQ+Breadcrumb). ⚠️ İçerikler kısa (252–376 kelime); AdSense için 800+ kelimeye genişletilmeli |
+| CSRF | ✅ Düzeltildi: sekme 2 saatten uzun açık kalınca ilk POST 403 alıp sessizce başarısız oluyordu; istemci artık tek seferlik otomatik yenileme yapıyor |

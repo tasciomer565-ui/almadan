@@ -10735,7 +10735,7 @@ def price_landing_page(slug: str):
         <h1>{title_term} Fiyatları</h1>
         <p class="bp-hero-copy">{intro_escaped}</p>
         {freshness_html}
-        <a class="bp-cta" href="/"><i data-lucide="scan-search"></i> Tüm Sonuçları Gör</a>
+        <a class="bp-cta" href="/ara?q={_html.escape(quote_plus(_seo_display_term(term)))}"><i data-lucide="scan-search"></i> Tüm Sonuçları Gör</a>
       </div>
     </section>
 

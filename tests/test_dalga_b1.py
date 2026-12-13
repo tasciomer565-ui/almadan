@@ -55,3 +55,6 @@ def test_fiyat_page_has_live_research_form(monkeypatch):
     assert r.status_code == 200
     assert 'id="fiyatLiveSearchForm"' in r.text
     assert "/api/search?query=" in r.text
+    # "Tüm Sonuçları Gör" sorguyu taşır (eskiden çıplak "/" idi; kullanıcı
+    # ana sayfada aramayı baştan yazmak zorunda kalıyordu)
+    assert 'href="/ara?q=s%C3%BCt+1+l"' in r.text or 'href="/ara?q=süt+1+l"' in r.text
