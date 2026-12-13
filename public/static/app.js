@@ -1740,174 +1740,78 @@ function renderOfflineCachedProducts() {
   return true;
 }
 
+// Radar boşken gösterilen popüler aramalar. Eskiden burada sabit kodlu
+// fiyat/indirim/puan ("51.499 ₺", "-%10", "⚡ 94/100", "Son 30 günün en
+// düşüğü", "GERÇEK FIRSAT") vardı: canlı veri değildi ve "Radara Ekle" bu
+// uydurma fiyatı takip listesine yazıyordu. Artık yalnız canlı karşılaştırma
+// başlatan kısayollar; fiyatlar arama sonucunda mağazalardan gelir.
 const ALMADAN_SHOWCASE_DEALS = [
   {
     title: "iPhone 15 128 GB (Resmi Distribütör)",
     query: "iPhone 15 128 GB",
-    source: "amazon",
     storeSummary: "Amazon · Hepsiburada · Trendyol",
     categoryLabel: "TEKNOLOJİ",
     icon: "smartphone",
-    current_price: 51499.0,
-    original_price: 56999.0,
-    deal_score: 94,
-    discount_percent: 10,
-    verdict: "al",
-    note: "✓ Sahte indirim yok · Son 30 günün en düşüğü",
-    url: "https://www.amazon.com.tr/s?k=iPhone+15+128+GB"
   },
   {
     title: "Philips Airfryer XXL HD9650/90 Fritöz",
     query: "Philips Airfryer XXL",
-    source: "hepsiburada",
     storeSummary: "Hepsiburada · Trendyol · Teknosa",
     categoryLabel: "EV & MUTFAK",
     icon: "flame",
-    current_price: 4699.0,
-    original_price: 5799.0,
-    deal_score: 92,
-    discount_percent: 19,
-    verdict: "al",
-    note: "✓ Piyasa medyanının %16 altında gerçek fırsat",
-    url: "https://www.hepsiburada.com/ara?q=Philips+Airfryer+XXL"
   },
   {
     title: "Yudum Ayçiçek Yağı 5 L Pet/Teneke",
     query: "Yudum Ayçiçek Yağı 5 L",
-    source: "migros",
     storeSummary: "Migros · CarrefourSA · BİM · ŞOK",
     categoryLabel: "MARKET & GIDA",
     icon: "shopping-basket",
-    current_price: 249.90,
-    original_price: 289.90,
-    deal_score: 91,
-    discount_percent: 14,
-    verdict: "al",
-    note: "✓ Litre birim fiyatı: ₺49,98/L (En avantajlı)",
-    url: "https://www.migros.com.tr/arama?q=Yudum+Ay%C3%A7i%C3%A7ek+Ya%C4%9F%C4%B1+5+L"
   },
   {
     title: "Bej Su İtici Klasik Trençkot & Dış Giyim",
     query: "Bej Trençkot",
-    source: "boyner",
     storeSummary: "Boyner · Zara · Mavi · Trendyol",
     categoryLabel: "MODA & KAPSÜL",
     icon: "shirt",
-    current_price: 1799.0,
-    original_price: 2299.0,
-    deal_score: 89,
-    discount_percent: 22,
-    verdict: "al",
-    note: "✓ Mevsim geçişi kilit parçası · 6 mağaza kıyaslandı",
-    url: "https://www.boyner.com.tr/search?q=Bej+Tren%C3%A7kot"
   },
   {
     title: "Stanley Quencher Pipetli Termos 1.18 L",
     query: "Stanley Termos 1.18 L",
-    source: "trendyol",
     storeSummary: "Trendyol · Amazon · Hepsiburada",
     categoryLabel: "OUTDOOR & YAŞAM",
     icon: "cup-soda",
-    current_price: 1849.0,
-    original_price: 2199.0,
-    deal_score: 88,
-    discount_percent: 16,
-    verdict: "al",
-    note: "✓ Yetkili satıcı garantili · Fiyat eğrisi dengeli",
-    url: "https://www.trendyol.com/sr?q=Stanley+Termos+1.18+L"
   },
   {
     title: "La Roche-Posay Anthelios UVmune 400 SPF50+",
     query: "La Roche Posay Güneş Kremi",
-    source: "gratis",
     storeSummary: "Gratis · Rossmann · Watsons · Amazon",
     categoryLabel: "KOZMETİK & BAKIM",
     icon: "sparkles",
-    current_price: 549.0,
-    original_price: 679.0,
-    deal_score: 90,
-    discount_percent: 19,
-    verdict: "al",
-    note: "✓ ml başına en düşük birim fiyat · Orijinal ürün",
-    url: "https://www.gratis.com/search?q=La+Roche+Posay+G%C3%BCne%C5%9F+Kremi"
   }
 ];
 
-window.quickTrackShowcaseDeal = async function(idx, btn) {
-  const item = ALMADAN_SHOWCASE_DEALS[idx];
-  if (!item) return;
-  if (btn) {
-    btn.disabled = true;
-    btn.innerHTML = `<span class="spinner" style="width:12px;height:12px;border-width:2px;"></span> Ekleniyor`;
-  }
-  try {
-    await api("/products", {
-      method: "POST",
-      body: JSON.stringify({
-        title: item.title,
-        url: item.url,
-        price: item.current_price,
-        source: item.source,
-        image_url: "",
-        original_price: item.original_price,
-        extra_info: {}
-      }),
-    });
-    showToast("Ürün fiyat radarına eklendi!");
-    await loadProducts();
-  } catch (error) {
-    if (isLoginRequiredError(error)) {
-      promptLoginForTracking("Bir ürünü fiyat radarına eklemek için ücretsiz giriş yapabilirsin.");
-    } else {
-      showToast(`Ürün kaydedilemedi: ${escapeHtml(error.message)}`);
-    }
-    if (btn) {
-      btn.disabled = false;
-      btn.innerHTML = `<i data-lucide="radar" style="width:13px;height:13px;"></i> Radara Ekle`;
-      lucide.createIcons();
-    }
-  }
-};
-
 function renderShowcaseDealsGrid(grid) {
   if (!grid) return;
-  grid.innerHTML = ALMADAN_SHOWCASE_DEALS.map((item, idx) => {
-    const brand = getStoreBrand(item.source);
-    return `
+  grid.innerHTML = `
+    <p class="showcase-intro" style="grid-column:1/-1;margin:0 0 4px;font-size:13px;color:var(--ink-2);">
+      Takip listen boş. Popüler ürünlerin güncel fiyatlarını tek tıkla mağazalar arasında karşılaştır; beğendiğini sonuç ekranından radara ekleyebilirsin.
+    </p>` + ALMADAN_SHOWCASE_DEALS.map((item) => `
       <article class="deal-card showcase-deal-card">
         <div class="deal-image showcase-deal-visual">
-          <div class="showcase-icon-orb" style="background:${brand.bg};color:${brand.color};">
+          <div class="showcase-icon-orb" style="background:var(--green-bg);color:var(--green-ink);">
             <i data-lucide="${item.icon}"></i>
           </div>
-          <span class="score-badge">⚡ ${item.deal_score}/100</span>
-          <span class="discount-badge">-%${item.discount_percent}</span>
           <span class="showcase-cat-tag">${escapeHtml(item.categoryLabel)}</span>
         </div>
         <div class="deal-body">
-          <p class="source-name" style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-            <span>🏪 ${escapeHtml(item.storeSummary)}</span>
-          </p>
+          <p class="source-name"><span>🏪 ${escapeHtml(item.storeSummary)}</span></p>
           <h3>${escapeHtml(item.title)}</h3>
-          <span class="forecast-chip">${escapeHtml(item.note)}</span>
-          <div class="price-row" style="margin-top:12px;">
-            <div>
-              <span style="display:block;font-size:11.5px;color:var(--ink-2);text-decoration:line-through;font-weight:600;">${currency.format(item.original_price)}</span>
-              <span class="price">${currency.format(item.current_price)}</span>
-            </div>
-            <span class="verdict">GERÇEK FIRSAT</span>
-          </div>
-          <div style="display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:14px;">
-            <button type="button" class="card-button" style="margin-top:0;background:var(--green);color:#fff;border-color:var(--green);" onclick="triggerSuggestionSearch(${inlineJsArg(item.query)})">
-              <i data-lucide="scan-search" style="width:14px;height:14px;margin-right:4px;"></i> Fiyatları Kıyasla
-            </button>
-            <button type="button" class="card-button" style="margin-top:0;width:auto;padding:0 12px;" onclick="quickTrackShowcaseDeal(${idx}, this)" title="Fiyat Radarına Ekle">
-              <i data-lucide="radar" style="width:14px;height:14px;"></i>
-            </button>
-          </div>
+          <button type="button" class="card-button" style="margin-top:14px;background:var(--green);color:var(--paper,#fff);border-color:var(--green);" onclick="triggerSuggestionSearch(${inlineJsArg(item.query)})">
+            <i data-lucide="scan-search" style="width:14px;height:14px;margin-right:4px;"></i> Güncel Fiyatları Kıyasla
+          </button>
         </div>
       </article>
-    `;
-  }).join("");
+    `).join("");
   lucide.createIcons();
 }
 
@@ -5552,7 +5456,7 @@ async function scanBarcodeImage(event) {
   if (!file) return;
 
   if (!("BarcodeDetector" in window)) {
-    showToast("Bu tarayıcı fotoğraftan barkod okumayı desteklemiyor. Demo barkod listesini kullanabilirsin.");
+    showToast("Bu tarayıcı fotoğraftan barkod okumayı desteklemiyor. Barkod numarasını elle yazabilirsin.");
     return;
   }
 
@@ -5692,6 +5596,7 @@ window.runDemoReceiptOcr = async function() {
     });
     const detectedItems = Array.isArray(res.detected_items) ? res.detected_items : [];
     state.pendingReceipt = {
+      demo: true,
       store: res.store || "migros",
       purchased_at: res.purchased_at || new Date().toISOString().slice(0, 10),
       payment_method: res.payment_method || "card",
@@ -5709,7 +5614,7 @@ window.runDemoReceiptOcr = async function() {
     renderReceiptReview();
     if (status) {
       status.className = "receipt-upload-status success";
-      status.textContent = "Örnek fiş başarıyla okundu — aşağıdan kontrol edip kaydedebilirsin.";
+      status.textContent = "Örnek fiş gösteriliyor — gerçek fişini yüklediğinde ürünler aynı şekilde listelenir.";
     }
     panel?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     showToast("Örnek fiş okundu!");
@@ -5748,7 +5653,9 @@ function renderReceiptReview() {
   panel.classList.remove("hidden");
   panel.innerHTML = `
     <div class="receipt-success-card">
-      <strong>Fiş Okundu — Bilgileri Kontrol Edip Kaydet (${itemsList.length} ürün)</strong>
+      <strong>${receipt.demo
+        ? `Örnek fiş — yalnızca nasıl çalıştığını göstermek için (${itemsList.length} ürün)`
+        : `Fiş Okundu — Bilgileri Kontrol Edip Kaydet (${itemsList.length} ürün)`}</strong>
     </div>
     <div class="receipt-review-meta">
       <label>Mağaza
@@ -5786,9 +5693,11 @@ function renderReceiptReview() {
     ` : ""}
     <div class="receipt-review-actions">
       <button type="button" class="secondary-button" onclick="cancelReceiptReview()">Vazgeç</button>
-      <button type="button" class="primary-button" onclick="savePendingReceipt()">
+      ${receipt.demo
+        ? `<span style="font-size:12px;color:var(--ink-2);align-self:center;">Örnek fiş harcama geçmişine kaydedilmez. Kendi fişini yüklemek için kamerayı ya da galeriyi kullan.</span>`
+        : `<button type="button" class="primary-button" onclick="savePendingReceipt()">
         <i data-lucide="receipt-text"></i> Kaydet
-      </button>
+      </button>`}
     </div>
   `;
   lucide.createIcons();
@@ -5834,6 +5743,11 @@ function cancelReceiptReview() {
 
 async function savePendingReceipt() {
   if (!state.pendingReceipt) return;
+  if (state.pendingReceipt.demo) {
+    // Demo fişin uydurma kalemleri kullanıcının gerçek harcama geçmişine girmesin.
+    showToast("Örnek fiş kaydedilmez — kendi fişini yükleyebilirsin.");
+    return;
+  }
   const items = (state.pendingReceipt.items || []).map((item) => ({
     title: String(item.title || "").trim(),
     price: Number(item.price || 0),

@@ -36,7 +36,7 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [x] **#29** Tipografi — görünür metinlerde '--' → '—' ('-- Barkod Seçin --' → 'Barkod seç…'), 30+ yükleme metninde '...' → '…', çift boşluk taraması temiz; kalan 'Sizin için' → 'Senin için', 'Sepet veri spektrumu çözümleniyor' → 'Sepet analiz ediliyor…'
 - [x] **#30** Breadcrumb — ayırıcılar boşluklu + `aria-hidden`, kapsayıcı `<nav aria-label>`
 - [x] **#31** Ana sayfa örnek kartı — "Örnek Görünüm · Rakamlar temsilîdir" olarak etiketlendi, CTA canlı aramaya gidiyor
-- [ ] **#32** Özellik iddialarının dürüstleştirilmesi
+- [~] **#32** Özellik iddialarının dürüstleştirilmesi — Radarı boş her ziyaretçiye gösterilen 'Günün Fırsatları' vitrini SABİT KODLU fiyat/indirim/puan içeriyordu ('51.499 ₺', '-%10', '⚡ 94/100', 'Son 30 günün en düşüğü', 'GERÇEK FIRSAT') ve 'Radara Ekle' bu uydurma fiyatı takip listesine yazıyordu → fiyatsız, canlı karşılaştırma başlatan kısayollara çevrildi. 'Örnek Fiş ile Test Et' demosu sahte kalemleri bugünün tarihiyle gerçek harcama geçmişine kaydettirebiliyordu → demo fiş kaydedilemez, açıkça 'örnek' etiketli. Uydurma örnek barkodlar kaldırıldı (#51). Hero'daki 'Örnek Görünüm' paneli 'Rakamlar temsilidir' etiketli olduğundan bırakıldı · tarayıcıda doğrulandı
 - [x] **#33** 5xx koruması — global `Exception` handler: HTML rotalarına markalı "Geçici sorun" sayfası (Retry-After), API'ye kısa JSON; iç hata metni sızmıyor · `tests/test_error_handling_audit.py`
 - [~] **#34** AdSense ince içerik — boş mağaza sayfaları noindex + şablon ipucu/SSS kaldırıldı; /kuponlar ve /trend boşken noindex. Başvuru tekrarı manuel (MANUAL_ACTIONS)
 - [x] **#35** Boş mağaza sayfalarındaki kopya şablon metin kaldırıldı
