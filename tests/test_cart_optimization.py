@@ -129,9 +129,13 @@ class CartOptimizationTests(unittest.TestCase):
 
     def test_barcode_lookup_utility(self) -> None:
         # Valid Barcode
-        match = lookup_barcode("8690506390074")
+        # Yerel tohum yalnız doğrulanmış kayıtları içerir (Open Food Facts:
+        # 5449000000996 = Coca-Cola Original 330 ml). Eski uydurma kodlar
+        # (kontrol hanesi geçersiz) artık yerelde çözülmez.
+        match = lookup_barcode("5449000000996")
         self.assertIsNotNone(match)
-        self.assertEqual(match["title"], "Yudum Ayçiçek Yağı 5 L")
+        self.assertIn("330 ml", match["title"])
+        self.assertIsNone(lookup_barcode("8690506390074"))
 
         # Invalid Barcode
         self.assertIsNone(lookup_barcode("0000000000000"))

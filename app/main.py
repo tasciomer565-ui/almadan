@@ -4291,6 +4291,17 @@ def api_barcode_lookup(code: str) -> dict:
         barcode = barcode[1:]
     if len(barcode) not in (8, 12, 13):
         raise HTTPException(status_code=400, detail="Geçersiz barkod formatı. 8, 12 veya 13 haneli barkod numarası girin.")
+    from app.comparator import is_valid_gtin
+    if not is_valid_gtin(barcode):
+        # Elle yazımda tek hane hatası: hiçbir katalogda bulunamayacak bir kodu
+        # dış kaynaklara sormak yerine kullanıcıya numarayı kontrol ettir.
+        return {
+            "found": False,
+            "barcode": barcode,
+            "invalid_checksum": True,
+            "message": "Barkodun son hanesi (kontrol hanesi) tutmuyor. Numarayı ürün üzerindeki barkoddan tekrar kontrol et.",
+            "allow_manual": False,
+        }
 
     db = load_db()
     cached = db.setdefault("barcode_products", {}).get(barcode)
@@ -4423,6 +4434,9 @@ def api_barcode_register(payload: BarcodeRegisterPayload) -> dict:
         barcode = barcode[1:]
     if len(barcode) not in (8, 12, 13):
         raise HTTPException(status_code=400, detail="Geçersiz barkod numarası.")
+    from app.comparator import is_valid_gtin
+    if not is_valid_gtin(barcode):
+        raise HTTPException(status_code=400, detail="Barkodun kontrol hanesi tutmuyor; numarayı kontrol et.")
     clean_title = sanitize(payload.title.strip(), max_length=200)
     clean_brand = sanitize(payload.brand.strip(), max_length=80)
     if len(clean_title) < 2:

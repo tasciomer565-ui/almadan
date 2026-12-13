@@ -102,7 +102,7 @@
     <!-- chart.js ve html5-qrcode artık app.js'te gerçekten kullanıldıkları anda
          (Tasarrufum grafikleri / Barkod Tara) tembel yükleniyor -- her sayfada
          indirilip 357 KiB "kullanılmayan JS" olarak işaretlenmelerini önler. -->
-    <link rel="stylesheet" href="/static/styles.min.css?v=20261213-audit20">
+    <link rel="stylesheet" href="/static/styles.min.css?v=20261213-audit21">
     <style>
       /* Sprint 12 — eksik CSS degiskenleri (cache bypass) */
       :root {
@@ -291,7 +291,7 @@
             <div id="mainHtml5QrReader" style="width:100%;max-width:420px;margin:0 auto;border-radius:10px;overflow:hidden;"></div>
             <p id="mainBarcodeStatusText" style="font-size:12px;color:var(--ink-2);text-align:center;margin:8px 0 6px;font-weight:600;">Kamera başlatılıyor… İzin verilmezse aşağıdan fotoğraf yükleyebilir veya barkod numarası girebilirsiniz.</p>
             <div style="display:flex;gap:8px;max-width:420px;margin:8px auto 0;">
-              <input id="mainManualBarcodeInput" aria-label="Barkod numarası" type="text" inputmode="numeric" placeholder="8, 12 veya 13 haneli barkodu gir (Örn: 8690632085013)" style="flex:1;min-height:38px;padding:0 12px;border:1px solid var(--line);border-radius:8px;font-size:13px;background:var(--surface,#fff);color:var(--ink);">
+              <input id="mainManualBarcodeInput" aria-label="Barkod numarası" type="text" inputmode="numeric" placeholder="8, 12 veya 13 haneli barkodu gir" style="flex:1;min-height:38px;padding:0 12px;border:1px solid var(--line);border-radius:8px;font-size:13px;background:var(--surface,#fff);color:var(--ink);">
               <button type="button" class="primary-button" style="min-height:38px;padding:0 14px;font-size:12.5px;border-radius:8px;width:auto;" onclick="submitMainManualBarcode()">Barkodu Ara</button>
             </div>
             <div style="display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:10px;">
@@ -299,15 +299,6 @@
                 <i data-lucide="image" style="width:15px;height:15px;"></i> Fotoğraftan / Galeriden Barkod Oku
               </label>
               <input id="mainBarcodeImageInput" type="file" accept="image/*" style="display:none" onchange="scanMainBarcodeImage(event)">
-            </div>
-            <div style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);text-align:center;">
-              <span style="display:block;font-size:11px;font-weight:700;color:var(--ink-2);margin-bottom:6px;">⚡ Tek Tıkla Örnek Barkod Testi:</span>
-              <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px;">
-                <button type="button" class="secondary-button" style="min-height:28px;padding:4px 10px;font-size:11px;border-radius:999px;" onclick="closeMainBarcodeScanner();searchByBarcode('8690632085013')">🍫 Ülker Gofret (8690632085013)</button>
-                <button type="button" class="secondary-button" style="min-height:28px;padding:4px 10px;font-size:11px;border-radius:999px;" onclick="closeMainBarcodeScanner();searchByBarcode('8690506390074')">🌻 Yudum 5L (8690506390074)</button>
-                <button type="button" class="secondary-button" style="min-height:28px;padding:4px 10px;font-size:11px;border-radius:999px;" onclick="closeMainBarcodeScanner();searchByBarcode('8690105000015')">🍵 Çaykur 1Kg (8690105000015)</button>
-                <button type="button" class="secondary-button" style="min-height:28px;padding:4px 10px;font-size:11px;border-radius:999px;" onclick="closeMainBarcodeScanner();searchByBarcode('8696001002003')">💾 Samsung SSD (8696001002003)</button>
-              </div>
             </div>
             <p style="font-size:11px;color:var(--ink-2);text-align:center;margin-top:8px;">EAN-8 · EAN-13 · UPC-A desteklenir · Barkod numarasını doğrudan üstteki ana arama kutusuna da yazabilirsin</p>
           </div>
@@ -736,19 +727,8 @@
                     <input id="barcodeImageInput" type="file" accept="image/*" capture="environment">
                   </label>
                   <div id="barcodeFallbackArea">
-                    <p class="scanner-divider"><span>Kamera çalışmıyor mu? Örnek üründen seç</span></p>
-                    <select id="barcodeSelector" aria-label="Kayıtlı barkod seç" class="form-select">
-                      <option value="">Barkod seç…</option>
-                      <option value="8690632085013">Ülker Çikolatalı Gofret 45 g (8690632085013)</option>
-                      <option value="8690506390074">Yudum Ayçiçek Yağı 5 L (8690506390074)</option>
-                      <option value="8690506390081">Yudum Ayçiçek Yağı 2 L (8690506390081)</option>
-                      <option value="8690105000015">Çaykur Rize Turist Çayı 1 Kg (8690105000015)</option>
-                      <option value="8690506000010">Migros Tam Yağlı Süt 1 L (8690506000010)</option>
-                      <option value="8690632034071">Hardline Whey 3 Matrix 2300 Gr (8690632034071)</option>
-                      <option value="8690605061033">İpana 3D White Diş Macunu 75 ml (8690605061033)</option>
-                      <option value="8696001002003">Samsung T7 Portable SSD 1 TB (8696001002003)</option>
-                      <option value="8697001003004">DeFacto Erkek Çorap 3'lü Paket (8697001003004)</option>
-                    </select>
+                    <p class="scanner-divider"><span>Kamera çalışmıyor mu? Barkod numarasını yaz</span></p>
+                    <input id="barcodeSelector" aria-label="Barkod numarası" class="form-select" type="text" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="8, 12 veya 13 haneli barkod">
                     <button class="primary-button" id="runBarcodeScanBtn">Barkodu Sorgula</button>
                   </div>
                 </div>
@@ -1050,7 +1030,7 @@
     </dialog>
 
     <script>
-      (()=>{let p;const src="/static/app.min.js?v=20261213-audit20";function load(){if(window.__almadanAppScriptLoaded)return Promise.resolve();if(p)return p;p=new Promise((res,rej)=>{const s=document.createElement("script");s.src=src;s.defer=true;s.onload=()=>res();s.onerror=rej;document.head.appendChild(s)});return p}window.__almadanLoadApp=load;["openMainBarcodeScanner","closeMainBarcodeScanner","showLinkGuide","toggleSupportedStores","updateUserLocation","updateMaxDistance","closeSizeSelectorDialog","goOnboardingStep","onboardingNav","toggleFollow","showParsedProduct","runTextProductSearch","selectHeroCategory","quickTrackShowcaseDeal"].forEach(n=>{if(!window[n]){const stub=function(...a){load().then(()=>{window[n]!==stub&&typeof window[n]=="function"&&window[n](...a)})};window[n]=stub}});function view(v){document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===v));document.querySelectorAll(".content-section").forEach(s=>s.classList.toggle("hidden",s.id!==v+"View"));const i=document.querySelector(".intro-band");if(i)i.style.display=v==="discover"?"":"none"}if(/[?&](q|auto|list)=/.test(location.search))load();document.addEventListener("click",e=>{const b=e.target.closest("[data-view]");if(b&&!window.__almadanAppScriptLoaded){view(b.dataset.view);load()}},{capture:true,passive:true});document.addEventListener("submit",e=>{if(e.target&&e.target.id==="urlForm"&&!window.__almadanAppScriptLoaded){e.preventDefault();load().then(()=>window.parseProduct&&window.parseProduct({preventDefault(){},target:e.target}))}},{capture:true});["pointerdown","keydown","touchstart","scroll"].forEach(e=>addEventListener(e,load,{once:true,passive:true}));addEventListener("load",()=>{setTimeout(()=>{const m=document.createElement("link");m.rel="manifest";m.href="/static/manifest.json";document.head.appendChild(m)},1500);setTimeout(load,30)},{once:true})})();
+      (()=>{let p;const src="/static/app.min.js?v=20261213-audit21";function load(){if(window.__almadanAppScriptLoaded)return Promise.resolve();if(p)return p;p=new Promise((res,rej)=>{const s=document.createElement("script");s.src=src;s.defer=true;s.onload=()=>res();s.onerror=rej;document.head.appendChild(s)});return p}window.__almadanLoadApp=load;["openMainBarcodeScanner","closeMainBarcodeScanner","showLinkGuide","toggleSupportedStores","updateUserLocation","updateMaxDistance","closeSizeSelectorDialog","goOnboardingStep","onboardingNav","toggleFollow","showParsedProduct","runTextProductSearch","selectHeroCategory","quickTrackShowcaseDeal"].forEach(n=>{if(!window[n]){const stub=function(...a){load().then(()=>{window[n]!==stub&&typeof window[n]=="function"&&window[n](...a)})};window[n]=stub}});function view(v){document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===v));document.querySelectorAll(".content-section").forEach(s=>s.classList.toggle("hidden",s.id!==v+"View"));const i=document.querySelector(".intro-band");if(i)i.style.display=v==="discover"?"":"none"}if(/[?&](q|auto|list)=/.test(location.search))load();document.addEventListener("click",e=>{const b=e.target.closest("[data-view]");if(b&&!window.__almadanAppScriptLoaded){view(b.dataset.view);load()}},{capture:true,passive:true});document.addEventListener("submit",e=>{if(e.target&&e.target.id==="urlForm"&&!window.__almadanAppScriptLoaded){e.preventDefault();load().then(()=>window.parseProduct&&window.parseProduct({preventDefault(){},target:e.target}))}},{capture:true});["pointerdown","keydown","touchstart","scroll"].forEach(e=>addEventListener(e,load,{once:true,passive:true}));addEventListener("load",()=>{setTimeout(()=>{const m=document.createElement("link");m.rel="manifest";m.href="/static/manifest.json";document.head.appendChild(m)},1500);setTimeout(load,30)},{once:true})})();
     </script>
     <script>
       window.addEventListener('load', function() {

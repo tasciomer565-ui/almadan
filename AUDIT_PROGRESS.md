@@ -54,8 +54,8 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [ ] **#47** /fiyat sayfalarında etkileşim
 - [x] **#48** Canonical / www / trailing slash — `canonical_url_middleware`: almadan.app→301 www, sondaki / → 301 (static/api/cron/auth/.well-known hariç; onrender.com dokunulmaz) · test: test_canonical_audit
 - [ ] **#49** Ana sayfanın sadeleştirilmesi
-- [ ] **#50** Çift kategori seçici
-- [ ] **#51** Tekrarlanan barkod modülü
+- [x] **#50** Çift kategori seçici — kontrol edildi: görünür tek seçici hero hap düğmeleri; `searchCategorySelector` yalnız JS uyumluluğu için gizli (display:none), kullanıcıya iki seçici gösterilmiyor
+- [~] **#51** Tekrarlanan barkod modülü — İnceleme sırasında asıl sorun bulundu: 'Örnek üründen seç' listesi ve 'Tek Tıkla Örnek Barkod Testi' düğmeleri UYDURMA barkodlar kullanıyordu (yerel 31 kayıtlık tablonun 19'unun EAN kontrol hanesi geçersiz; Coca-Cola kaydı da 1 L yazıyordu, Open Food Facts'e göre 330 ml). Uydurma kayıtlar ve örnek düğmeleri kaldırıldı, liste elle barkod giriş kutusuna çevrildi (Enter ile sorgu); `is_valid_gtin` ile kontrol hanesi tutmayan kod dış kaynaklara sorulmadan net uyarı alıyor ve kalıcı olarak kaydedilemiyor. İki tarayıcı alanı (ana sayfa + liste) farklı amaçlı olduğu için birleştirilmedi · test: tests/test_price_history_daily.py, tests/test_cart_optimization.py; tarayıcıda doğrulandı
 - [ ] **#52** Mağaza listesi ilk 12 + tümünü gör
 - [x] **#53** Logo "Aalmadan" okunması — Logo harfi `aria-hidden`, bağlantıya `aria-label` (SSR sayfaları)
 - [~] **#54** Takılı kalan yükleme alanları — arama isteklerine 45 sn zaman aşımı (`api(..., {timeoutMs})`, AbortController); ağ/zaman aşımı hatasında 'yakın alternatifler getiriliyor' + boş sonuç yerine dürüst hata kutusu + 'Tekrar dene' (`showSearchError`), otomatik SEO araması dahil. Tarayıcıda fetch hatası taklit edilerek doğrulandı. Skeleton kartlar yapılmadı

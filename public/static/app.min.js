@@ -840,6 +840,9 @@ function bindEvents() {
   document.getElementById("simulateBarcodeBtn").addEventListener("click", () => toggleScannerArea("barcode"));
   document.getElementById("simulateOcrBtn").addEventListener("click", () => toggleScannerArea("ocr"));
   document.getElementById("runBarcodeScanBtn").addEventListener("click", runBarcodeScan);
+  document.getElementById("barcodeSelector")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); runBarcodeScan(); }
+  });
   document.getElementById("stopBarcodeScanBtn")?.addEventListener("click", stopLiveBarcodeScanner);
   document.getElementById("runOcrScanBtn").addEventListener("click", runOcrScan);
   document.getElementById("barcodeImageInput").addEventListener("change", scanBarcodeImage);
@@ -5284,9 +5287,9 @@ async function stopLiveBarcodeScanner() {
 }
 
 async function runBarcodeScan() {
-  const code = document.getElementById("barcodeSelector").value;
+  const code = (document.getElementById("barcodeSelector").value || "").trim();
   if (!code) {
-    showToast("Bir barkod seç.");
+    showToast("Barkod numarasını yaz.");
     return;
   }
 
@@ -7553,6 +7556,10 @@ function _renderBarcodeResponse(res, code) {
     switchView("discover");
     showToast(escapeHtml(res.title || code) + " — mağazalarda fiyat bulunamadı.");
     showBarcodeTeachDialog(code, res.title || "");
+  } else if (res && res.invalid_checksum) {
+    // Kontrol hanesi tutmayan (yanlış yazılmış) barkod: "tanıt" penceresi
+    // açılırsa kullanıcı hatalı kodu kalıcı olarak kaydeder.
+    showToast(res.message || "Barkod numarası hatalı görünüyor.");
   } else {
     showBarcodeTeachDialog(code, "");
   }

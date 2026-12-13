@@ -53,3 +53,14 @@ def test_price_page_toolbar_client_side_only():
     assert "DOMContentLoaded" in html      # grid'den önce yerleşse de çalışır
     assert "href=" not in html             # yeni URL/parametre üretmez
     assert _price_page_toolbar_html(products[:2]) == ""
+
+
+def test_gtin_checksum_and_api_rejects_mistyped_barcode():
+    from app.comparator import BARCODE_DATABASE, is_valid_gtin
+    assert is_valid_gtin("5449000000996") and is_valid_gtin("012345678905") and is_valid_gtin("96385074")
+    assert not is_valid_gtin("8690632085013")
+    # Yerel tohumda kontrol hanesi geçersiz (uydurma) kod kalmasın.
+    assert all(is_valid_gtin(code) for code in BARCODE_DATABASE)
+    from app.main import api_barcode_lookup
+    res = api_barcode_lookup("8690632085013")
+    assert res["found"] is False and res["invalid_checksum"] is True
