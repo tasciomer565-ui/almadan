@@ -9034,8 +9034,18 @@ def _render_price_history_svg(history: list[dict]) -> str:
     last_x, last_y = coords[-1]
 
     import html as _html_esc
-    lo_s = _html_esc.escape(f"{lo:,.2f} ₺".replace(",", "."))
-    hi_s = _html_esc.escape(f"{hi:,.2f} ₺".replace(",", "."))
+    span_txt = ""
+    first_d, last_d = str(points[0][1])[:10], str(points[-1][1])[:10]
+    if len(first_d) == 10 and len(last_d) == 10 and first_d != last_d:
+        try:
+            from datetime import date as _date
+            days = (_date.fromisoformat(last_d) - _date.fromisoformat(first_d)).days
+            if days > 0:
+                span_txt = f" (son {days} gün)"
+        except ValueError:
+            pass
+    lo_s = _html_esc.escape(f"{_tr_price(lo)} ₺")
+    hi_s = _html_esc.escape(f"{_tr_price(hi)} ₺")
 
     return f'''<div class="bp-price-history" aria-label="Fiyat gecmisi grafigi">
       <svg viewBox="0 0 {width} {height}" width="100%" height="{height}" role="img"
@@ -9044,7 +9054,7 @@ def _render_price_history_svg(history: list[dict]) -> str:
                   stroke-linejoin="round" stroke-linecap="round" />
         <circle cx="{last_x}" cy="{last_y}" r="3" fill="#2e7d32" />
       </svg>
-      <p class="bp-price-history-caption">Fiyat geçmişi: en düşük {lo_s}, en yüksek {hi_s} ({n} kayıt)</p>
+      <p class="bp-price-history-caption">Fiyat geçmişi{span_txt}: en düşük {lo_s}, en yüksek {hi_s} ({n} kayıt)</p>
     </div>'''
 
 
@@ -9788,6 +9798,18 @@ def price_landing_page(slug: str):
         }
     except Exception:
         _hist_map = {}
+    # Kalıcı geçmiş Supabase price_history'de (yerel JSON Render'da her
+    # deploy'da sıfırlanıyor): 15 ürün için tek istekte gün bazında 90 gün.
+    try:
+        from app.price_history import get_daily_histories, make_product_key as _pk
+        _daily = get_daily_histories(products[:15], days=90)
+        for p in products[:15]:
+            pts = _daily.get(_pk(p.get("title", ""), p.get("source", "")))
+            if pts and len(pts) >= 2:
+                _hist_map[f"{p.get('source')}::{p.get('title')}"] = pts
+    except Exception:
+        import logging as _hlog
+        _hlog.getLogger(__name__).warning("fiyat gecmisi alinamadi", exc_info=True)
 
     rows = []
     for p in products[:15]:

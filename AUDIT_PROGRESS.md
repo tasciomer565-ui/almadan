@@ -65,7 +65,7 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [ ] **#58** Anonim vs hesap bilgi kutusu
 - [ ] **#59** Onboarding modalının engellememesi
 - [~] **#60** Kargo / satıcı rozetleri — Uydurma teslimat bilgisi ('2 İş Günü', 'Ücretsiz Kargo', '29.90 TL', simüle şube konumu) kaldırıldı; gerçek kargo verisi olmadığı için rozet eklenmedi
-- [ ] **#61** /fiyat fiyat geçmişi grafiği
+- [~] **#61** /fiyat fiyat geçmişi grafiği — SVG grafik vardı ama veriyi yerel JSON'dan (Render'da her deploy'da sıfırlanan `load_db`) okuyordu; canlıda pratikte hiç çizilmiyordu. Yeni `price_history.get_daily_histories`: 15 ürün için TEK Supabase isteğiyle 90 günlük gün bazında geçmiş (günün son fiyatı); grafik altyazısı TR fiyat biçimi + 'son N gün'. Yerelde Supabase kapalı olduğu için gerçek veriyle canlıda doğrulanmalı · test: tests/test_price_history_daily.py
 - [ ] **#62** /fiyat sıralama ve filtre
 - [ ] **#63** Masaüstü/mobil menü tutarlılığı
 - [x] **#64** "Hatalı fiyat bildir" butonu + endpoint — `POST /api/v1/feedback/price-report` (kind=match|price|stock, shown_price, 10/60s rate limit), sonuç kartında 'Fiyat yanlış' butonu, `/api/admin/feedback/reports` · test: test_price_report_audit

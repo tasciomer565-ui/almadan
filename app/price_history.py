@@ -138,6 +138,55 @@ def enrich_with_trends(products: list[dict]) -> list[dict]:
     return products
 
 
+def get_daily_histories(products: list[dict], days: int = 90, max_keys: int = 20) -> dict[str, list[dict]]:
+    """Birden çok ürünün gün bazında fiyat geçmişi, TEK Supabase isteğiyle.
+
+    Dönüş: {product_key: [{"date": "YYYY-MM-DD", "price": float}, ...]} (eskiden
+    yeniye; aynı gün birden çok kayıt varsa günün son fiyatı). /fiyat sayfası
+    eskiden geçmişi yerel JSON'dan (Render'da her deploy'da sıfırlanan dosya)
+    okuyordu; canlıda grafik hiç çizilmiyordu."""
+    if not _enabled() or not products:
+        return {}
+    keys: list[str] = []
+    for p in products:
+        if p.get("title") and p.get("source"):
+            k = make_product_key(p["title"], p["source"])
+            if k not in keys and '"' not in k:
+                keys.append(k)
+    keys = keys[:max_keys]
+    if not keys:
+        return {}
+    from datetime import timedelta
+    since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+    params = {
+        "product_key": "in.(" + ",".join(f'"{k}"' for k in keys) + ")",
+        "recorded_at": f"gt.{since}",
+        "select": "product_key,price,recorded_at",
+        "order": "recorded_at.asc",
+        "limit": "5000",
+    }
+    try:
+        resp = requests.get(f"{SUPABASE_URL}/rest/v1/price_history", headers=_headers(),
+                            params=params, timeout=4)
+        rows = resp.json() if resp.ok else []
+    except Exception as exc:
+        logger.warning("get_daily_histories error: %s", exc)
+        return {}
+    by_key: dict[str, dict[str, float]] = {}
+    for row in rows if isinstance(rows, list) else []:
+        k, price, at = row.get("product_key"), row.get("price"), str(row.get("recorded_at") or "")
+        if not k or price is None or len(at) < 10:
+            continue
+        try:
+            by_key.setdefault(k, {})[at[:10]] = float(price)
+        except (TypeError, ValueError):
+            continue
+    return {
+        k: [{"date": d, "price": v} for d, v in sorted(days_map.items())]
+        for k, days_map in by_key.items()
+    }
+
+
 def get_price_list(title: str, source: str, limit: int = 90) -> list[float]:
     """Bir ürünün kronolojik (eskiden yeniye) fiyat listesini döndür."""
     if not _enabled() or not title or not source:
