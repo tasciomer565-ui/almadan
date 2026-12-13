@@ -82,3 +82,15 @@ def test_controller_query_does_not_demote_controllers():
 def test_accessory_tail_after_trailing_product_noun(query, title, expected):
     from app.comparator import is_logical_product
     assert is_logical_product(query, title) is expected
+
+
+@pytest.mark.parametrize("title,expected", [
+    ("Apple iPhone 15 128 GB (Apple Türkiye Garantili)", "official"),
+    ("SONY Playstation 5 Dualsense Resmi Distribütör Garantili", "official"),
+    ("Sony PS5 Slim Digital Konsol (İthalatçı Garantili)", "importer"),
+    ("Apple iPhone 15 128 GB Siyah", None),
+    ("2 Yıl Garantili Mouse", None),
+])
+def test_extract_warranty_type(title, expected):
+    from app.comparator import extract_warranty_type
+    assert extract_warranty_type(title) == expected

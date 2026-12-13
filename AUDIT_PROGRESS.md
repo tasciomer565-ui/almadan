@@ -104,7 +104,7 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [ ] **#97** Aktüel katalog kart veri modeli
 - [ ] **#98** Affiliate feed içe aktarma + link sarmalayıcı
 - [ ] **#99** Varyant parser (beden/renk/GB)
-- [ ] **#100** Resmi/yetkili satıcı filtresi
+- [x] **#100** Resmi/yetkili satıcı filtresi — `extract_warranty_type`: başlıktaki 'Türkiye/Apple/Samsung garantili', 'resmi distribütör', 'yetkili satıcı' → official; 'ithalatçı garantili' → importer (extra_info.warranty). Sonuç kartlarında 'Resmi Garanti' / 'İthalatçı Garantili' rozeti (açıklamalı; satıcı doğrulaması olmadığı belirtiliyor) + 'Sadece resmi garantili (N)' filtresi; marka filtresiyle birlikte çalışıyor. Tarayıcıda doğrulandı ('ps5': 5 ithalatçı, 1 resmi) · test: tests/test_query_turkish_restore.py
 - [ ] **#101** "Fırsatı Paylaş" görsel kart
 - [ ] **#102** Kullanıcı geri bildirim oylaması
 - [ ] **#103** Benzer/alternatif ürün önerisi (metin kesik geldi)

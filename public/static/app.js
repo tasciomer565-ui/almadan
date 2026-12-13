@@ -2913,6 +2913,7 @@ function showSearchResults(response) {
       ${fallbackNoticeHtml}
       ${categoryHeaderHtml}
       ${buildDynamicBrandFilterHtml(allProducts, originalQuery)}
+      ${buildWarrantyFilterHtml(products)}
       <div id="searchResultsCardsList" style="display: flex; flex-direction: column; gap: 12px; max-height: 460px; overflow-y: auto; padding-right: 4px; margin-bottom: 18px;">
         ${products.map((item, index) => {
           const allLabels = [...(item.labels || [])];
@@ -2925,6 +2926,8 @@ function showSearchResults(response) {
           if ((item.condition === "refurbished" || item.extra_info?.refurbished) && !allLabels.includes("Yenilenmiş")) {
             allLabels.unshift("Yenilenmiş");
           }
+          if (item.extra_info?.warranty === "official") allLabels.push("Resmi Garanti");
+          if (item.extra_info?.warranty === "importer") allLabels.push("İthalatçı Garantili");
           const badgesHtml = allLabels.map(lbl => {
             let colorClass = "bg-gray";
             let badgeTitle = "";
@@ -2937,6 +2940,8 @@ function showSearchResults(response) {
             if (lbl === "Şüpheli Fiyat") { colorClass = "bg-red"; badgeTitle = "Bu fiyat, ürünün geçmiş ortalama fiyatına göre anormal derecede düşük veya son anda yükseltilip indirim gösterilmiş olabilir. Satın almadan önce fiyat geçmişini kontrol et."; }
             if (lbl === "Birim Fiyat Riski") { colorClass = "bg-red"; badgeTitle = "Bu ürünün birim fiyatı (ör. ml/gr başına), aynı kategorideki diğer seçeneklere göre dezavantajlı."; }
             if (lbl === "Birim Fiyat Avantajı") colorClass = "bg-green";
+            if (lbl === "Resmi Garanti") { colorClass = "bg-blue"; badgeTitle = "Mağaza başlığında Türkiye/resmi distribütör garantisi belirtilmiş. Satın almadan önce satıcı ve garanti belgesini mağazada kontrol et."; }
+            if (lbl === "İthalatçı Garantili") { badgeTitle = "İthalatçı firma garantisi: üretici/resmi distribütör garantisinden farklıdır; servis ve garanti koşullarını mağazada kontrol et."; }
             if (lbl === "Yenilenmiş") { colorClass = "bg-yellow"; badgeTitle = "Yenilenmiş / ikinci el ürün (ör. A/B/C kalite, outlet). Sıfır ürünle aynı değildir; garanti ve kozmetik durumu mağazada kontrol et."; }
             const titleAttr = badgeTitle ? ` title="${escapeHtml(badgeTitle)}"` : "";
             return `<span class="analysis-status-badge ${colorClass}"${titleAttr} style="font-size: 10px; padding: 3px 7px; border-radius: 5px; font-weight: 800; text-transform: uppercase; cursor: ${badgeTitle ? "help" : "default"};">${escapeHtml(lbl)}</span>`;
@@ -3007,6 +3012,7 @@ function showSearchResults(response) {
           return `
             <div class="search-result-card"
                  data-title-lower="${escapeHtml(foldTitleKey(String(item.title || "")))}"
+                 data-warranty="${escapeHtml(item.extra_info?.warranty || "")}"
                  data-base-price="${item.price}"
                  data-base-original-price="${item.original_price || 0}"
                  data-is-importer="false"
@@ -3217,15 +3223,34 @@ window.filterSearchResultsByBrand = function(brandKey, btnEl) {
     b.style.color = active ? "#fff" : "var(--ink)";
     b.style.borderColor = active ? "#141715" : "var(--border,#e6e4dd)";
   });
-  document.querySelectorAll("#searchResultsCardsList .search-result-card").forEach((card) => {
-    if (brandKey === "ALL") {
-      card.style.display = "flex";
-      return;
-    }
-    const titleLower = card.getAttribute("data-title-lower") || "";
-    card.style.display = titleLower.includes(brandKey) ? "flex" : "none";
-  });
+  window._resultFilters = { ...(window._resultFilters || {}), brand: brandKey };
+  applyResultFilters();
 };
+
+// Marka ve garanti filtreleri birlikte uygulanır (biri diğerini ezmesin).
+function applyResultFilters() {
+  const f = window._resultFilters || {};
+  const brandKey = f.brand || "ALL";
+  document.querySelectorAll("#searchResultsCardsList .search-result-card").forEach((card) => {
+    const titleLower = card.getAttribute("data-title-lower") || "";
+    const brandOk = brandKey === "ALL" || titleLower.includes(brandKey);
+    const warrantyOk = !f.officialOnly || card.getAttribute("data-warranty") === "official";
+    card.style.display = brandOk && warrantyOk ? "flex" : "none";
+  });
+}
+
+function buildWarrantyFilterHtml(products) {
+  window._resultFilters = { brand: "ALL", officialOnly: false };
+  const list = Array.isArray(products) ? products : [];
+  const official = list.filter((p) => p.extra_info?.warranty === "official").length;
+  if (!official || official === list.length) return "";
+  return `
+    <label style="display:inline-flex;align-items:center;gap:6px;margin:0 0 12px;font-size:12px;font-weight:600;color:var(--ink-2);cursor:pointer;">
+      <input type="checkbox" onchange="window._resultFilters={...(window._resultFilters||{}),officialOnly:this.checked};applyResultFilters();">
+      Sadece resmi garantili (${official})
+    </label>`;
+}
+window.applyResultFilters = applyResultFilters;
 
 window.selectCardCampaign = function(cardId) {
   window._almadanSelectedCard = cardId || "none";

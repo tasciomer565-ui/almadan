@@ -627,6 +627,26 @@ _REFURB_PATTERNS = (
 )
 
 
+_OFFICIAL_WARRANTY_RE = re.compile(
+    r"(?:apple|samsung|xiaomi|huawei|sony|lg|türkiye|turkiye|tr)\s+garantil|"
+    r"resmi\s+(?:distrib[üu]t[öo]r|türkiye|turkiye)?\s*garantil|"
+    r"resmi\s+distrib[üu]t[öo]r|distrib[üu]t[öo]r\s+garantil|yetkili\s+(?:satıcı|satici|bayi)"
+)
+_IMPORTER_WARRANTY_RE = re.compile(r"ithalat[çc][ıi]\s+garantil|ithalat[çc][ıi]\s+firma\s+garantil")
+
+
+def extract_warranty_type(title: str) -> str | None:
+    """Başlıktaki garanti ifadesi: "official" (Türkiye/resmi distribütör
+    garantili, yetkili satıcı), "importer" (ithalatçı garantili) ya da None.
+    Yalnız mağazanın başlıkta yazdığına dayanır; satıcı doğrulaması değildir."""
+    t = _lower_variants(title or "")
+    if _IMPORTER_WARRANTY_RE.search(t):
+        return "importer"
+    if _OFFICIAL_WARRANTY_RE.search(t):
+        return "official"
+    return None
+
+
 def is_refurbished_title(title: str) -> bool:
     """Baslik yenilenmis/teshir/outlet/ikinci el urun sinyali iceriyor mu?
 
@@ -4732,6 +4752,9 @@ def postprocess_search_products(query: str, all_products: list) -> list[dict]:
         if is_refurbished_title(p.get("title", "")):
             p.setdefault("extra_info", {})["refurbished"] = True
             p["condition"] = "refurbished"
+        warranty = extract_warranty_type(p.get("title", ""))
+        if warranty:
+            p.setdefault("extra_info", {})["warranty"] = warranty
 
     for p in in_stock + out_of_stock:
         p["_secondary"] = is_secondary_item(corrected_query, p.get("title", ""))
