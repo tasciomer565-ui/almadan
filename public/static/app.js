@@ -2198,6 +2198,7 @@ async function loadReceipts(month = "", signal = null) {
     state.receipts = result.receipts || [];
     state.receiptSummary = result.summary || null;
     renderReceiptAnalytics();
+    loadPersonalInflation();
   } catch (error) {
     console.error("loadReceipts hatası:", error);
     if (historyEl) {
@@ -3225,6 +3226,11 @@ function showSearchResults(response) {
                               ✨ Dolabıma Ekle
                             </a>`;
                   })()}
+                  ${isFeatureEnabled("deal_share_card") && !isOutOfStock && item.price > 0 ? `
+                    <button type="button" class="secondary-button" title="Instagram / WhatsApp Story PNG kartı oluştur" style="padding: 5px 8px; font-size: 10.5px; height: auto; width: auto; border-radius: 7px;" onclick="event.stopPropagation(); shareDealAsPngCard(${index});">
+                      📸 Fırsatı Paylaş
+                    </button>
+                  ` : ""}
                   <button type="button" class="secondary-button" style="padding: 7px 11px; font-size: 11.5px; height: auto; width: auto; border-radius: 8px; border-color: rgba(40,122,80,0.35); color: var(--green-ink);" onclick="event.stopPropagation(); addSearchResultToCart(${index}, this);">
                     <i data-lucide="shopping-cart" style="width:12px; height:12px; margin-right:4px;"></i> + Sepet
                   </button>
@@ -7334,10 +7340,207 @@ async function loadStores() {
       html += `</div>`;
     });
     list.innerHTML = html;
+    loadStoreRequestBoard();
   } catch {
     renderAsyncErrorBox(list, "Mağaza bültenleri şu anda yüklenemedi.", "loadStores()");
+    loadStoreRequestBoard();
   }
 }
+
+/* ── #101: Fırsatı / Tasarrufu Paylaş PNG Kart Üretici ───────────────────── */
+async function _renderAndSharePngCard({ eyebrow, title, priceText, subText, footerNote }) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1080;
+  canvas.height = 1080;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) { showToast("Tarayıcı görsel oluşturmayı desteklemiyor."); return; }
+
+  // Arka plan: koyu zümrüt gradyan
+  const grad = ctx.createLinearGradient(0, 0, 1080, 1080);
+  grad.addColorStop(0, "#0f2419");
+  grad.addColorStop(1, "#1e5638");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 1080, 1080);
+
+  // İç kart
+  ctx.fillStyle = "rgba(255,255,255,0.07)";
+  ctx.fillRect(72, 90, 936, 900);
+  ctx.strokeStyle = "rgba(200,217,74,0.45)";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(72, 90, 936, 900);
+
+  // Marka üst satır
+  ctx.fillStyle = "#c8d94a";
+  ctx.font = "bold 30px sans-serif";
+  ctx.fillText(String(eyebrow || "ALMADAN FIRSAT KARTI").toUpperCase(), 120, 178);
+
+  // Ürün başlığı (satır sarma)
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 46px sans-serif";
+  const words = String(title || "Fırsat Ürünü").split(/\s+/);
+  let line = "";
+  let y = 290;
+  let linesDrawn = 0;
+  for (const w of words) {
+    const test = line ? `${line} ${w}` : w;
+    if (ctx.measureText(test).width > 820 && line) {
+      ctx.fillText(line, 120, y);
+      line = w;
+      y += 62;
+      linesDrawn += 1;
+      if (linesDrawn >= 4) break;
+    } else {
+      line = test;
+    }
+  }
+  if (line && linesDrawn < 4) ctx.fillText(line, 120, y);
+
+  // Büyük fiyat
+  ctx.fillStyle = "#c8d94a";
+  ctx.font = "bold 96px sans-serif";
+  ctx.fillText(String(priceText || ""), 120, 680);
+
+  // Alt bilgi
+  ctx.fillStyle = "#e2e8f0";
+  ctx.font = "600 32px sans-serif";
+  ctx.fillText(String(subText || "").slice(0, 56), 120, 760);
+
+  // Alt marka imzası
+  ctx.fillStyle = "rgba(255,255,255,0.75)";
+  ctx.font = "bold 28px sans-serif";
+  ctx.fillText(footerNote || "almadan.app · Satın almadan önce gerçek fiyatı gör", 120, 920);
+
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+  if (!blob) { showToast("Görsel oluşturulamadı."); return; }
+
+  const file = new File([blob], "almadan-firsat.png", { type: "image/png" });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ title: title || "Almadan Fırsatı", text: `${title} — ${priceText}`, files: [file] });
+      return;
+    } catch {}
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "almadan-firsat.png";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  showToast("Fırsat kartı PNG olarak indirildi!");
+}
+
+window.shareDealAsPngCard = function(index) {
+  const item = (state.searchResults || [])[index];
+  if (!item) return;
+  const store = storeDisplayName(item.source || "");
+  const orig = item.original_price && item.original_price > item.price
+    ? `Eski fiyat: ${currency.format(item.original_price)} · `
+    : "";
+  _renderAndSharePngCard({
+    eyebrow: `ALMADAN · ${store}`,
+    title: item.title || "Ürün",
+    priceText: currency.format(Number(item.price || 0)),
+    subText: `${orig}${store} üzerinden bulundu`,
+  });
+};
+
+window.shareSavingsAsPngCard = function() {
+  const totalText = document.getElementById("totalSavings")?.textContent || "0 TL";
+  const tracked = document.getElementById("trackedStat")?.textContent || "0";
+  _renderAndSharePngCard({
+    eyebrow: "ALMADAN TASARRUF ÖZETİ",
+    title: `${tracked} üründe yakalanan toplam fiyat farkı`,
+    priceText: totalText,
+    subText: "Fiyat takibi ve çoklu mağaza karşılaştırmasıyla",
+  });
+};
+
+/* ── #105: Kişisel Enflasyonum Bileşeni ──────────────────────────────────── */
+async function loadPersonalInflation() {
+  const summaryEl = document.getElementById("personalInflationSummary");
+  const badgeEl = document.getElementById("personalInflationBadge");
+  const itemsEl = document.getElementById("personalInflationItems");
+  if (!summaryEl || !badgeEl) return;
+  try {
+    const data = await api("/api/v1/receipts/personal-inflation", { timeoutMs: 10000 });
+    summaryEl.textContent = data.message || "";
+    if (!data.ready) {
+      badgeEl.textContent = "Veri bekleniyor";
+      if (itemsEl) itemsEl.innerHTML = "";
+      return;
+    }
+    const pct = Number(data.overall_change_pct || 0);
+    badgeEl.textContent = `%${pct > 0 ? "+" : ""}${pct.toFixed(1)}`;
+    badgeEl.style.color = pct > 0 ? "var(--danger-ink, #b91c1c)" : "var(--green-ink, #287a50)";
+    if (itemsEl) {
+      itemsEl.innerHTML = (data.items || []).slice(0, 6).map(it => `
+        <div style="padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);">
+          <div style="font-size:12px;font-weight:700;color:var(--ink);">${escapeHtml(it.title)}</div>
+          <div style="font-size:11.5px;color:var(--ink-2);margin-top:4px;">${currency.format(it.first_price)} → <strong>${currency.format(it.latest_price)}</strong> (${it.change_pct > 0 ? "+" : ""}%${it.change_pct})</div>
+        </div>
+      `).join("");
+    }
+  } catch {}
+}
+
+/* ── #106: Mağaza İstek Panosu ───────────────────────────────────────────── */
+async function loadStoreRequestBoard() {
+  const listEl = document.getElementById("storeRequestList");
+  if (!listEl) return;
+  try {
+    const res = await api("/api/v1/store-requests", { timeoutMs: 10000 });
+    const reqs = res.requests || [];
+    if (!reqs.length) {
+      listEl.innerHTML = `<p style="font-size:12.5px;color:var(--ink-2);margin:0;">Henüz mağaza isteği yok — ilk öneriyi sen yap!</p>`;
+      return;
+    }
+    listEl.innerHTML = reqs.slice(0, 15).map(r => `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg);">
+        <div>
+          <strong style="font-size:13px;color:var(--ink);">${escapeHtml(r.store_name || "")}</strong>
+          ${r.store_url ? `<span style="font-size:11px;color:var(--ink-2);margin-left:6px;">${escapeHtml(r.store_url)}</span>` : ""}
+        </div>
+        <button type="button" class="secondary-button" style="font-size:12px;padding:5px 10px;width:auto;" onclick="voteForStoreRequest(${inlineJsArg(r.id)})">▲ Oy Ver (${Number(r.votes || 0)})</button>
+      </div>
+    `).join("");
+  } catch {}
+}
+
+window.submitStoreRequest = async function(event) {
+  event.preventDefault();
+  const nameEl = document.getElementById("storeReqName");
+  const urlEl = document.getElementById("storeReqUrl");
+  const stEl = document.getElementById("storeReqStatus");
+  const store_name = (nameEl?.value || "").trim();
+  const store_url = (urlEl?.value || "").trim();
+  if (store_name.length < 2) return;
+  if (stEl) stEl.textContent = "Gönderiliyor…";
+  try {
+    await api("/api/v1/store-requests", {
+      method: "POST",
+      body: JSON.stringify({ store_name, store_url }),
+      timeoutMs: 10000,
+    });
+    if (nameEl) nameEl.value = "";
+    if (urlEl) urlEl.value = "";
+    if (stEl) stEl.textContent = "Mağaza isteğin panoya eklendi!";
+    loadStoreRequestBoard();
+  } catch (err) {
+    if (stEl) stEl.textContent = err.message || "İstek kaydedilemedi.";
+  }
+};
+
+window.voteForStoreRequest = async function(reqId) {
+  try {
+    const res = await api(`/api/v1/store-requests/${encodeURIComponent(reqId)}/vote`, { method: "POST", timeoutMs: 10000 });
+    showToast(res.already_voted ? "Bu mağaza için zaten oy verdin." : "Oyun kaydedildi!");
+    loadStoreRequestBoard();
+  } catch (err) {
+    showToast(err.message || "Oy kaydedilemedi.");
+  }
+};
 
 /* ── Bülten Açık Rıza Aboneliği (audit #86) ──────────────────────────────── */
 window.submitNewsletterSubscription = async function(event) {

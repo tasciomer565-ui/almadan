@@ -582,6 +582,9 @@
             <strong id="totalSavings">0 TL</strong>
             <p>Takip ettiğin ürünlerin ilk görülen fiyatına göre hesaplandı.</p>
             <div id="savingsBadge" class="savings-badge hidden" aria-live="polite"></div>
+            <button type="button" class="secondary-button" data-feature-flag="deal_share_card" style="margin-top:10px;font-size:12px;padding:6px 12px;" onclick="shareSavingsAsPngCard()">
+              <i data-lucide="share-2" style="width:13px;height:13px;margin-right:4px;"></i> Tasarruf Kartını Paylaş (PNG)
+            </button>
           </div>
           <div class="savings-stats">
             <div><span>Takip edilen</span><strong id="trackedStat">0</strong></div>
@@ -611,6 +614,17 @@
             <div class="analytics-canvas"><canvas id="spendingCategoryChart"></canvas></div>
           </article>
         </div>
+        </div>
+        <div id="personalInflationCard" class="newsletter-consent-card" data-feature-flag="personal_inflation" style="margin-top:18px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <div>
+              <p class="eyebrow" style="margin:0 0 2px;">KİŞİSEL ENFLASYONUM</p>
+              <h3 style="margin:0;font-size:16px;">Fişlerine Göre Fiyat Değişimi</h3>
+            </div>
+            <strong id="personalInflationBadge" style="font-size:15px;color:var(--green-ink);">—</strong>
+          </div>
+          <p id="personalInflationSummary" style="font-size:12.5px;color:var(--ink-2);margin:8px 0 0;">Fiş geçmişin yüklendiğinde tekrarlı ürünlerdeki değişim burada hesaplanır.</p>
+          <div id="personalInflationItems" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-top:10px;"></div>
         </div>
         <div class="receipt-analytics-section">
           <div class="section-heading compact-heading">
@@ -699,6 +713,17 @@
             <div class="skeleton-card"><div class="skeleton-title"></div><div class="skeleton-price"></div></div>
             <div class="skeleton-card"><div class="skeleton-title"></div><div class="skeleton-price"></div></div>
           </div>
+        </div>
+        <div id="storeRequestBoardCard" class="newsletter-consent-card" data-feature-flag="store_request_board" style="margin-top:24px;">
+          <strong style="font-size:15px;color:var(--ink);">Mağaza İstek Panosu</strong>
+          <p style="font-size:12.5px;color:var(--ink-2);margin:4px 0 10px;">Almadan'da görmek istediğin yeni mağazaları öner veya mevcut isteklere oy ver.</p>
+          <form id="storeRequestForm" onsubmit="submitStoreRequest(event)" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+            <input id="storeReqName" type="text" required minlength="2" maxlength="80" aria-label="Önerilen mağaza adı" placeholder="Mağaza adı (örn: Gratis, IKEA…)" style="flex:1;min-width:160px;min-height:38px;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--ink);font-size:13px;">
+            <input id="storeReqUrl" type="text" maxlength="200" aria-label="Mağaza web adresi (opsiyonel)" placeholder="Web sitesi (opsiyonel)" style="flex:1;min-width:160px;min-height:38px;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--ink);font-size:13px;">
+            <button type="submit" class="primary-button" style="min-height:38px;padding:0 14px;width:auto;font-size:12.5px;">Öner</button>
+          </form>
+          <p id="storeReqStatus" role="status" aria-live="polite" style="font-size:12px;color:var(--ink-2);margin:0 0 8px;"></p>
+          <div id="storeRequestList" style="display:flex;flex-direction:column;gap:8px;"></div>
         </div>
       </section>
 

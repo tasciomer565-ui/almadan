@@ -3,8 +3,106 @@ from __future__ import annotations
 import hashlib
 import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Any
+
+
+@dataclass(frozen=True)
+class AktuelCatalogCard:
+    """Aranabilir aktüel katalog kartı veri modeli (audit #97)."""
+    id: str
+    store: str
+    store_name: str
+    title: str
+    catalog_title: str
+    catalog_url: str
+    price: float | None = None
+    unit_price: float | None = None
+    unit: str = ""
+    valid_from: str = ""
+    valid_until: str = ""
+    category: str = "market"
+    synced_at: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def search_aktuel_catalog(
+    db: dict[str, Any],
+    query: str = "",
+    store: str = "",
+    category: str = "",
+    limit: int = 30,
+) -> list[dict[str, Any]]:
+    """Kayıtlı aktüel kataloglardan (db['aktuel_items'] ve db['catalogs']) arama yapar (#97).
+    Sahte/uydurma aktüel ürün üretmez; yalnızca gerçek kayıtlı öğeleri döndürür."""
+    from app.store_names import store_display_name
+
+    q = (query or "").replace("İ", "i").replace("I", "ı").lower().strip()
+    st_filter = (store or "").strip().lower()
+    cat_filter = (category or "").strip().lower()
+    cards: list[AktuelCatalogCard] = []
+
+    # 1. Yapılandırılmış aktuel_items kayıtları
+    for idx, row in enumerate(db.get("aktuel_items") or []):
+        if not isinstance(row, dict):
+            continue
+        st_slug = str(row.get("store") or "").strip().lower()
+        title = str(row.get("title") or "").strip()
+        if not title:
+            continue
+        cat = str(row.get("category") or "market").strip().lower()
+        if st_filter and st_slug != st_filter:
+            continue
+        if cat_filter and cat != cat_filter:
+            continue
+        if q and q not in title.replace("İ", "i").replace("I", "ı").lower() and q not in st_slug:
+            continue
+        cards.append(AktuelCatalogCard(
+            id=str(row.get("id") or f"akt-{idx}"),
+            store=st_slug,
+            store_name=store_display_name(st_slug),
+            title=title,
+            catalog_title=str(row.get("catalog_title") or ""),
+            catalog_url=str(row.get("catalog_url") or ""),
+            price=float(row["price"]) if row.get("price") else None,
+            unit_price=float(row["unit_price"]) if row.get("unit_price") else None,
+            unit=str(row.get("unit") or ""),
+            valid_from=str(row.get("valid_from") or ""),
+            valid_until=str(row.get("valid_until") or ""),
+            category=cat,
+            synced_at=str(row.get("synced_at") or ""),
+        ))
+
+    # 2. Çekilmiş katalog başlıkları (db['catalogs'])
+    for cat_entry in db.get("catalogs") or []:
+        if not isinstance(cat_entry, dict):
+            continue
+        st_slug = str(cat_entry.get("store") or "").strip().lower()
+        if st_filter and st_slug != st_filter:
+            continue
+        cat_name = str(cat_entry.get("category") or "market").strip().lower()
+        if cat_filter and cat_name != cat_filter:
+            continue
+        for item_idx, item_title in enumerate(cat_entry.get("items") or []):
+            t = str(item_title or "").strip()
+            if not t:
+                continue
+            if q and q not in t.replace("İ", "i").replace("I", "ı").lower() and q not in st_slug:
+                continue
+            cards.append(AktuelCatalogCard(
+                id=f"cat-{st_slug}-{item_idx}",
+                store=st_slug,
+                store_name=store_display_name(st_slug),
+                title=t,
+                catalog_title=str(cat_entry.get("title") or ""),
+                catalog_url=str(cat_entry.get("url") or ""),
+                category=cat_name,
+                synced_at=str(cat_entry.get("synced_at") or ""),
+            ))
+
+    return [c.to_dict() for c in cards[: max(1, min(int(limit), 100))]]
 
 import requests
 def BeautifulSoup(markup, features="html.parser", **kwargs):

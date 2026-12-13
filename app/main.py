@@ -8469,6 +8469,88 @@ def api_v1_affiliate_wrap(url: str, source: str = "") -> dict:
     return {"original_url": url.strip(), "wrapped_url": wrapped, "source": source}
 
 
+@app.get("/api/v1/receipts/personal-inflation")
+def api_v1_personal_inflation(
+    request: Request,
+    x_device_id: str | None = Header(default=None),
+) -> dict:
+    """Kullanıcının kendi fiş geçmişine göre kişisel enflasyon hesabı (#105)."""
+    from app.community_features import calculate_personal_inflation
+    owner_id = request_owner_id(request, x_device_id)
+    db = load_db()
+    user_receipts = [r for r in db.get("receipts", []) if r.get("owner_id") == owner_id]
+    return calculate_personal_inflation(user_receipts)
+
+
+class StoreRequestCreatePayload(BaseModel):
+    store_name: str = Field(..., min_length=2, max_length=80)
+    store_url: str = Field(default="", max_length=240)
+    category: str = Field(default="general", max_length=30)
+
+
+@app.get("/api/v1/store-requests")
+def api_v1_list_store_requests() -> dict:
+    """Kullanıcıların desteklenmesini istediği mağaza istek panosu (#106)."""
+    from app.community_features import list_store_requests
+    return {"requests": list_store_requests()}
+
+
+@app.post("/api/v1/store-requests")
+def api_v1_create_store_request(
+    payload: StoreRequestCreatePayload,
+    request: Request,
+    x_device_id: str | None = Header(default=None),
+) -> dict:
+    """Yeni mağaza öner veya mevcut öneriye oy ekle (#106)."""
+    from app.security import check_rate_limit_key
+    from app.community_features import create_store_request
+
+    client_ip = request.client.host if request.client else "unknown"
+    voter_id = request_owner_id(request, x_device_id) or f"ip:{client_ip}"
+    check_rate_limit_key(f"store_req:{voter_id}", limit=10, window_seconds=300)
+    try:
+        return create_store_request(payload.store_name, payload.store_url, payload.category, voter_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/store-requests/{req_id}/vote")
+def api_v1_vote_store_request(
+    req_id: str,
+    request: Request,
+    x_device_id: str | None = Header(default=None),
+) -> dict:
+    """Mağaza isteğini oyla (seçmen başına 1 oy, rate-limit'li — #106)."""
+    from app.security import check_rate_limit_key
+    from app.community_features import vote_store_request
+
+    client_ip = request.client.host if request.client else "unknown"
+    voter_id = request_owner_id(request, x_device_id) or f"ip:{client_ip}"
+    check_rate_limit_key(f"store_req_vote:{voter_id}", limit=30, window_seconds=60)
+    try:
+        return vote_store_request(req_id, voter_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/card-campaigns")
+def api_v1_card_campaigns(price: float | None = None, card_id: str = "none") -> dict:
+    """Kart puanı / nakit iadesi net fiyat paneli verisi (#92)."""
+    from app.shopping import CARD_CAMPAIGNS, calculate_card_net_price
+    out: dict = {"campaigns": list(CARD_CAMPAIGNS)}
+    if price is not None and price > 0:
+        out["calculation"] = calculate_card_net_price(price, card_id)
+    return out
+
+
+@app.get("/api/v1/aktuel/search")
+def api_v1_aktuel_search(q: str = "", store: str = "", category: str = "", limit: int = 30) -> dict:
+    """Aranabilir aktüel katalog kartları (#97)."""
+    from app.catalogs import search_aktuel_catalog
+    items = search_aktuel_catalog(load_db(), query=q, store=store, category=category, limit=limit)
+    return {"query": q, "count": len(items), "items": items}
+
+
 @app.get("/api/v1/locations/tr")
 def api_v1_locations_tr(q: str = "") -> dict:
     """Türkiye 81 il ve ilçeleri — aranabilir hafif veri seti (#56, uydurma mesafe yok)."""

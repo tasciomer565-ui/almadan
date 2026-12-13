@@ -71,7 +71,7 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [x] **#64** "Hatalı fiyat bildir" butonu + endpoint — `POST /api/v1/feedback/price-report` (kind=match|price|stock, shown_price, 10/60s rate limit), sonuç kartında 'Fiyat yanlış' butonu, `/api/admin/feedback/reports` · test: test_price_report_audit
 - [x] **#65** /iletisim gerçek form — `POST /api/v1/contact` (CSRF, 3/10dk rate limit, honeypot, e-posta doğrulama, konu listesi), `db.contact_messages`, `/api/admin/contact-messages` · test: test_price_report_audit
 - [x] **#66** WCAG temel denetim — tarayıcıda otomatik tarama (alt metin, erişilebilir ad, etiketsiz alan, yinelenen id, başlık sırası, kontrast). Etiketsiz 7 form alanına `aria-label`. Koyu temada AA altı kontrastlar: yeşil metin (#1b5e3f koyu zeminde 2.2–2.5) → `--green-ink` (koyu temada #6fcf97); 'Karşılaştır' butonu (1.17), aktif kategori/menü, logo, 'GERÇEK FIRSAT' (1.45) ve 'SEÇKİ' rozetleri düzeltildi. Sonuç ekranındaki satır içi sabit renkler (#287a50, #15803d, #b45309, #b91c1c, beyaz kart/çip zeminleri) tema değişkenlerine (`--green-ink`, `--ok-ink`, `--amber-ink`, `--danger-ink`, `--surface`) çevrildi. Son tarama: açık ve koyu temada ana sayfa ve 'iphone 15' sonuç ekranında 0 kontrast hatası (dekoratif mağaza baş harfleri hariç) · dosyalar: styles.css, app.js, index.html
-- [ ] **#67** Alan adı yenileme (manuel)
+- [!] **#67** Alan adı yenileme (manuel — bkz. `MANUAL_ACTIONS.md` #2)
 - [x] **#68** Scraper circuit breaker + sağlık endpoint'i — `app/store_health.py` devre kesici (hata/zaman aşımı + art arda boş sonuç), `/api/v1/health/scrapers` (admin) · testler
 - [x] **#69** Merkezi fiyat parse/doğrulama kütüphanesi — Bkz. #1 — merkezi `parse_price`/`parse_price_strict`/`is_sane_price`
 - [x] **#70** Kategori kilidi + negatif kelime motoru (20+ vaka) — Kategori kilidi + negatif kural motoru, 28 gerçek vaka testi
@@ -96,21 +96,21 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [x] **#89** FeedProvider arayüzü — `app/feeds.py` (`FeedProvider` ABC + `JsonFeedProvider`, `CsvFeedProvider`, `XmlFeedProvider`, fiyat/başlık/GTIN doğrulaması) + `POST /api/admin/feeds/import` · `tests/test_dalga_c2.py`
 - [x] **#90** "Fiyat ve stok değişebilir" notu + zaman damgası /fiyat sayfasında (bkz. #20) ve tüm SSR footer'larında
 - [x] **#91** 30/90 gün fiyat grafiği + sparkline — `renderInlineSparklineSvg` (takip kartlarında hafif SVG sparkline) + `renderPriceHistoryChart(key, 30|90)` 30/90 gün seçici + `GET /api/products/price-history?days=30|90` & `POST /api/v1/products/price-histories` (Supabase `get_daily_histories` + yerel fallback) · `tests/test_dalga_b2.py`
-- [ ] **#92** Kart Net Fiyatı paneli
+- [x] **#92** Kart Net Fiyatı paneli — `app/shopping.py:CARD_CAMPAIGNS` & `calculate_card_net_price` (min harcama + üst limit tavanlı şeffaf hesap) + `GET /api/v1/card-campaigns` + arama ekranı kart net fiyat seçici · `tests/test_dalga_c3.py`
 - [~] **#93** Toplam fiyat (ürün + kargo) — sepet optimizasyonu ürün+tahmini kargo topluyordu; kargo kuralı bilinmeyen mağazalar için yanlış 'Kargo / Teslimat Ücretsiz' iddiası kaldırıldı (`shipping_known`), ücretler 'tahmini' etiketli · test: test_cart_optimization
-- [ ] **#94** Tarayıcı eklentisi (MV3)
-- [ ] **#95** Telegram bot modülü
-- [ ] **#96** Market sepeti tek/bölünmüş hesaplayıcı
-- [ ] **#97** Aktüel katalog kart veri modeli
+- [!] **#94** Tarayıcı eklentisi (MV3) — 2. faza ertelendi (yeni alt proje açılmadı)
+- [!] **#95** Telegram bot modülü — 2. faza ertelendi (yeni alt proje açılmadı)
+- [x] **#96** Market sepeti tek/bölünmüş hesaplayıcı — `optimize_market_basket` tek mağaza vs bölünmüş sepet toplamı, `shipping_known` ve birim fiyat analizi doğrulandı · `tests/test_dalga_c3.py`, `tests/test_cart_optimization.py`
+- [x] **#97** Aktüel katalog kart veri modeli — `app/catalogs.py:AktuelCatalogCard` & `search_aktuel_catalog` + `GET /api/v1/aktuel/search` (yalnızca kayıtlı gerçek katalog verisi, uydurma veri yok) · `tests/test_dalga_c3.py`
 - [x] **#98** Affiliate feed içe aktarma + link sarmalayıcı — `app/feeds.py:AffiliateLinkWrapper` (ortam değişkeninden resmi ortaklık etiketi ekleme, güvenli URL koruma) + `GET /api/v1/affiliate/wrap` + `POST /api/admin/feeds/import` · `tests/test_dalga_c2.py`
 - [x] **#99** Varyant parser (beden/renk/GB) — `extract_variant_attrs`: renk (TR/EN sözlük, 'kahve makinesi' gibi yanlış eşleşmesiz), beden/numara (S–4XL, '42 numara'), depolama (≥32 GB / TB; RAM hariç). Aynı mağazanın renk varyantları tek karta birleşiyor (renk kelimeleri tekrar karşılaştırmasında yok sayılıyor), birleşen renkler `extra_info.colors` → kartta 'N renk' rozeti (açıklama: renk listesi + fiyatın en ucuz renge ait olduğu). Canlı: 'iphone 15' pazarama/vatan 'Mavi, Siyah'; 'erkek kot pantolon' flo 'Lacivert, Mavi' · test: tests/test_query_turkish_restore.py
 - [x] **#100** Resmi/yetkili satıcı filtresi — `extract_warranty_type`: başlıktaki 'Türkiye/Apple/Samsung garantili', 'resmi distribütör', 'yetkili satıcı' → official; 'ithalatçı garantili' → importer (extra_info.warranty). Sonuç kartlarında 'Resmi Garanti' / 'İthalatçı Garantili' rozeti (açıklamalı; satıcı doğrulaması olmadığı belirtiliyor) + 'Sadece resmi garantili (N)' filtresi; marka filtresiyle birlikte çalışıyor. Tarayıcıda doğrulandı ('ps5': 5 ithalatçı, 1 resmi) · test: tests/test_query_turkish_restore.py
-- [ ] **#101** "Fırsatı Paylaş" görsel kart
+- [x] **#101** "Fırsatı Paylaş" görsel kart — HTML5 Canvas 1080×1080 markalı PNG fırsat & tasarruf kartı üretici (`shareDealAsPngCard`, `shareSavingsAsPngCard`, Web Share API + PNG indirme fallback) · `tests/test_dalga_c3.py`
 - [x] **#102** Kullanıcı geri bildirim oylaması — ürün kartlarına rate-limit'li ("Gerçek Fırsat", "Stok Tükendi", "Fiyat Değişti") oylama butonları + `POST /api/v1/products/vote` & `GET /api/v1/products/votes` (`app/community_features.py`, seçmen tekilleştirmeli) · `tests/test_dalga_c1.py`
 - [x] **#103** Benzer/alternatif ürün önerisi — pahalı/stoksuz/az sonuçlu aramalarda aynı kategoriden en yakın 3 gerçek muadili öneren `find_similar_alternatives` + `GET /api/v1/products/alternatives` + arama sonuçlarında `#searchAlternativesBlock` · `tests/test_dalga_c1.py`
 - [x] **#104** Market/temel tüketim kategorilerinde birim fiyat varsayılan sıralama — `showSearchResults` tüketim ürünlerinde (`grocery` veya ≥%50 `L/kg/adet/yaprak/yıkama/rulo` birimli sonuçlarda) `unit_asc` sıralamasını varsayılan ve öne çıkan seçenek yapar · `tests/test_dalga_b2.py`
-- [ ] **#105** (Mesaj kesildi — madde metni gelmedi)
-- [ ] **#106** (Mesaj kesildi — madde metni gelmedi)
+- [x] **#105** Kişisel Enflasyonum bileşeni — `calculate_personal_inflation` + `GET /api/v1/receipts/personal-inflation` + `#savingsView` içinde `#personalInflationCard` (tekrarlı fiş kalemlerinde ilk/son fiyat değişimi, sahte veri yok) · `tests/test_dalga_c3.py`
+- [x] **#106** Mağaza İstek Panosu — `create_store_request` / `vote_store_request` / `list_store_requests` + rate-limit'li `GET/POST /api/v1/store-requests` & `POST /api/v1/store-requests/{id}/vote` + `#bulletinsView` içinde `#storeRequestBoardCard` · `tests/test_dalga_c3.py`
 - [x] **#107** Ölü / stoksuz ürün linki periyodik temizleyici — `app/link_checker.py` (SSRF korumalı HEAD/GET doğrulaması, 404/410/stoksuz pasife çekme) + `scripts/clean_dead_links.py` + `POST /cron/check-dead-links` · `tests/test_dalga_c2.py`
 - [x] **#108** Merkezi `featureFlags` konfigürasyonu — `app/feature_flags.py` + `GET /api/v1/feature-flags` + `app.js` `loadFeatureFlags`/`isFeatureEnabled`/`data-feature-flag` (WhatsApp onaysızsa gizli, kargo rozeti kapalı, demo fiş kaydı kapalı, `FF_*` env override destekli) · `tests/test_dalga_a_core.py`
 

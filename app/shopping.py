@@ -104,6 +104,52 @@ def get_shipping_fee(store: str, subtotal: float) -> float:
     return 0.0
 
 
+# ── #92: Kart Net Fiyatı Hesaplayıcı ──────────────────────────────────────────
+
+CARD_CAMPAIGNS: tuple[dict[str, Any], ...] = (
+    {"id": "none", "label": "Kart Seçimi Yok", "rate": 0.0, "cap": 0.0, "min_spend": 0.0},
+    {"id": "bonus", "label": "Bonus (%5 · maks 250 ₺)", "rate": 0.05, "cap": 250.0, "min_spend": 500.0},
+    {"id": "world", "label": "World (%5 · maks 300 ₺)", "rate": 0.05, "cap": 300.0, "min_spend": 750.0},
+    {"id": "maximum", "label": "Maximum (%4 · maks 250 ₺)", "rate": 0.04, "cap": 250.0, "min_spend": 500.0},
+    {"id": "axess", "label": "Axess (%5 · maks 200 ₺)", "rate": 0.05, "cap": 200.0, "min_spend": 500.0},
+    {"id": "papara", "label": "Cashback (%3 · maks 150 ₺)", "rate": 0.03, "cap": 150.0, "min_spend": 100.0},
+)
+
+
+def calculate_card_net_price(price: float, card_id: str) -> dict[str, Any]:
+    """Kart puanı / nakit iadesi düşülmüş tahmini net fiyatı hesaplar (#92)."""
+    gross = round(max(0.0, float(price or 0.0)), 2)
+    camp = next((c for c in CARD_CAMPAIGNS if c["id"] == (card_id or "none")), CARD_CAMPAIGNS[0])
+    min_spend = float(camp["min_spend"])
+    if camp["id"] == "none" or gross <= 0 or gross < min_spend:
+        return {
+            "card_id": camp["id"],
+            "card_label": camp["label"],
+            "gross_price": gross,
+            "discount_tl": 0.0,
+            "net_price": gross,
+            "min_spend": min_spend,
+            "min_spend_met": gross >= min_spend if min_spend > 0 else True,
+            "capped": False,
+            "note": "Tahmini kart puanı hesabıdır; kampanya katılım koşullarını bankandan teyit et.",
+        }
+    raw_disc = gross * float(camp["rate"])
+    cap = float(camp["cap"])
+    discount = round(min(raw_disc, cap) if cap > 0 else raw_disc, 2)
+    net = round(max(0.0, gross - discount), 2)
+    return {
+        "card_id": camp["id"],
+        "card_label": camp["label"],
+        "gross_price": gross,
+        "discount_tl": discount,
+        "net_price": net,
+        "min_spend": min_spend,
+        "min_spend_met": True,
+        "capped": cap > 0 and raw_disc > cap,
+        "note": "Tahmini kart puanı hesabıdır; kampanya katılım koşullarını bankandan teyit et.",
+    }
+
+
 def calculate_assignment_cost(assignment, normalized_items, allowed_stores):
     subtotals = {store: 0.0 for store in allowed_stores}
     for idx, item in enumerate(normalized_items):
