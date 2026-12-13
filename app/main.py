@@ -8263,6 +8263,111 @@ def api_v1_feature_flags() -> dict:
     return feature_flags_payload()
 
 
+class ProductVoteRequest(BaseModel):
+    product_key: str = Field(..., min_length=2, max_length=240)
+    vote_type: str = Field(..., pattern="^(real_deal|out_of_stock|price_changed)$")
+    title: str = Field(default="", max_length=200)
+    source: str = Field(default="", max_length=60)
+
+
+@app.post("/api/v1/products/vote")
+def api_v1_product_vote(
+    payload: ProductVoteRequest,
+    request: Request,
+    x_device_id: str | None = Header(default=None),
+) -> dict:
+    """Ürün kartı kullanıcı oylama endpoint'i (#102: Gerçek Fırsat / Stok Tükendi / Fiyat Değişti)."""
+    from app.security import check_rate_limit_key
+    from app.community_features import record_product_vote
+
+    client_ip = request.client.host if request.client else "unknown"
+    voter_id = request_owner_id(request, x_device_id) or f"ip:{client_ip}"
+    check_rate_limit_key(f"prod_vote:{voter_id}", limit=20, window_seconds=60)
+    return record_product_vote(
+        product_key=payload.product_key,
+        vote_type=payload.vote_type,
+        voter_id=voter_id,
+        title=payload.title,
+        source=payload.source,
+    )
+
+
+@app.get("/api/v1/products/votes")
+def api_v1_product_votes(product_key: str) -> dict:
+    """Ürün kartı topluluk oy dağılımı (#102)."""
+    from app.community_features import get_product_votes
+    return {"product_key": product_key, "counts": get_product_votes(product_key)}
+
+
+@app.get("/api/v1/products/alternatives")
+def api_v1_product_alternatives(
+    query: str,
+    category: str = "general",
+    max_price: float | None = None,
+    limit: int = 3,
+) -> dict:
+    """Pahalı/stoksuz/az sonuçlu aramalarda aynı kategoride en yakın 3 muadil ürün (#103)."""
+    from app.community_features import find_similar_alternatives
+    alts = find_similar_alternatives(
+        query=query,
+        current_products=[],
+        category=category,
+        max_price=max_price,
+        limit=max(1, min(limit, 6)),
+    )
+    return {"query": query, "category": category, "alternatives": alts}
+
+
+class BarcodeLabelOcrRequest(BaseModel):
+    image_base64: str = Field(..., min_length=20)
+
+
+@app.post("/api/v1/barcode/ocr-label")
+def api_v1_barcode_ocr_label(payload: BarcodeLabelOcrRequest, request: Request) -> dict:
+    """Barkod veritabanında ürün bulunamadığında etiket fotoğrafından OCR ile ürün adı okur (#75)."""
+    from app.security import check_rate_limit_key
+    from app.community_features import extract_label_product_query
+
+    client_ip = request.client.host if request.client else "unknown"
+    check_rate_limit_key(f"barcode_ocr:{client_ip}", limit=10, window_seconds=60)
+    img = payload.image_base64.strip()
+    if len(img) > 16_000_000:
+        raise HTTPException(status_code=413, detail="Etiket görseli 12 MB sınırını aşıyor.")
+
+    api_key = os.getenv("OCR_SPACE_API_KEY", "").strip()
+    if not api_key:
+        raise HTTPException(
+            status_code=503,
+            detail="Etiket OCR servisi yapılandırılmamış; ürün adını elle yazarak hemen arayabilirsin.",
+        )
+
+    img_data = img if img.startswith("data:image/") else f"data:image/jpeg;base64,{img}"
+    try:
+        r = requests.post(
+            "https://api.ocr.space/parse/image",
+            headers={"apikey": api_key},
+            data={"base64Image": img_data, "language": "tur", "isOverlayRequired": "false"},
+            timeout=15,
+        )
+        r.raise_for_status()
+        parsed_results = r.json().get("ParsedResults") or []
+        raw_text = "\n".join(
+            str(x.get("ParsedText") or "").strip() for x in parsed_results if str(x.get("ParsedText") or "").strip()
+        ).strip()
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Etiket fotoğrafı şu anda okunamadı.") from exc
+
+    extracted = extract_label_product_query(raw_text)
+    if not extracted:
+        raise HTTPException(status_code=422, detail="Etikette okunabilir ürün adı tespit edilemedi.")
+
+    return {
+        "extracted_query": extracted,
+        "raw_text": raw_text[:400],
+        "search_url": f"/ara?q={quote_plus(extracted)}",
+    }
+
+
 @app.get("/api/v1/locations/tr")
 def api_v1_locations_tr(q: str = "") -> dict:
     """Türkiye 81 il ve ilçeleri — aranabilir hafif veri seti (#56, uydurma mesafe yok)."""

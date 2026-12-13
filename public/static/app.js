@@ -3193,6 +3193,13 @@ function showSearchResults(response) {
                 <div style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap;">
                   ${badgesHtml}
                   ${wrongMatchHtml}
+                  ${isFeatureEnabled("price_voting") ? `
+                    <span class="vote-pill-group" style="display:inline-flex;gap:4px;align-items:center;margin-left:4px;">
+                      <button type="button" class="wrong-match-link" title="Gerçek fırsat olarak oyla" onclick="event.stopPropagation(); voteProductOffer(${index}, 'real_deal', this);">🔥 Gerçek Fırsat</button>
+                      <button type="button" class="wrong-match-link" title="Stok tükendi bildir" onclick="event.stopPropagation(); voteProductOffer(${index}, 'out_of_stock', this);">🚫 Stok Bitti</button>
+                      <button type="button" class="wrong-match-link" title="Fiyat değişti bildir" onclick="event.stopPropagation(); voteProductOffer(${index}, 'price_changed', this);">🔄 Fiyat Değişti</button>
+                    </span>
+                  ` : ""}
                 </div>
                 <div style="display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; align-items: center; margin-left: auto;">
                   ${!isOutOfStock && item.price > 0 ? `
@@ -3229,6 +3236,7 @@ function showSearchResults(response) {
           `;
         }).join("")}
       </div>
+      <div id="searchAlternativesBlock" class="hidden" style="margin:12px 0;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);"></div>
       ${buildSmartDiscoveryExtensionHtml(originalQuery, response.category || "general")}
       <div class="dialog-actions" style="margin-top: 0;">
         <button class="secondary-button" type="button" onclick="closeDialog()" style="width: 100%;">Vazgeç</button>
@@ -3244,6 +3252,57 @@ function showSearchResults(response) {
     selectCardCampaign(window._almadanSelectedCard);
   }
   document.getElementById("searchSuggestDropdown")?.classList.add("hidden");
+  // #103: Az sonuçlu, stoksuz veya pahalı aramalarda aynı kategoride en yakın 3 muadil ürünü getir
+  if (isFeatureEnabled("product_alternatives") && (products.length < 4 || products.every(p => p.extra_info?.out_of_stock) || response.market_analysis?.verdict === "ALMA")) {
+    loadSearchAlternatives(originalQuery, response.category || "general", cheapestPrice || null);
+  }
+}
+
+window.voteProductOffer = async function(index, voteType, btnEl) {
+  const item = (state.searchResults || [])[index];
+  if (!item) return;
+  const pkey = `${item.source || "store"}::${item.title || ""}`;
+  if (btnEl) btnEl.disabled = true;
+  try {
+    const res = await api("/api/v1/products/vote", {
+      method: "POST",
+      body: JSON.stringify({ product_key: pkey, vote_type: voteType, title: item.title || "", source: item.source || "" }),
+      timeoutMs: 10000,
+    });
+    const cnt = res?.counts?.[voteType] || 1;
+    if (btnEl) {
+      const base = btnEl.textContent.replace(/\s*\(\d+\)$/, "");
+      btnEl.textContent = `${base} (${cnt})`;
+    }
+    showToast(res.duplicate ? "Bu ürün için oyun zaten kayıtlı." : "Geri bildirimin kaydedildi, teşekkürler!");
+  } catch (e) {
+    showToast(e.message || "Oylama kaydedilemedi.");
+  } finally {
+    if (btnEl) btnEl.disabled = false;
+  }
+};
+
+async function loadSearchAlternatives(query, category, maxPrice) {
+  const box = document.getElementById("searchAlternativesBlock");
+  if (!box || !query) return;
+  try {
+    let url = `/api/v1/products/alternatives?query=${encodeURIComponent(query)}&category=${encodeURIComponent(category || "general")}&limit=3`;
+    if (maxPrice && maxPrice > 0) url += `&max_price=${encodeURIComponent(maxPrice)}`;
+    const res = await api(url, { timeoutMs: 8000 });
+    const alts = res.alternatives || [];
+    if (!alts.length) return;
+    box.classList.remove("hidden");
+    box.innerHTML = `
+      <div style="font-size:12px;font-weight:800;color:var(--green-ink);margin-bottom:8px;">BENZER ALTERNATİFLER (${alts.length})</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;">
+        ${alts.map(a => `
+          <a href="${escapeHtml(a.url || "#")}" target="_blank" rel="sponsored nofollow noopener noreferrer" style="display:block;padding:10px;border:1px solid var(--border);border-radius:8px;text-decoration:none;color:var(--ink);">
+            <div style="font-size:12px;font-weight:700;line-height:1.35;margin-bottom:4px;">${escapeHtml((a.title || "").slice(0, 72))}</div>
+            <div style="font-size:13px;font-weight:800;color:var(--green-ink);">${currency.format(Number(a.price || 0))} · <span style="font-weight:600;color:var(--ink-2);">${escapeHtml(storeDisplayName(a.source || ""))}</span></div>
+          </a>
+        `).join("")}
+      </div>`;
+  } catch {}
 }
 
 window.addSearchResultToCart = function(index, btnEl) {
@@ -7827,7 +7886,14 @@ function showBarcodeTeachDialog(barcode, prefillTitle) {
       <p style="margin:0 0 14px; font-size:12px; color:var(--ink-light);">Barkod: <code>${escapeHtml(barcode)}</code></p>
       <div class="page-guide" style="margin-bottom:14px;">
         <i data-lucide="info"></i>
-        <span style="font-size:12px;">Etikette yazan ürün adını yaz — fiyatları hemen karşılaştıralım. Bu barkod bir dahakine herkes için otomatik tanınacak.</span>
+        <span style="font-size:12px;">Etikette yazan ürün adını yaz veya ürün etiketinin fotoğrafını çekip OCR ile okut — fiyatları hemen karşılaştıralım.</span>
+      </div>
+      <div style="margin-bottom:12px;" data-feature-flag="ocr_barcode_fallback">
+        <label for="barcodeLabelOcrInput" class="secondary-button" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%;cursor:pointer;font-size:12.5px;padding:8px 12px;">
+          <i data-lucide="camera" style="width:14px;height:14px;"></i> Etiket Fotoğrafından Ürün Adı Oku (OCR)
+        </label>
+        <input id="barcodeLabelOcrInput" type="file" accept="image/*" capture="environment" style="display:none" onchange="runBarcodeLabelOcrFallback(event)">
+        <p id="barcodeLabelOcrStatus" style="font-size:11.5px;color:var(--ink-2);margin:6px 0 0;"></p>
       </div>
       <label style="font-size:12px; font-weight:700; color:var(--ink-light); display:block; margin-bottom:4px;">ÜRÜN ADI *</label>
       <input id="teachBarcodeTitle" class="form-input" value="${escapeHtml(prefillTitle || "")}" placeholder="örn: Ülker Çikolatalı Gofret 36 g" style="width:100%; margin-bottom:10px;">
@@ -7842,6 +7908,33 @@ function showBarcodeTeachDialog(barcode, prefillTitle) {
   lucide.createIcons();
   setTimeout(() => document.getElementById("teachBarcodeTitle")?.focus(), 100);
 }
+
+window.runBarcodeLabelOcrFallback = async function(event) {
+  const file = event.target?.files?.[0];
+  if (!file) return;
+  const st = document.getElementById("barcodeLabelOcrStatus");
+  if (st) st.textContent = "Etiket fotoğrafı okunuyor…";
+  try {
+    const base64 = await compressReceiptImage(file);
+    const res = await api("/api/v1/barcode/ocr-label", {
+      method: "POST",
+      body: JSON.stringify({ image_base64: base64 }),
+      timeoutMs: 20000,
+    });
+    const q = (res.extracted_query || "").trim();
+    if (!q) {
+      if (st) st.textContent = "Etikette ürün adı okunamadı; aşağıya elle yazabilirsin.";
+      return;
+    }
+    const titleEl = document.getElementById("teachBarcodeTitle");
+    if (titleEl) titleEl.value = q;
+    if (st) st.textContent = `Okunan ürün: "${q}" — kontrol edip Fiyatları Karşılaştır'a bas.`;
+  } catch (err) {
+    if (st) st.textContent = err.message || "Etiket okunamadı; ürün adını aşağıya yazabilirsin.";
+  } finally {
+    if (event.target) event.target.value = "";
+  }
+};
 
 async function submitBarcodeTeach(barcode) {
   const title = document.getElementById("teachBarcodeTitle")?.value.trim();
