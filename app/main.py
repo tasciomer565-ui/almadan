@@ -9003,6 +9003,51 @@ def _seo_price_slug_map() -> dict[str, str]:
     return mapping
 
 
+def _price_page_toolbar_html(products: list[dict]) -> str:
+    """/fiyat sayfası sıralama + mağaza filtresi (audit #62). Yalnız istemci
+    tarafı: URL parametresi üretmez (yinelenen/ince içerik URL'si yok), JS
+    kapalıyken araç çubuğu gizli kalır ve liste sunucu sırasıyla görünür."""
+    import html as _h
+    stores = sorted({_format_store_name(p.get("source", "")) for p in products if p.get("source")})
+    if len(products) < 3:
+        return ""
+    store_opts = "".join(f'<option value="{_h.escape(st)}">{_h.escape(st)}</option>' for st in stores)
+    store_select = (
+        f'<label style="display:flex;align-items:center;gap:6px;">Mağaza'
+        f'<select id="priceStoreFilter" style="padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--surface,#fff);color:var(--ink);">'
+        f'<option value="">Tümü ({len(products)})</option>{store_opts}</select></label>'
+    ) if len(stores) >= 2 else ""
+    return f'''<div id="priceToolbar" style="display:none;flex-wrap:wrap;gap:12px;align-items:center;margin:0 0 14px;font-size:14px;color:var(--ink-2);">
+        <label style="display:flex;align-items:center;gap:6px;">Sırala
+          <select id="priceSort" style="padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--surface,#fff);color:var(--ink);">
+            <option value="relevance">Önerilen</option>
+            <option value="asc">Fiyat: düşükten yükseğe</option>
+            <option value="desc">Fiyat: yüksekten düşüğe</option>
+          </select>
+        </label>
+        {store_select}
+      </div>
+      <script>document.addEventListener('DOMContentLoaded',function(){{
+        var bar=document.getElementById('priceToolbar'),grid=document.getElementById('priceGrid');
+        if(!bar||!grid)return; bar.style.display='flex';
+        var sortSel=document.getElementById('priceSort'),storeSel=document.getElementById('priceStoreFilter'),
+            empty=document.getElementById('priceGridEmpty');
+        function apply(){{
+          var cards=[].slice.call(grid.querySelectorAll('.bp-feature[data-price]'));
+          var mode=sortSel.value, store=storeSel?storeSel.value:'';
+          cards.sort(function(a,b){{
+            if(mode==='asc')return parseFloat(a.dataset.price)-parseFloat(b.dataset.price);
+            if(mode==='desc')return parseFloat(b.dataset.price)-parseFloat(a.dataset.price);
+            return a.dataset.order-b.dataset.order;
+          }});
+          var shown=0;
+          cards.forEach(function(c){{grid.appendChild(c);var ok=!store||c.dataset.store===store;c.style.display=ok?'':'none';if(ok)shown++;}});
+          if(empty)empty.style.display=shown>0?'none':'block';
+        }}
+        sortSel.addEventListener('change',apply); if(storeSel)storeSel.addEventListener('change',apply);
+      }});</script>'''
+
+
 def _render_price_history_svg(history: list[dict]) -> str:
     """Girissiz/JS'siz de calisan basit bir SVG fiyat gecmisi cizgisi uretir.
 
@@ -9820,7 +9865,7 @@ def price_landing_page(slug: str):
         hist_key = f"{p.get('source')}::{p.get('title')}"
         history_svg = _render_price_history_svg(_hist_map.get(hist_key, []))
         rows.append(
-            f'<div class="bp-feature"><h3>{p_title}</h3>'
+            f'<div class="bp-feature" data-price="{float(price):.2f}" data-store="{source}" data-order="{len(rows)}"><h3>{p_title}</h3>'
             f'<p>{_tr_price(price)} ₺ — {source}</p>'
             f'{history_svg}'
             f'<a href="{url}" rel="nofollow noopener noreferrer" target="_blank">Ürüne Git</a></div>'
@@ -10099,9 +10144,11 @@ def price_landing_page(slug: str):
 
     <main class="bp-main">
       <h2><i data-lucide="tag"></i> Güncel Fiyatlar</h2>
-      <div class="bp-feature-grid">
+      {_price_page_toolbar_html(products[:15])}
+      <div class="bp-feature-grid" id="priceGrid">
         {products_html}
       </div>
+      <p id="priceGridEmpty" style="display:none; color: var(--ink-2);">Bu mağazada sonuç yok.</p>
       {editorial_html}
       {cluster_html}
       {related_terms_html}

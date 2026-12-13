@@ -41,3 +41,15 @@ def test_history_svg_caption_uses_tr_format_and_day_span():
     assert "son 30 gün" in html
     assert "990,00 ₺" in html and "1.234,50 ₺" in html
     assert _render_price_history_svg([{"date": "2026-11-01", "price": 10.0}]) == ""
+
+
+def test_price_page_toolbar_client_side_only():
+    from app.main import _price_page_toolbar_html
+    products = [{"title": f"Ürün {i}", "price": 100 + i, "source": src}
+                for i, src in enumerate(["n11", "amazon", "n11"])]
+    html = _price_page_toolbar_html(products)
+    assert 'id="priceSort"' in html and 'id="priceStoreFilter"' in html
+    assert "display:none" in html          # JS kapalıyken gizli
+    assert "DOMContentLoaded" in html      # grid'den önce yerleşse de çalışır
+    assert "href=" not in html             # yeni URL/parametre üretmez
+    assert _price_page_toolbar_html(products[:2]) == ""
