@@ -8192,6 +8192,218 @@ def api_v1_feature_flags() -> dict:
     return feature_flags_payload()
 
 
+@app.get("/api/v1/locations/tr")
+def api_v1_locations_tr(q: str = "") -> dict:
+    """Türkiye 81 il ve ilçeleri — aranabilir hafif veri seti (#56, uydurma mesafe yok)."""
+    from app.locations import search_tr_locations
+    provinces = search_tr_locations(q)
+    return {
+        "count": len(provinces),
+        "provinces": provinces,
+        "note": "Bölge tercihi yalnızca yerel katalog ve market tercihi içindir; şube mesafesi hesaplanmaz.",
+    }
+
+
+def _unsubscribe_secret() -> bytes:
+    from app.security import _CSRF_SECRET
+    return str(_CSRF_SECRET).encode("utf-8")
+
+
+def make_unsubscribe_token(email: str, scope: str = "all") -> str:
+    """Tek tıkla abonelikten çıkma için imzalı HMAC belirteci (#86)."""
+    import base64
+    import hmac as _hmac
+    import hashlib as _hashlib
+    clean = (email or "").strip().lower()
+    payload = f"{clean}|{scope}".encode("utf-8")
+    sig = _hmac.new(_unsubscribe_secret(), payload, _hashlib.sha256).hexdigest()[:24]
+    raw = f"{clean}|{scope}|{sig}".encode("utf-8")
+    return base64.urlsafe_b64encode(raw).decode("ascii")
+
+
+def verify_unsubscribe_token(token: str) -> tuple[str, str] | None:
+    import base64
+    import hmac as _hmac
+    import hashlib as _hashlib
+    try:
+        raw = base64.urlsafe_b64decode(token.encode("ascii")).decode("utf-8")
+        email, scope, sig = raw.rsplit("|", 2)
+        expected = _hmac.new(_unsubscribe_secret(), f"{email}|{scope}".encode("utf-8"), _hashlib.sha256).hexdigest()[:24]
+        if not _hmac.compare_digest(sig, expected):
+            return None
+        return email, scope
+    except Exception:
+        return None
+
+
+class NewsletterSubscribeRequest(BaseModel):
+    email: str = Field(..., min_length=5, max_length=200)
+    consent: bool = Field(default=False)
+    stores: list[str] = Field(default_factory=list)
+
+
+class UnsubscribeRequest(BaseModel):
+    token: str | None = Field(default=None, max_length=400)
+    email: str | None = Field(default=None, max_length=200)
+    scope: str = Field(default="all", max_length=40)
+
+
+def _record_unsubscribe(email: str, scope: str = "all") -> dict:
+    clean = (email or "").strip().lower()
+    db = load_db()
+    unsub = db.setdefault("unsubscribed_contacts", {})
+    unsub[clean] = {"email": clean, "scope": scope, "unsubscribed_at": utc_now()}
+    subs = db.setdefault("newsletter_subscribers", {})
+    if clean in subs:
+        subs[clean]["active"] = False
+        subs[clean]["unsubscribed_at"] = utc_now()
+    save_db(db)
+    if supabase_enabled():
+        try:
+            requests.delete(
+                f"{supabase_base_url()}/rest/v1/followed_stores",
+                headers=supabase_headers(),
+                params={"email": f"eq.{clean}"},
+                timeout=8,
+            )
+        except Exception:
+            pass
+    return {"status": "unsubscribed", "email": clean, "scope": scope}
+
+
+@app.post("/api/v1/newsletter/subscribe")
+def api_newsletter_subscribe(payload: NewsletterSubscribeRequest, request: Request) -> dict:
+    """Açık rıza kutucuğu zorunlu e-posta bülteni kaydı (#86)."""
+    from app.security import check_rate_limit_key
+    client_ip = request.client.host if request.client else "unknown"
+    check_rate_limit_key(f"newsletter_sub:{client_ip}", limit=10, window_seconds=300)
+    if not payload.consent:
+        raise HTTPException(
+            status_code=400,
+            detail="Kampanya ve fiyat bildirimleri için açık rıza kutucuğunu işaretlemelisin.",
+        )
+    email = payload.email.strip().lower()
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[a-zA-Z]{2,}", email):
+        raise HTTPException(status_code=400, detail="Geçerli bir e-posta adresi gir.")
+
+    db = load_db()
+    db.setdefault("unsubscribed_contacts", {}).pop(email, None)
+    subs = db.setdefault("newsletter_subscribers", {})
+    subs[email] = {
+        "email": email,
+        "consent": True,
+        "consent_at": utc_now(),
+        "stores": [s[:40] for s in payload.stores[:30]],
+        "active": True,
+    }
+    save_db(db)
+    token = make_unsubscribe_token(email)
+    return {
+        "status": "subscribed",
+        "email": email,
+        "consent_at": subs[email]["consent_at"],
+        "unsubscribe_url": f"/abonelikten-cik?token={token}",
+    }
+
+
+@app.post("/api/v1/unsubscribe")
+def api_v1_unsubscribe(payload: UnsubscribeRequest, request: Request) -> dict:
+    """Tek tıkla bülten/bildirim aboneliğinden çıkış (#86)."""
+    from app.security import check_rate_limit_key
+    client_ip = request.client.host if request.client else "unknown"
+    check_rate_limit_key(f"unsub:{client_ip}", limit=20, window_seconds=300)
+    if payload.token:
+        verified = verify_unsubscribe_token(payload.token.strip())
+        if not verified:
+            raise HTTPException(status_code=400, detail="Geçersiz veya süresi bozulmuş abonelik iptal bağlantısı.")
+        email, scope = verified
+        return _record_unsubscribe(email, scope)
+    email = (payload.email or "").strip().lower()
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[a-zA-Z]{2,}", email):
+        raise HTTPException(status_code=400, detail="Geçerli bir e-posta adresi veya abonelik bağlantısı gerekli.")
+    return _record_unsubscribe(email, payload.scope or "all")
+
+
+@app.get("/abonelikten-cik", response_class=HTMLResponse)
+def unsubscribe_page(token: str = ""):
+    """Tek tıkla abonelikten çıkma sayfası (#86)."""
+    import html as _html
+    msg_html = ""
+    if token:
+        verified = verify_unsubscribe_token(token.strip())
+        if verified:
+            email, scope = verified
+            _record_unsubscribe(email, scope)
+            msg_html = (
+                f'<div class="bp-card" style="border-left:4px solid #287a50;">'
+                f'<h3>Abonelikten çıkıldı</h3>'
+                f'<p><strong>{_html.escape(email)}</strong> adresi bülten ve kampanya bildirimlerinden tek tıkla çıkarıldı. Artık tanıtım e-postası almayacaksın.</p>'
+                f'</div>'
+            )
+        else:
+            msg_html = (
+                '<div class="bp-card" style="border-left:4px solid #b91c1c;">'
+                '<h3>Bağlantı doğrulanamadı</h3>'
+                '<p>İptal bağlantısı geçersiz görünüyor. Aşağıya e-posta adresini yazarak hemen çıkabilirsin.</p>'
+                '</div>'
+            )
+
+    page = f"""<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, follow">
+    <title>Abonelikten Çık — Almadan</title>
+    <link rel="stylesheet" href="/static/brand-pages.css?v=4">
+  </head>
+  <body>
+    {_SITE_HEADER_HTML}
+    <section class="bp-hero">
+      <div class="bp-hero-inner">
+        <p class="bp-eyebrow">BİLDİRİM TERCİHLERİ</p>
+        <h1>E-posta Aboneliğinden Çık</h1>
+        <p class="bp-hero-copy">Almadan kampanya ve fiyat düşüşü e-postalarını tek tıkla durdurabilirsin.</p>
+      </div>
+    </section>
+    <main class="bp-main">
+      {msg_html}
+      <form id="unsubForm" class="bp-card" style="display:flex;flex-direction:column;gap:12px;max-width:480px;">
+        <label for="unsubEmail" style="font-weight:700;font-size:13px;">E-posta adresin</label>
+        <input id="unsubEmail" name="email" type="email" required placeholder="ornek@eposta.com" style="padding:10px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;">
+        <button type="submit" class="bp-cta" style="border:none;cursor:pointer;justify-content:center;">Abonelikten Çık</button>
+        <p id="unsubStatus" role="status" aria-live="polite" style="font-size:13px;margin:0;"></p>
+      </form>
+    </main>
+    {_site_footer_html()}
+    <script>
+      (function () {{
+        const form = document.getElementById("unsubForm");
+        const st = document.getElementById("unsubStatus");
+        const ck = (n) => (document.cookie.split("; ").find((c) => c.startsWith(n + "=")) || "").split("=")[1] || "";
+        if (!form) return;
+        form.addEventListener("submit", async (e) => {{
+          e.preventDefault();
+          const email = document.getElementById("unsubEmail").value.trim();
+          st.textContent = "İşleniyor…";
+          try {{
+            const r = await fetch("/api/v1/unsubscribe", {{
+              method: "POST",
+              headers: {{ "Content-Type": "application/json", "X-CSRF-Token": decodeURIComponent(ck("csrf_token")) }},
+              credentials: "same-origin",
+              body: JSON.stringify({{ email }}),
+            }});
+            const j = await r.json().catch(() => ({{}}));
+            st.textContent = r.ok ? "Abonelikten başarıyla çıkıldı." : (j.detail || "İşlem tamamlanamadı.");
+          }} catch {{ st.textContent = "Bağlantı hatası. Tekrar dene."; }}
+        }});
+      }})();
+    </script>
+  </body>
+</html>"""
+    return HTMLResponse(page)
+
+
 def _category_popular_terms_html(category: str, display_name: str) -> str:
     """Kategoriye özgü, indexlenebilir /fiyat sayfalarına link bloğu (#36).
 
@@ -10798,9 +11010,12 @@ def _notify_store_followers(
     except Exception:
         return 0
 
+    local_unsub = load_db().get("unsubscribed_contacts", {})
     for follower in followers:
         uid = follower.get("user_id")
-        email = follower.get("email") or ""
+        email = (follower.get("email") or "").strip()
+        if email and email.lower() in local_unsub:
+            email = ""
 
         if uid:
             try:
@@ -10833,16 +11048,19 @@ def _notify_store_followers(
                         f'background:#287a50;color:#fff;border-radius:8px;text-decoration:none;font-weight:700;">'
                         f'İncele →</a>' if catalog_url else ""
                     )
+                    unsub_url = f"{APP_URL}/abonelikten-cik?token={make_unsubscribe_token(email)}"
                     html = f"""<div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px;">
   <h2 style="color:#287a50;margin:0 0 8px;">🏪 {store_name} — {title}</h2>
   <p style="color:#444;margin:0 0 4px;">{body}</p>
   {catalog_btn}
   <hr style="margin:24px 0;border:none;border-top:1px solid #eee;">
-  <p style="font-size:11px;color:#888;">Bu bildirim, <a href="https://www.almadan.app">Almadan</a>'dan {store_name} mağazasını takip ettiğin için gönderildi.</p>
+  <p style="font-size:11px;color:#888;">Bu bildirim, <a href="https://www.almadan.app">Almadan</a>'dan {store_name} mağazasını takip ettiğin için gönderildi. <a href="{unsub_url}">Tek tıkla abonelikten çık</a>.</p>
 </div>"""
                     msg = MIMEMultipart("alternative")
                     msg["Subject"] = f"[Almadan] {store_name} — {title}"
                     msg["From"] = f"Almadan <{from_addr}>"
+                    msg["List-Unsubscribe"] = f"<{unsub_url}>"
+                    msg["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
                     msg["To"] = email
                     msg.attach(MIMEText(body, "plain", "utf-8"))
                     msg.attach(MIMEText(html, "html", "utf-8"))

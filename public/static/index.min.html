@@ -667,8 +667,27 @@
         <p style="font-size:13px;color:var(--ink-2);margin-bottom:16px;">
           Takip ettiğin mağazalar kampanya başlattığında seni haberdar edelim.
         </p>
+        <form id="newsletterSubscribeForm" class="newsletter-consent-card" onsubmit="submitNewsletterSubscription(event)">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <strong style="font-size:14px;color:var(--ink);">E-posta ile Kampanya Özeti Al</strong>
+            <a href="/abonelikten-cik" style="font-size:12px;color:var(--green-ink);font-weight:600;">Abonelikten çık</a>
+          </div>
+          <div class="newsletter-consent-row">
+            <input id="newsletterEmailInput" type="email" required aria-label="Bülten e-posta adresi" placeholder="ornek@eposta.com">
+            <button type="submit" class="primary-button" style="min-height:40px;padding:0 16px;width:auto;">Abone Ol</button>
+          </div>
+          <label class="consent-checkbox-label">
+            <input id="newsletterConsentCheck" type="checkbox" required>
+            <span>Kampanya ve fiyat düşüşü e-postalarının gönderilmesine açık rıza veriyorum. <a href="/gizlilik" style="color:var(--green-ink);">Gizlilik Politikası</a> kapsamında dilediğim zaman tek tıkla çıkabilirim.</span>
+          </label>
+          <p id="newsletterSubscribeStatus" role="status" aria-live="polite" style="font-size:12px;margin:8px 0 0;color:var(--ink-2);"></p>
+        </form>
         <div id="storeList">
-          <div class="loading-row"><span class="spinner"></span><span>Mağazalar yükleniyor…</span></div>
+          <div class="skeleton-grid" aria-busy="true">
+            <div class="skeleton-card"><div class="skeleton-title"></div><div class="skeleton-price"></div></div>
+            <div class="skeleton-card"><div class="skeleton-title"></div><div class="skeleton-price"></div></div>
+            <div class="skeleton-card"><div class="skeleton-title"></div><div class="skeleton-price"></div></div>
+          </div>
         </div>
       </section>
 
@@ -694,6 +713,23 @@
 
         <div id="sharedListStatusContainer"></div>
 
+        <div id="trLocationPickerCard" class="tr-location-card" data-feature-flag="location_selector">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <strong style="font-size:13.5px;color:var(--ink);">Bölge Tercihi (81 İl / İlçe)</strong>
+            <span id="trLocationSummary" style="font-size:12px;color:var(--green-ink);font-weight:700;">Seçilmedi</span>
+          </div>
+          <div class="tr-location-grid">
+            <input id="trLocationSearch" type="search" aria-label="İl veya ilçe ara" placeholder="İl veya ilçe ara… (örn: Kadıköy, İzmir)">
+            <select id="trProvinceSelect" aria-label="İl seçimi">
+              <option value="">İl seç (81 il)</option>
+            </select>
+            <select id="trDistrictSelect" aria-label="İlçe seçimi" disabled>
+              <option value="">İlçe seç</option>
+            </select>
+          </div>
+          <p style="font-size:11.5px;color:var(--ink-2);margin:8px 0 0;">Bölge tercihi yalnızca yerel katalog ve market tercihi içindir; şube mesafesi hesaplanmaz.</p>
+        </div>
+
         <div class="cart-split-layout">
           <!-- Sol Kısım: Ürün Ekleme, Barkod ve Fiş OCR ve Ürün Listesi -->
           <div class="cart-panel-left">
@@ -712,26 +748,7 @@
                 </button>
               </div>
               <div id="barcodeOcrInputArea" class="hidden">
-                <div id="barcodeScannerArea" class="hidden">
-                  <div class="barcode-camera-shell">
-                    <div id="html5QrCodeReader" class="barcode-camera-view"></div>
-                    <div class="barcode-viewfinder" aria-hidden="true"></div>
-                  </div>
-                  <div class="barcode-scan-footer">
-                    <span id="barcodeScanStatus" class="barcode-scan-status">Kamera hazırlanıyor…</span>
-                    <button type="button" class="secondary-button" id="stopBarcodeScanBtn">Durdur</button>
-                  </div>
-                  <label class="scanner-upload">
-                    <i data-lucide="camera"></i>
-                    <span>Kamera veya barkod fotoğrafı seç</span>
-                    <input id="barcodeImageInput" type="file" accept="image/*" capture="environment">
-                  </label>
-                  <div id="barcodeFallbackArea">
-                    <p class="scanner-divider"><span>Kamera çalışmıyor mu? Barkod numarasını yaz</span></p>
-                    <input id="barcodeSelector" aria-label="Barkod numarası" class="form-select" type="text" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="8, 12 veya 13 haneli barkod">
-                    <button class="primary-button" id="runBarcodeScanBtn">Barkodu Sorgula</button>
-                  </div>
-                </div>
+                <!-- #51: Barkod tarayıcı ana sayfa bileşeni (#mainBarcodeScanArea) ile tek bileşende birleştirildi -->
                 <div id="receiptOcrUploadArea" class="hidden">
                   <p class="ocr-info">Fiş fotoğrafını seç. Ürünleri kontrol edip harcama geçmişine kaydet.</p>
                   <div class="receipt-tip-box">

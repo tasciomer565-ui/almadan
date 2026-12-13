@@ -890,15 +890,16 @@ function bindEvents() {
   });
   document.getElementById("clearCartBtn").addEventListener("click", clearCart);
   document.getElementById("shareListBtn").addEventListener("click", shareCartList);
-  document.getElementById("simulateBarcodeBtn").addEventListener("click", () => toggleScannerArea("barcode"));
-  document.getElementById("simulateOcrBtn").addEventListener("click", () => toggleScannerArea("ocr"));
-  document.getElementById("runBarcodeScanBtn").addEventListener("click", runBarcodeScan);
+  document.getElementById("simulateBarcodeBtn")?.addEventListener("click", () => toggleScannerArea("barcode"));
+  document.getElementById("simulateOcrBtn")?.addEventListener("click", () => toggleScannerArea("ocr"));
+  document.getElementById("runBarcodeScanBtn")?.addEventListener("click", runBarcodeScan);
   document.getElementById("barcodeSelector")?.addEventListener("keydown", (e) => {
     if (e.key === "Enter") { e.preventDefault(); runBarcodeScan(); }
   });
   document.getElementById("stopBarcodeScanBtn")?.addEventListener("click", stopLiveBarcodeScanner);
-  document.getElementById("runOcrScanBtn").addEventListener("click", runOcrScan);
-  document.getElementById("barcodeImageInput").addEventListener("change", scanBarcodeImage);
+  document.getElementById("runOcrScanBtn")?.addEventListener("click", runOcrScan);
+  document.getElementById("barcodeImageInput")?.addEventListener("change", scanBarcodeImage);
+  initTrLocationPicker();
   document.getElementById("receiptImageInput").addEventListener("change", previewReceiptFile);
   document.getElementById("receiptGalleryInput")?.addEventListener("change", previewReceiptFile);
   document.getElementById("receiptMonthFilter")?.addEventListener("change", (event) => {
@@ -1748,14 +1749,32 @@ function imageFallback(element, icon = "package-search") {
   lucide.createIcons();
 }
 
+/* ── Ortak Skeleton Loader & Asenkron Hata/Tekrar Dene (audit #54) ────────── */
+function renderSkeletonCards(container, count = 4) {
+  if (!container) return;
+  const items = Array.from({ length: count }, () =>
+    `<div class="skeleton-card" aria-hidden="true"><div class="skeleton-title"></div><div class="skeleton-price"></div><div class="skeleton-row" style="height:12px;margin-top:8px;"></div></div>`
+  ).join("");
+  container.innerHTML = `<div class="skeleton-grid" aria-busy="true">${items}</div>`;
+}
+
+function renderAsyncErrorBox(container, message, retryFnExpr) {
+  if (!container) return;
+  container.innerHTML = `
+    <div class="async-error-box" role="alert">
+      <p>${escapeHtml(message || "Veriler şu anda yüklenemedi.")}</p>
+      <button type="button" class="secondary-button" onclick="${retryFnExpr}">Tekrar Dene</button>
+    </div>`;
+}
+
 async function loadProducts(signal = null) {
   const grid = document.getElementById("dealGrid");
   if (grid) {
-    grid.innerHTML = `<div class="loading-state"><span class="spinner"></span>Fırsatlar hazırlanıyor</div>`;
+    renderSkeletonCards(grid, 4);
   }
 
   try {
-    state.products = await api("/api/opportunities", { signal: null });
+    state.products = await api("/api/opportunities", { signal: null, timeoutMs: 15000 });
     try {
       localStorage.setItem("almadan_products_cache", JSON.stringify(state.products));
     } catch (e) { /* depolama dolu olabilir, sessiz geç */ }
@@ -1763,6 +1782,9 @@ async function loadProducts(signal = null) {
   } catch (error) {
     console.error("loadProducts hatası:", error);
     if (!navigator.onLine && renderOfflineCachedProducts()) return;
+    if (grid) {
+      renderAsyncErrorBox(grid, "Takip edilen ürünler yüklenemedi veya zaman aşımına uğradı.", "loadProducts()");
+    }
     renderFallbackOpportunities();
   }
 }
@@ -2116,16 +2138,21 @@ async function loadReceipts(month = "", signal = null) {
     monthFilter.value = new Date().toISOString().slice(0, 7);
   }
   const selectedMonth = month || monthFilter?.value || "";
+  const historyEl = document.getElementById("receiptHistoryList");
+  if (historyEl) renderSkeletonCards(historyEl, 3);
   try {
     const result = await api(
       `/api/receipts${selectedMonth ? `?month=${encodeURIComponent(selectedMonth)}` : ""}`,
-      { signal: null }
+      { signal: null, timeoutMs: 15000 }
     );
     state.receipts = result.receipts || [];
     state.receiptSummary = result.summary || null;
     renderReceiptAnalytics();
   } catch (error) {
     console.error("loadReceipts hatası:", error);
+    if (historyEl) {
+      renderAsyncErrorBox(historyEl, "Fiş geçmişi yüklenemedi veya zaman aşımına uğradı.", `loadReceipts(${inlineJsArg(selectedMonth)})`);
+    }
   }
 }
 
@@ -5161,26 +5188,19 @@ async function loadCartFromBackend() {
 /* SCANNERS AND OCR SIMULATION */
 function toggleScannerArea(type) {
   const area = document.getElementById("barcodeOcrInputArea");
-  const barcode = document.getElementById("barcodeScannerArea");
   const ocr = document.getElementById("receiptOcrUploadArea");
 
   if (type === "barcode") {
-    const isHidden = barcode.classList.contains("hidden");
-    area.classList.toggle("hidden", !isHidden);
-    barcode.classList.toggle("hidden", !isHidden);
-    ocr.classList.add("hidden");
-    if (isHidden) {
-      document.getElementById("barcodeFallbackArea")?.classList.remove("hidden");
-      startLiveBarcodeScanner();
-    } else {
-      stopLiveBarcodeScanner();
-    }
+    // #51: Sepetteki barkod tarama da tek yeniden kullanılabilir barkod bileşenini açar
+    if (ocr) ocr.classList.add("hidden");
+    if (area) area.classList.add("hidden");
+    openBarcodeScanner({ mode: "cart" });
   } else {
+    closeMainBarcodeScanner();
+    if (!area || !ocr) return;
     const isHidden = ocr.classList.contains("hidden");
     area.classList.toggle("hidden", !isHidden);
     ocr.classList.toggle("hidden", !isHidden);
-    barcode.classList.add("hidden");
-    stopLiveBarcodeScanner();
   }
 }
 
@@ -7122,10 +7142,9 @@ function getStoreColor(slug) {
 async function loadStores() {
   const list = document.getElementById("storeList");
   if (!list) return;
-  list.innerHTML = `<div class="loading-row"><span class="spinner"></span><span>Mağazalar yükleniyor…</span></div>`;
+  renderSkeletonCards(list, 6);
   try {
-    const res    = await fetch("/api/stores");
-    const data   = await res.json();
+    const data   = await api("/api/stores", { timeoutMs: 15000 });
     const stores = data.stores || data;
 
     if (!stores.length) { list.innerHTML = `<p class="empty-state">Henüz mağaza eklenmemiş.</p>`; return; }
@@ -7156,7 +7175,123 @@ async function loadStores() {
     });
     list.innerHTML = html;
   } catch {
-    list.innerHTML = `<p class="empty-state">Mağazalar yüklenemedi. Tekrar dene.</p>`;
+    renderAsyncErrorBox(list, "Mağaza bültenleri şu anda yüklenemedi.", "loadStores()");
+  }
+}
+
+/* ── Bülten Açık Rıza Aboneliği (audit #86) ──────────────────────────────── */
+window.submitNewsletterSubscription = async function(event) {
+  event.preventDefault();
+  const emailEl = document.getElementById("newsletterEmailInput");
+  const consentEl = document.getElementById("newsletterConsentCheck");
+  const statusEl = document.getElementById("newsletterSubscribeStatus");
+  const email = (emailEl?.value || "").trim();
+  if (!consentEl?.checked) {
+    if (statusEl) statusEl.textContent = "Devam etmek için açık rıza kutucuğunu işaretlemelisin.";
+    return;
+  }
+  if (statusEl) statusEl.textContent = "Kaydediliyor…";
+  try {
+    const res = await api("/api/v1/newsletter/subscribe", {
+      method: "POST",
+      body: JSON.stringify({ email, consent: true, stores: Object.keys(storeFollowState).filter(k => storeFollowState[k]) }),
+      timeoutMs: 12000,
+    });
+    if (statusEl) {
+      statusEl.innerHTML = `Abonelik onaylandı. İstediğin zaman <a href="${escapeHtml(res.unsubscribe_url || "/abonelikten-cik")}" style="color:var(--green-ink);font-weight:700;">tek tıkla çıkabilirsin</a>.`;
+    }
+    if (emailEl) emailEl.value = "";
+    if (consentEl) consentEl.checked = false;
+  } catch (err) {
+    if (statusEl) statusEl.textContent = err.message || "Abonelik kaydedilemedi. Tekrar dene.";
+  }
+};
+
+/* ── 81 İl / İlçe Aranabilir Seçici (audit #56, uydurma mesafe yok) ──────── */
+let _trProvincesCache = null;
+
+function _foldTrSearch(s) {
+  return String(s || "")
+    .replace(/İ/g, "i").replace(/I/g, "ı").toLowerCase()
+    .replace(/ı/g, "i").replace(/ş/g, "s").replace(/ğ/g, "g")
+    .replace(/ü/g, "u").replace(/ö/g, "o").replace(/ç/g, "c").trim();
+}
+
+async function initTrLocationPicker() {
+  const provSel = document.getElementById("trProvinceSelect");
+  const distSel = document.getElementById("trDistrictSelect");
+  const searchEl = document.getElementById("trLocationSearch");
+  const summaryEl = document.getElementById("trLocationSummary");
+  if (!provSel || !distSel) return;
+
+  const updateSummary = () => {
+    const p = provSel.value;
+    const d = distSel.value;
+    if (summaryEl) summaryEl.textContent = p ? (d ? `${p} / ${d}` : p) : "Seçilmedi";
+    try {
+      localStorage.setItem("almadan_location_v1", JSON.stringify({ province: p, district: d }));
+    } catch {}
+  };
+
+  const renderDistricts = (provinceName, preselect = "") => {
+    const found = (_trProvincesCache || []).find(item => item.name === provinceName);
+    if (!found) {
+      distSel.innerHTML = `<option value="">İlçe seç</option>`;
+      distSel.disabled = true;
+      return;
+    }
+    distSel.disabled = false;
+    distSel.innerHTML = `<option value="">Tüm ilçeler</option>` + found.districts
+      .map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`)
+      .join("");
+    if (preselect && found.districts.includes(preselect)) distSel.value = preselect;
+  };
+
+  const renderProvinces = (list, preselect = "") => {
+    provSel.innerHTML = `<option value="">İl seç (81 il)</option>` + list
+      .map(p => `<option value="${escapeHtml(p.name)}">${escapeHtml(p.code)} — ${escapeHtml(p.name)}</option>`)
+      .join("");
+    if (preselect) provSel.value = preselect;
+  };
+
+  try {
+    if (!_trProvincesCache) {
+      const r = await fetch("/static/tr-cities.json");
+      if (r.ok) _trProvincesCache = await r.json();
+    }
+    if (!Array.isArray(_trProvincesCache)) return;
+    let saved = { province: "", district: "" };
+    try { saved = JSON.parse(localStorage.getItem("almadan_location_v1") || "{}") || {}; } catch {}
+    renderProvinces(_trProvincesCache, saved.province || "");
+    if (saved.province) renderDistricts(saved.province, saved.district || "");
+    updateSummary();
+
+    provSel.addEventListener("change", () => {
+      renderDistricts(provSel.value);
+      updateSummary();
+    });
+    distSel.addEventListener("change", updateSummary);
+    searchEl?.addEventListener("input", () => {
+      const q = _foldTrSearch(searchEl.value);
+      if (!q) {
+        renderProvinces(_trProvincesCache, provSel.value);
+        return;
+      }
+      const matched = _trProvincesCache.filter(p =>
+        _foldTrSearch(p.name).includes(q) ||
+        p.code === q ||
+        p.districts.some(d => _foldTrSearch(d).includes(q))
+      );
+      renderProvinces(matched);
+      if (matched.length === 1) {
+        provSel.value = matched[0].name;
+        const distMatch = matched[0].districts.find(d => _foldTrSearch(d).includes(q)) || "";
+        renderDistricts(matched[0].name, distMatch);
+        updateSummary();
+      }
+    });
+  } catch (e) {
+    // Sessizce geç — il listesi yüklenemezse sepet normal çalışır
   }
 }
 
@@ -7431,26 +7566,45 @@ function _isValidProductUrl(val) {
   }
 }
 
-/* ── Ana Arama Barkod Tarayıcısı ─────────────────────────────────────────── */
+/* ── Ortak Yeniden Kullanılabilir Barkod Tarayıcı Bileşeni (audit #51) ───── */
 
 let _mainScanner = null;
 let _mainScannerRunning = false;
 let _mainScanLocked = false;
+let _barcodeScannerMode = "search"; // "search" | "cart"
 
-function openMainBarcodeScanner() {
+function openBarcodeScanner(options = {}) {
+  _barcodeScannerMode = options.mode === "cart" ? "cart" : "search";
   const area = document.getElementById("mainBarcodeScanArea");
   if (!area) return;
   area.classList.remove("hidden");
-  document.getElementById("mainBarcodeBtn").style.display = "none";
+  area.classList.toggle("barcode-modal-active", _barcodeScannerMode === "cart");
+  const btn = document.getElementById("mainBarcodeBtn");
+  if (btn && _barcodeScannerMode === "search") btn.style.display = "none";
   _startMainScanner();
+}
+
+function openMainBarcodeScanner() {
+  openBarcodeScanner({ mode: "search" });
 }
 
 function closeMainBarcodeScanner() {
   _stopMainScanner();
   const area = document.getElementById("mainBarcodeScanArea");
-  if (area) area.classList.add("hidden");
+  if (area) {
+    area.classList.add("hidden");
+    area.classList.remove("barcode-modal-active");
+  }
   const btn = document.getElementById("mainBarcodeBtn");
   if (btn) btn.style.display = "";
+}
+
+async function _handleDecodedBarcode(code) {
+  if (_barcodeScannerMode === "cart") {
+    await lookupAndAddBarcode(code);
+  } else {
+    await searchByBarcode(code);
+  }
 }
 
 async function _startMainScanner() {
@@ -7485,7 +7639,7 @@ async function _startMainScanner() {
         _mainScanLocked = true;
         await _stopMainScanner();
         closeMainBarcodeScanner();
-        await searchByBarcode(code);
+        await _handleDecodedBarcode(code);
         _mainScanLocked = false;
       },
       () => {},
@@ -7496,7 +7650,7 @@ async function _startMainScanner() {
     }
   } catch (e) {
     if (statusEl) {
-      statusEl.textContent = "Kamera erişimi yok veya masaüstündesin — aşağıdan barkod numarası girebilir, fotoğraf yükleyebilir veya örnek barkodları deneyebilirsin.";
+      statusEl.textContent = "Kamera erişimi yok — aşağıdan 8/12/13 haneli barkod numarası girebilir veya fotoğraf yükleyebilirsin.";
     }
   }
 }
@@ -7510,7 +7664,7 @@ window.submitMainManualBarcode = async function() {
     return;
   }
   closeMainBarcodeScanner();
-  await searchByBarcode(raw);
+  await _handleDecodedBarcode(raw);
 };
 
 async function _stopMainScanner() {
@@ -7655,7 +7809,7 @@ async function scanMainBarcodeImage(event) {
       return;
     }
     closeMainBarcodeScanner();
-    await searchByBarcode(code);
+    await _handleDecodedBarcode(code);
   } catch (error) {
     showToast("Fotoğrafta barkod okunamadı. Numarayı arama kutusuna yazmayı dene.");
   } finally {
