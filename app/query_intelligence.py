@@ -107,6 +107,122 @@ def classify_from_learned_vocabulary(q_lower: str, q_normalized: str) -> str | N
     return None
 
 
+# ASCII yazılmış Türkçe kelimeler ("telefon kilifi", "laptop cantasi"):
+# mağaza arama motorlarının çoğu "kilifi"yi "kılıfı" ile eşleştirmiyor ve 0
+# sonuç dönüyordu. Kök sözlüğü + ünlü uyumuyla ek düzeltmesi.
+_TR_ROOTS = (
+    "kılıf", "çanta", "bulaşık", "çamaşır", "kulaklık", "şarj", "süpürge", "ütü",
+    "buzdolabı", "fırın", "kızartma", "çay", "şeker", "yağ", "süt", "peynir",
+    "dizüstü", "akıllı", "ayakkabı", "gömlek", "tişört", "şort", "eşofman",
+    "hırka", "kadın", "erkek", "çocuk", "oyuncak", "kitaplık", "halı", "yastık",
+    "kaşık", "çatal", "bıçak", "şampuan", "güneş", "diş", "fırça", "tıraş",
+    "ısıtıcı", "soğutucu", "aspiratör", "çaydanlık", "öğütücü", "kağıt", "ıslak",
+    "maması", "kuş", "çadır", "şişme", "çorap", "iç", "sütyen", "külot", "çizme",
+    "sırt", "saç", "kırtasiye", "defter", "boyası", "çikolata", "bisküvi",
+    "deterjanı", "yumuşatıcı", "sıvı", "toz", "mutfak", "temizlik", "çekiç",
+    "matkap", "vidalı", "şemsiye", "cüzdan", "gözlük", "küpe", "kolye", "yüzük",
+    "bileklik", "parfüm", "ruj", "fondöten", "maskara", "oje", "kremi", "losyon",
+    "jel", "köpük", "tıraş", "ağız", "duş", "banyo", "havlu", "nevresim",
+    "çarşaf", "yorgan", "battaniye", "perde", "lamba", "aydınlatma", "ampul",
+    "priz", "uzatma", "kablosu", "şarjı", "tablet", "kılıfı", "çantası",
+    "makinesi", "bilgisayar", "masaüstü", "oyuncu", "koltuk", "sandalye",
+    "çekmece", "dolap", "gardırop", "ayakkabılık", "kömür", "mangal", "ızgara",
+    "tencere", "tava", "düdüklü", "bardak", "fincan", "kupa", "tabak", "kase",
+    "çırpıcı", "doğrayıcı", "rondo", "mikser", "kahve", "öğütücüsü", "çaycı",
+    "köpek", "kedi", "kumu", "tasması", "oyuncağı", "bebek", "bezi", "emzik",
+    "biberon", "puset", "arabası", "oto", "koltuğu", "gıda", "pirinç", "bulgur",
+    "mercimek", "nohut", "fasulye", "un", "makarna", "salça", "ketçap", "zeytin",
+    "zeytinyağı", "ayçiçek", "tereyağı", "yoğurt", "ayran", "kefir", "yumurta",
+    "dondurulmuş", "içecek", "meyve", "suyu", "gazlı", "maden", "çiğköfte",
+    "kuruyemiş", "fıstık", "fındık", "badem", "ceviz", "kuru", "üzüm", "kayısı",
+)
+_BACK_VOWELS = set("aıou")
+_ASCII_SUFFIXES = {
+    "i", "u", "si", "su", "yi", "yu", "in", "un", "nin", "nun", "ler", "lar",
+    "leri", "lari", "li", "lu", "lik", "luk", "de", "da", "te", "ta",
+}
+
+
+def _fold_ascii(word: str) -> str:
+    return word.translate(str.maketrans("şğıöüçâîû", "sgioucaiu"))
+
+
+_TR_ROOT_MAP: dict[str, str] = {}
+for _r in _TR_ROOTS:
+    _f = _fold_ascii(_r)
+    if _f != _r:
+        _TR_ROOT_MAP.setdefault(_f, _r)
+
+
+def _last_vowel(word: str) -> str:
+    for ch in reversed(word):
+        if ch in "aeıioöuü":
+            return ch
+    return "e"
+
+
+def _restore_suffix(stem_tr: str, suffix: str) -> str:
+    """ASCII ekin ünlülerini kökün son ünlüsüne göre Türkçeleştir:
+    "çanta"+"si" → "sı", "kılıf"+"i" → "ı", "süt"+"u" → "ü"."""
+    out = []
+    last = _last_vowel(stem_tr)
+    for ch in suffix:
+        if ch == "i":
+            ch = "ı" if last in _BACK_VOWELS else "i"
+            last = ch
+        elif ch == "u":
+            ch = "u" if last in "ou" else ("ü" if last in "öü" else ch)
+            last = ch
+        elif ch in "aeo":
+            last = ch
+        out.append(ch)
+    return "".join(out)
+
+
+def restore_turkish_chars(query: str) -> str:
+    """Tamamı ASCII yazılmış bilinen kelimeleri Türkçe biçimine çevirir;
+    tanımadığı kelimeye dokunmaz. "telefon kilifi" → "telefon kılıfı",
+    "laptop cantasi" → "laptop çantası"."""
+    if not query:
+        return query
+    words = query.split()
+    out = []
+    changed = False
+    for w in words:
+        lw = w.lower()
+        if not lw.isascii() or not lw.isalpha() or len(lw) < 2:
+            out.append(w)
+            continue
+        repl = _TR_ROOT_MAP.get(lw)
+        if repl is None:
+            # kök + kısa ek (kilif+i, canta+si, kulaklik+lar)
+            for cut in range(min(4, len(lw) - 2), 0, -1):
+                stem, suf = lw[:-cut], lw[-cut:]
+                # Yalnız gerçek Türkçe ekler: "disney" → "dis"+"ney" gibi
+                # yabancı kelimeler "dişney" olmasın.
+                if stem in _TR_ROOT_MAP and suf in _ASCII_SUFFIXES:
+                    repl = _TR_ROOT_MAP[stem] + _restore_suffix(_TR_ROOT_MAP[stem], suf)
+                    break
+        if repl and repl != lw:
+            out.append(repl)
+            changed = True
+        else:
+            out.append(w)
+    return " ".join(out) if changed else query
+
+
+def _transposition_match(word: str, vocab: set[str]) -> str | None:
+    """Komşu iki harfin yer değiştirmesi ("ipohne" → "iphone"): fuzz.ratio bu
+    hatayı 2 düzenleme sayıp eşiğin altında bırakıyordu."""
+    for i in range(len(word) - 1):
+        if word[i] == word[i + 1]:
+            continue
+        cand = word[:i] + word[i + 1] + word[i] + word[i + 2:]
+        if cand in vocab:
+            return cand
+    return None
+
+
 def correct_query(query: str) -> str:
     """Sorgudaki kelimeleri bilinen kelime dağarcığına göre yazım-hatası
     toleranslı biçimde düzeltir. Zaten bilinen ya da kısa kelimelere
@@ -142,6 +258,21 @@ def correct_query(query: str) -> str:
             # zaten bilinen kelime, dokunma
             corrected_words.append(raw_word)
             continue
+        # Bilinen kök + iyelik/çoğul eki ("saati", "kremi", "deterjani",
+        # "ayakkabisi", "kulakliklar") doğru yazılmıştır; bulanık eşleşme
+        # eki silip "kol saat", "güneş krem" yapıyordu.
+        if any(
+            word_norm.endswith(suf) and word_norm[: -len(suf)] in full_vocab
+            for suf in ("si", "su", "i", "u", "leri", "lari", "ler", "lar", "sini", "sunu")
+            if len(word_norm) - len(suf) >= 3
+        ):
+            corrected_words.append(raw_word)
+            continue
+        swapped = _transposition_match(word_norm, full_vocab)
+        if swapped:
+            corrected_words.append(swapped)
+            changed = True
+            continue
         match = process.extractOne(
             word_norm, vocab_list, scorer=fuzz.ratio, score_cutoff=_FUZZY_SCORE_CUTOFF
         )
@@ -151,7 +282,8 @@ def correct_query(query: str) -> str:
         else:
             corrected_words.append(raw_word)
 
-    return " ".join(corrected_words) if changed else query
+    result = " ".join(corrected_words) if changed else query
+    return restore_turkish_chars(result)
 
 
 def learn_from_products(products: list[dict], category: str) -> int:
