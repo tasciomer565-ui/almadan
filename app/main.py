@@ -7878,8 +7878,9 @@ def coupons_page():  # noqa: C901
             '<p class="bp-body">Şu anda listelenen aktif bir kampanya yok. Doğrulanmamış kupon kodu '
             'yayınlamıyoruz; mağazalar yeni kampanya açtıkça burada görünecek.</p>'
         )
-    # Gerçek içerik yoksa (kampanya yok) sayfa arama motorlarında indekslenmesin (#38).
-    coupons_robots = "index, follow" if len(campaigns) >= 3 else "noindex, follow"
+    # Gerçek içerik yoksa (3'ten az kampanya) sayfa arama motorlarında indekslenmesin (#38, #44).
+    from app.seo_rules import is_coupons_page_indexable
+    coupons_robots = "index, follow" if is_coupons_page_indexable(campaigns) else "noindex, follow"
 
     seo_title = ("Kupon Kodları ve Aktif Kampanyalar — Almadan" if real_codes
                  else "Aktif Mağaza Kampanyaları — Almadan")
@@ -8167,42 +8168,28 @@ def catalog_page(store: str):
     return HTMLResponse(page)
 
 
-_CATEGORY_DISPLAY = {
-    "market": ("Market / Gıda", "BİM, A101, ŞOK, Migros ve daha fazla marketten güncel kampanyalar ve fiyat karşılaştırması."),
-    "tech": ("Teknoloji", "Teknosa, MediaMarkt, Vatan Bilgisayar ve daha fazla teknoloji mağazasından fiyat karşılaştırması."),
-    "beauty": ("Kozmetik", "Gratis, Watsons, Rossmann ve daha fazla kozmetik mağazasından fiyat karşılaştırması."),
-    "fashion": ("Moda", "LC Waikiki, Mavi, Boyner, Zara ve daha fazla moda mağazasından fiyat karşılaştırması."),
-    "health": ("Sağlık / Bebek", "e-bebek, optik zincirleri ve daha fazla sağlık/bebek mağazasından fiyat karşılaştırması."),
-    "home": ("Ev / Yaşam", "Karaca, English Home, IKEA ve daha fazla ev/yaşam mağazasından fiyat karşılaştırması."),
-    "online": ("Pazaryeri", "Trendyol, Hepsiburada, Amazon, n11 gibi büyük pazaryerlerinden fiyat karşılaştırması."),
-}
-
-
-# Türkçe kategori isimlerini gecerli (Ingilizce) slug'lara yonlendirir --
-# kullanicilar Turkce sitede dogal olarak Turkce slug tahmin ediyor
-# (canli UX testinde bulundu: /kategori/teknoloji cascade 404 veriyordu).
-_CATEGORY_TR_ALIASES = {
-    "teknoloji": "tech", "kozmetik": "beauty", "guzellik": "beauty", "güzellik": "beauty",
-    "moda": "fashion", "giyim": "fashion", "saglik": "health", "sağlık": "health",
-    "bebek": "health", "ev": "home", "ev-yasam": "home", "ev-yaşam": "home",
-    "yasam": "home", "yaşam": "home", "gida": "market", "gıda": "market",
-    "market": "market", "pazaryeri": "online", "online": "online",
-}
-
-# Tek dil standardi: kategori URL'leri Turkce (SEO trafigi TR hedefli).
-# internal key (ALL_STORES_MAP) -> canonical TR slug.
-CATEGORY_URL_SLUGS = {
-    "tech": "teknoloji", "beauty": "kozmetik", "fashion": "moda",
-    "health": "saglik", "home": "ev-yasam", "online": "pazaryeri",
-    "market": "market",
-}
-_CATEGORY_URL_SLUGS_REV = {v: k for k, v in CATEGORY_URL_SLUGS.items()}
-
-
-_STORE_CAT_TO_INTENT = {
-    "market": "GIDA", "tech": "TEKNOLOJİ", "beauty": "KOZMETİK", "fashion": "MODA", "home": "EV",
-}
+from app.categories import (
+    CATEGORY_DISPLAY as _CATEGORY_DISPLAY,
+    CATEGORY_TR_ALIASES as _CATEGORY_TR_ALIASES,
+    CATEGORY_URL_SLUGS,
+    CATEGORY_URL_SLUGS_REV as _CATEGORY_URL_SLUGS_REV,
+    STORE_CAT_TO_INTENT as _STORE_CAT_TO_INTENT,
+    categories_public_payload,
+)
+from app.feature_flags import feature_flags_payload, is_feature_enabled
 _CATEGORY_TERMS_CACHE: dict[str, list[tuple[str, str]]] = {}
+
+
+@app.get("/api/v1/categories")
+def api_v1_categories() -> dict:
+    """Tüm uygulama genelinde tek kaynaklı kategori listesi (#25)."""
+    return {"categories": categories_public_payload()}
+
+
+@app.get("/api/v1/feature-flags")
+def api_v1_feature_flags() -> dict:
+    """Merkezi özellik bayrakları (#108)."""
+    return feature_flags_payload()
 
 
 def _category_popular_terms_html(category: str, display_name: str) -> str:
@@ -8684,7 +8671,8 @@ async def trend_page():
         )
     else:
         rows_html = '<p class="bp-body">Bu liste en az iki farklı ziyaretçinin yaptığı aramalardan oluşur; şu an bu eşiği geçen arama yok.</p>'
-    _trend_robots = "index, follow" if terms else "noindex, follow"
+    from app.seo_rules import is_trend_page_indexable
+    _trend_robots = "index, follow" if is_trend_page_indexable(terms) else "noindex, follow"
 
     seo_title = "Popüler Aramalar — En Çok Aranan Ürünler — Almadan"
     seo_desc = "Almadan kullanıcılarının en çok fiyat karşılaştırdığı ürünler ve aramalar."
@@ -8773,7 +8761,9 @@ def price_records_page():
 
     if not cards_html:
         cards_html = '<p class="bp-body">Şu an kayıtlı en düşük seviyesine inmiş, gerçek bir fiyat düşüşü yaşayan ürün yok. Fiyatlar izlendikçe bu liste kendiliğinden dolacak.</p>'
-    _records_robots = "index, follow" if "<s>" in cards_html else "noindex, follow"
+    from app.seo_rules import is_records_page_indexable
+    _valid_record_cards = cards if movers else []
+    _records_robots = "index, follow" if is_records_page_indexable(_valid_record_cards) else "noindex, follow"
 
     seo_title = "Fiyat Geçmişi Rekortmenleri — En Büyük Fiyat Düşüşleri — Almadan"
     seo_desc = "Gerçek fiyat geçmişi verisine göre en çok fiyatı düşen ve en stabil ürünler."

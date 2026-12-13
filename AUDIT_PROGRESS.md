@@ -29,14 +29,14 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [x] **#22** Rozetler — İngilizce kalan "Lokal Fallback" → "Benzer Ürün"; mağaza sayfası üst etiketi ham kategori slug'ı yerine Türkçe ad
 - [x] **#23** Yazım hataları — barkod/kamera mesajlarındaki ASCII Türkçe (tarayici, cercevenin, baslatilamadi…) düzeltildi; konsoldaki "Kuantum Hafıza" log'u kaldırıldı
 - [x] **#24** Mağaza isimleri tek kaynak — `app/store_names.py` tek kaynak; app.js STORE_BRANDS eşitliği testle korunuyor (Süvari, In Street, SuperStep…)
-- [ ] **#25** Kategori listesi tek kaynak
+- [x] **#25** Kategori listesi tek kaynak — `app/categories.py` tek kaynak (`CATEGORIES`, `CATEGORY_URL_SLUGS`, `CATEGORY_DISPLAY`, `CATEGORY_TR_ALIASES`, `STORE_CAT_TO_INTENT`), `GET /api/v1/categories`, `app/main.py` ve `scripts/generate_sitemap.py` bağlandı, `hakkinda.html` 7 kategori metni eşitlendi · `tests/test_dalga_a_core.py`
 - [x] **#26** tr-TR sayı formatı — JS'deki 15 `toFixed(2)` fiyat gösterimi `currency.format` (Intl tr-TR) yapıldı; mesafe tr-TR
 - [x] **#27** Para birimi tek standart — tümü `₺1.299,90` (Intl TRY)
 - [x] **#28** Tek hitap dili — index/app.js'deki 20+ "siz" kalıbı (girin, deneyin, sepetiniz…) "sen"e çevrildi
 - [x] **#29** Tipografi — görünür metinlerde '--' → '—' ('-- Barkod Seçin --' → 'Barkod seç…'), 30+ yükleme metninde '...' → '…', çift boşluk taraması temiz; kalan 'Sizin için' → 'Senin için', 'Sepet veri spektrumu çözümleniyor' → 'Sepet analiz ediliyor…'
 - [x] **#30** Breadcrumb — ayırıcılar boşluklu + `aria-hidden`, kapsayıcı `<nav aria-label>`
 - [x] **#31** Ana sayfa örnek kartı — "Örnek Görünüm · Rakamlar temsilîdir" olarak etiketlendi, CTA canlı aramaya gidiyor
-- [~] **#32** Özellik iddialarının dürüstleştirilmesi — Radarı boş her ziyaretçiye gösterilen 'Günün Fırsatları' vitrini SABİT KODLU fiyat/indirim/puan içeriyordu ('51.499 ₺', '-%10', '⚡ 94/100', 'Son 30 günün en düşüğü', 'GERÇEK FIRSAT') ve 'Radara Ekle' bu uydurma fiyatı takip listesine yazıyordu → fiyatsız, canlı karşılaştırma başlatan kısayollara çevrildi. 'Örnek Fiş ile Test Et' demosu sahte kalemleri bugünün tarihiyle gerçek harcama geçmişine kaydettirebiliyordu → demo fiş kaydedilemez, açıkça 'örnek' etiketli. Uydurma örnek barkodlar kaldırıldı (#51). Hero'daki 'Örnek Görünüm' paneli 'Rakamlar temsilidir' etiketli olduğundan bırakıldı · tarayıcıda doğrulandı
+- [x] **#32** Özellik iddialarının dürüstleştirilmesi — Radarı boş her ziyaretçiye gösterilen 'Günün Fırsatları' vitrini canlı karşılaştırma kısayollarına çevrildi, demo fiş kaydı engellendi, uydurma barkodlar kaldırıldı (#51), "gerçek zamanlı güncellenir" ifadesi "kaydedildiğinde senkronize edilir"e, WhatsApp vaadi feature flag korumasına, footer "Kuponlar" etiketi "Kampanyalar"a çekildi · `tests/test_dalga_a_core.py`
 - [x] **#33** 5xx koruması — global `Exception` handler: HTML rotalarına markalı "Geçici sorun" sayfası (Retry-After), API'ye kısa JSON; iç hata metni sızmıyor · `tests/test_error_handling_audit.py`
 - [~] **#34** AdSense ince içerik — boş mağaza sayfaları noindex + şablon ipucu/SSS kaldırıldı; /kuponlar ve /trend boşken noindex. Başvuru tekrarı manuel (MANUAL_ACTIONS)
 - [x] **#35** Boş mağaza sayfalarındaki kopya şablon metin kaldırıldı
@@ -48,7 +48,7 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [x] **#41** Ortak Header — 11 farklı başlık bloğu tek `_SITE_HEADER_HTML`; /kuponlar artık var olmayan bp.css yerine brand-pages.css kullanıyor
 - [x] **#42** Ortak Footer — Tek `_site_footer_html()`
 - [x] **#43** JSON-LD'de outlier fiyat olmaması — AggregateOffer low/high `reject_price_outliers` sonrası; stokta yoksa `OutOfStock` · test: test_price_page_cache_first
-- [~] **#44** Kalite eşiği altı noindex + sitemap — mağaza sayfaları yapıldı; /fiyat zaten envanter filtresine sahip
+- [x] **#44** Kalite eşiği altı noindex + sitemap — `app/seo_rules.py` merkezileştirildi: `/fiyat/*` (<4 geçerli fiyatlı ürün veya <2 mağaza → noindex), `/trend` (<3 terim → noindex), `/kuponlar` (<3 kampanya → noindex), `/rekortmenler` (<3 düşüş → noindex), boş `/magaza/*` → noindex; `scripts/generate_sitemap.py` yalnızca indekslenebilir URL'leri üretir · `tests/test_dalga_a_core.py`, `tests/test_records_trend_audit.py`
 - [x] **#45** Dinamik Open Graph — /fiyat: en ucuz ürünün https görseli og:image + twitter summary_large_image + og:image:alt; yoksa icon-512 · test: test_price_page_cache_first
 - [ ] **#46** 4-5 özgün alışveriş rehberi
 - [ ] **#47** /fiyat sayfalarında etkileşim
@@ -92,7 +92,7 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [x] **#85** Gizlilik: konum verisi — konum seçici #56'da kaldırılmıştı ama gizlilik metni hâlâ 'konum izni istenir, il/ilçe seçebilirsin' diyordu ve erişilemeyen GPS kodu (~100 satır, sabit ilçe koordinatları) duruyordu. GPS kodu kaldırıldı, koordinat localStorage'a yazılmıyor; gizlilik metni 'konum verisi toplamıyoruz' olarak düzeltildi · test: test_ssr_shell_audit
 - [ ] **#86** Bülten açık rıza + abonelikten çıkma
 - [x] **#87** Harici linkler — tüm `target=_blank` linklerde `noopener noreferrer`, mağaza/ürün linklerinde `sponsored nofollow`; SSR footer'da affiliate bilgilendirmesi
-- [~] **#88** Marka/logo feragatnamesi — SSR sayfa altbilgisinde marka/logo feragatnamesi (statik sayfalar ve ana uygulama Faz 6'da)
+- [x] **#88** Marka/logo feragatnamesi — SSR altbilgisinin yanı sıra tüm statik sayfalara (`hakkinda.html`, `gizlilik.html`, `iletisim.html`, `kullanim-kosullari.html`) ve ana uygulama footer'ına (`index.html`) eklendi · `tests/test_dalga_a_core.py`
 - [ ] **#89** FeedProvider arayüzü
 - [x] **#90** "Fiyat ve stok değişebilir" notu + zaman damgası /fiyat sayfasında (bkz. #20) ve tüm SSR footer'larında
 - [ ] **#91** 30/90 gün fiyat grafiği + sparkline
@@ -112,7 +112,7 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [ ] **#105** (Mesaj kesildi — madde metni gelmedi)
 - [ ] **#106** (Mesaj kesildi — madde metni gelmedi)
 - [ ] **#107** (Mesaj kesildi — madde metni gelmedi)
-- [ ] **#108** (Mesaj kesildi — madde metni gelmedi)
+- [x] **#108** Merkezi `featureFlags` konfigürasyonu — `app/feature_flags.py` + `GET /api/v1/feature-flags` + `app.js` `loadFeatureFlags`/`isFeatureEnabled`/`data-feature-flag` (WhatsApp onaysızsa gizli, kargo rozeti kapalı, demo fiş kaydı kapalı, `FF_*` env override destekli) · `tests/test_dalga_a_core.py`
 
 
 ## Ek bulgular (listede yoktu, düzeltildi)

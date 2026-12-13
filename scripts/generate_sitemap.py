@@ -24,7 +24,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from app.main import ALL_STORES_MAP, CATEGORY_URL_SLUGS, get_seo_price_terms, _seo_price_slug_map  # noqa: E402
+from app.categories import CATEGORY_URL_SLUGS  # noqa: E402
+from app.main import ALL_STORES_MAP, get_seo_price_terms, _seo_price_slug_map  # noqa: E402
 from app.comparator import normalize_turkish_search_query  # noqa: E402
 from app.cache import make_cache_key, cache_get_stale  # noqa: E402
 

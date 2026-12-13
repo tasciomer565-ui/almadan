@@ -73,18 +73,46 @@ def test_trend_and_records_pages_render(monkeypatch):
 
     import app.main as m
     import app.price_history as ph
-    monkeypatch.setattr(m, "_read_search_terms", lambda **k: [("iphone 15", 5)])
-    monkeypatch.setattr(ph, "get_biggest_movers", lambda limit=24: [{
-        "title": "Test Ürün", "source": "n11", "last_price": 799.0, "previous_price": 999.0,
-        "previous_at": "2026-12-05T10:00:00", "last_at": "2026-12-12T10:00:00", "change_pct": 20.0,
-        "min_price": 799.0,
-    }])
+    monkeypatch.setattr(m, "_read_search_terms", lambda **k: [("iphone 15", 5), ("airfryer", 4), ("süt", 3)])
+    monkeypatch.setattr(ph, "get_biggest_movers", lambda limit=24: [
+        {
+            "title": "Test Ürün", "source": "n11", "last_price": 799.0, "previous_price": 999.0,
+            "previous_at": "2026-12-05T10:00:00", "last_at": "2026-12-12T10:00:00", "change_pct": 20.0,
+            "min_price": 799.0,
+        },
+        {
+            "title": "Test Ürün 2", "source": "amazon", "last_price": 499.0, "previous_price": 599.0,
+            "previous_at": "2026-12-05T10:00:00", "last_at": "2026-12-12T10:00:00", "change_pct": 16.7,
+            "min_price": 499.0,
+        },
+        {
+            "title": "Test Ürün 3", "source": "migros", "last_price": 99.0, "previous_price": 129.0,
+            "previous_at": "2026-12-05T10:00:00", "last_at": "2026-12-12T10:00:00", "change_pct": 23.3,
+            "min_price": 99.0,
+        },
+    ])
     c = TestClient(m.app)
     r = c.get("/trend")
     assert r.status_code == 200 and "/ara?q=iphone+15" in r.text and 'content="index, follow"' in r.text
     r = c.get("/rekortmenler")
-    assert r.status_code == 200
+    assert r.status_code == 200 and 'content="index, follow"' in r.text
     assert "Önceki fiyat" in r.text and "999,00" in r.text and "%20 düşüş" in r.text and "05.12.2026" in r.text
+
+
+def test_weak_trend_and_records_are_noindex(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    import app.main as m
+    import app.price_history as ph
+    monkeypatch.setattr(m, "_read_search_terms", lambda **k: [("iphone 15", 5), ("süt", 2)])
+    monkeypatch.setattr(ph, "get_biggest_movers", lambda limit=24: [{
+        "title": "Tek Ürün", "source": "n11", "last_price": 799.0, "previous_price": 999.0,
+        "previous_at": "2026-12-05T10:00:00", "last_at": "2026-12-12T10:00:00", "change_pct": 20.0,
+        "min_price": 799.0,
+    }])
+    c = TestClient(m.app)
+    assert 'content="noindex, follow"' in c.get("/trend").text
+    assert 'content="noindex, follow"' in c.get("/rekortmenler").text
 
 
 def test_empty_trend_is_noindex(monkeypatch):

@@ -655,9 +655,60 @@ window.selectHeroCategory = function(category, btnElement) {
   }
 };
 
+/* ── Merkezi Özellik Bayrakları (audit #108) ─────────────────────────────── */
+window.__ALMADAN_FLAGS = {
+  whatsapp_notifications: false,
+  shipping_badges: false,
+  demo_receipt_save: false,
+  shopping_guides: true,
+  location_selector: true,
+  price_voting: true,
+  product_alternatives: true,
+  ocr_barcode_fallback: true,
+  deal_share_card: true,
+  personal_inflation: true,
+  store_request_board: true,
+  card_net_price: true,
+  unit_price_default_sort: true,
+  price_sparkline: true,
+};
+
+function isFeatureEnabled(name) {
+  return Boolean(window.__ALMADAN_FLAGS && window.__ALMADAN_FLAGS[name]);
+}
+
+function applyFeatureFlags() {
+  document.querySelectorAll("[data-feature-flag]").forEach((el) => {
+    const key = el.getAttribute("data-feature-flag");
+    if (!key) return;
+    const enabled = isFeatureEnabled(key);
+    el.hidden = !enabled;
+    el.classList.toggle("hidden", !enabled);
+  });
+}
+
+async function loadFeatureFlags() {
+  applyFeatureFlags();
+  try {
+    const res = await fetch("/api/v1/feature-flags", { credentials: "same-origin" });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data && data.flags && typeof data.flags === "object") {
+      window.__ALMADAN_FLAGS = { ...window.__ALMADAN_FLAGS, ...data.flags };
+      applyFeatureFlags();
+    }
+  } catch (e) {
+    // Varsayılan güvenli bayraklarla devam et
+  }
+}
+
 if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", initializeAlmadanApp, { once: true });
+  document.addEventListener("DOMContentLoaded", () => {
+    loadFeatureFlags();
+    initializeAlmadanApp();
+  }, { once: true });
 } else {
+  loadFeatureFlags();
   initializeAlmadanApp();
 }
 
