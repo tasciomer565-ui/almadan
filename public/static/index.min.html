@@ -204,10 +204,10 @@
       </a>
       <nav class="desktop-nav" aria-label="Ana menü">
         <button class="nav-item active" data-view="discover">Keşfet</button>
-        <button class="nav-item" data-view="tracking">Takip Radarı</button>
+        <button class="nav-item" data-view="tracking">Takip</button>
         <button class="nav-item" data-view="cart">Sepet &amp; Fiş</button>
-        <button class="nav-item" data-view="savings">Tasarrufum</button>
-        <button class="nav-item" data-view="bulletins">B&uuml;ltenler</button>
+        <button class="nav-item" data-view="savings">Tasarruf</button>
+        <button class="nav-item" data-view="bulletins">Bültenler</button>
       </nav>
       <div class="topbar-actions">
         <span class="network-status" id="networkStatus" role="status" aria-live="polite">
@@ -428,7 +428,14 @@
         </div>
       </section>
 <section class="content-section" id="discoverView">
-        <div class="feature-strip-grid">
+        <div class="discover-module-tabs" id="discoverModuleTabs" role="tablist" aria-label="Keşfet Bölümleri">
+          <button type="button" class="discover-mod-tab active" data-discover-tab="all" onclick="switchDiscoverTab('all', this)">Genel Bakış</button>
+          <button type="button" class="discover-mod-tab" data-discover-tab="radar" onclick="switchDiscoverTab('radar', this)">Fiyat Radarım</button>
+          <button type="button" class="discover-mod-tab" data-discover-tab="campaigns" onclick="switchDiscoverTab('campaigns', this)">Aktif Kampanyalar</button>
+          <button type="button" class="discover-mod-tab" data-discover-tab="history" onclick="switchDiscoverTab('history', this)">Geçmiş &amp; Öneriler</button>
+          <a href="/rehber" class="discover-mod-tab" style="text-decoration:none;">Alışveriş Rehberleri →</a>
+        </div>
+        <div class="feature-strip-grid" data-discover-panel="all">
           <button type="button" class="feature-strip-card" onclick="document.getElementById('productUrl')?.focus()">
             <div class="feature-strip-icon"><i data-lucide="search-check"></i></div>
             <div>
@@ -533,6 +540,10 @@
       </section>
 
       <section class="content-section hidden" id="trackingView">
+        <div class="account-sync-banner" data-sync-banner="tracking">
+          <span>Misafir modundasın: Takip listen yalnızca bu cihazda saklanır. Tüm cihazlarda eşitlemek için giriş yap.</span>
+          <button type="button" class="text-button" onclick="openAccountDialog && openAccountDialog()">Giriş Yap</button>
+        </div>
         <div class="page-guide">
           <i data-lucide="bell"></i>
           <span>Fiyatını takip etmek istediğin ürünleri buraya ekle. Fiyat düştüğünde bildirim alırsın.</span>
@@ -692,6 +703,10 @@
       </section>
 
       <section class="content-section hidden" id="cartView">
+        <div class="account-sync-banner" data-sync-banner="cart">
+          <span>Misafir modundasın: Sepet ve fiş kayıtların bu tarayıcıda tutulur. Bulutta eşitlemek için giriş yap.</span>
+          <button type="button" class="text-button" onclick="openAccountDialog && openAccountDialog()">Giriş Yap</button>
+        </div>
         <div class="page-guide">
           <i data-lucide="shopping-cart"></i>
           <span>Alışveriş listeni oluştur, barkod okutarak ürün ekle veya listeyi bağlantı ile başkalarıyla paylaş. Paylaşılan listeler kaydedildiğinde senkronize edilir.</span>
@@ -873,7 +888,7 @@
       </button>
       <button class="mobile-nav-item" data-view="cart">
         <i data-lucide="shopping-basket"></i>
-        <span>Sepet</span>
+        <span>Sepet &amp; Fiş</span>
       </button>
       <button class="mobile-nav-item" data-view="savings">
         <i data-lucide="wallet-cards"></i>
@@ -881,7 +896,7 @@
       </button>
       <button class="mobile-nav-item" data-view="bulletins">
         <i data-lucide="newspaper"></i>
-        <span>Bülten</span>
+        <span>Bültenler</span>
       </button>
     </nav>
 

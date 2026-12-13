@@ -5391,31 +5391,102 @@ def get_savings(request: Request, user=Depends(require_login)):
 
 
 @app.get("/api/products/price-history", include_in_schema=False)
-def get_public_price_history(product_key: str):
+def get_public_price_history(product_key: str, days: int = 90):
     """
-    Misafir kullanıcılar için ürün fiyat geçmişi.
+    Misafir ve giriş yapmış kullanıcılar için 30/90 günlük ürün fiyat geçmişi (#61, #91).
+    Önce Supabase kalıcı price_history (gün bazında), yoksa yerel db.json okur.
     """
-    db = load_db()
+    days_clamped = max(1, min(int(days or 90), 365))
     product_clean = sanitize(product_key, max_length=200)
-    history = []
+    history: list[dict] = []
 
-    # Yerel db'de ara
-    for p in db.get("products", []):
-        pkey = f"{p.get('source')}::{p.get('title')}"
-        if pkey == product_clean:
-            history = p.get("price_history", [])
-            break
+    # 1. Supabase kalıcı günlük fiyat geçmişi (varsa)
+    if "::" in product_clean:
+        src_part, title_part = product_clean.split("::", 1)
+        try:
+            from app.price_history import get_daily_histories, make_product_key as _mk_pk
+            daily_map = get_daily_histories([{"source": src_part, "title": title_part}], days=days_clamped)
+            pts = daily_map.get(_mk_pk(title_part, src_part)) or []
+            if pts:
+                history = [{"price": p.get("price"), "seen_at": p.get("seen_at") or p.get("date") or ""} for p in pts]
+        except Exception:
+            history = []
+
+    # 2. Yerel db fallback (test ortamı ve Supabase kapalıyken)
+    if not history:
+        db = load_db()
+        for p in db.get("products", []):
+            pkey = f"{p.get('source')}::{p.get('title')}"
+            if pkey == product_clean:
+                raw_hist = p.get("price_history", [])
+                history = [
+                    {
+                        "price": h.get("price"),
+                        "seen_at": h.get("seen_at") or h.get("date") or h.get("timestamp") or "",
+                    }
+                    for h in raw_hist[-days_clamped:]
+                ]
+                break
+
+    prices = [float(h["price"]) for h in history if isinstance(h.get("price"), (int, float)) and h["price"] > 0]
+    summary = None
+    if prices:
+        first_p, last_p = prices[0], prices[-1]
+        change_pct = round(((last_p - first_p) / first_p) * 100, 1) if first_p > 0 else 0.0
+        summary = {
+            "min_price": round(min(prices), 2),
+            "max_price": round(max(prices), 2),
+            "avg_price": round(sum(prices) / len(prices), 2),
+            "change_pct": change_pct,
+            "days": days_clamped,
+            "point_count": len(prices),
+        }
 
     return {
         "product_key": product_clean,
-        "history": [
-            {
-                "price": h.get("price"),
-                "seen_at": h.get("seen_at") or h.get("date") or h.get("timestamp") or "",
-            }
-            for h in history
-        ]
+        "days": days_clamped,
+        "history": history,
+        "summary": summary,
     }
+
+
+class BatchPriceHistoryRequest(BaseModel):
+    items: list[dict] = Field(default_factory=list, max_length=25)
+    days: int = Field(default=30, ge=7, le=365)
+
+
+@app.post("/api/v1/products/price-histories")
+def get_batch_price_histories(payload: BatchPriceHistoryRequest) -> dict:
+    """Ürün kartları sparkline grafikleri için tek istekte 30/90 günlük fiyat geçmişi (#91)."""
+    from app.price_history import get_daily_histories, make_product_key as _mk_pk
+    clean_items = [
+        {"source": str(i.get("source") or ""), "title": str(i.get("title") or "")}
+        for i in payload.items[:20]
+        if i.get("source") and i.get("title")
+    ]
+    out: dict[str, list[dict]] = {}
+    if not clean_items:
+        return {"days": payload.days, "histories": out}
+    try:
+        daily = get_daily_histories(clean_items, days=payload.days)
+    except Exception:
+        daily = {}
+    db_products = load_db().get("products", [])
+    local_map = {
+        f"{p.get('source')}::{p.get('title')}": p.get("price_history") or []
+        for p in db_products
+    }
+    for item in clean_items:
+        raw_key = f"{item['source']}::{item['title']}"
+        pts = daily.get(_mk_pk(item["title"], item["source"]))
+        if pts:
+            out[raw_key] = [{"price": p.get("price"), "seen_at": p.get("seen_at") or ""} for p in pts]
+        elif raw_key in local_map and local_map[raw_key]:
+            out[raw_key] = [
+                {"price": h.get("price"), "seen_at": h.get("seen_at") or h.get("date") or ""}
+                for h in local_map[raw_key][-payload.days:]
+            ]
+    return {"days": payload.days, "histories": out}
 
 
 @app.get("/api/dashboard/price-history")

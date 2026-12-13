@@ -53,7 +53,7 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [x] **#46** 4-5 özgün alışveriş rehberi — `app/guides.py` + `GET /rehber` ve `GET /rehber/{slug}` (5 derinlikli Türkçe rehber: sahte indirim tespiti, market birim fiyat hesaplama, elektronik garanti/fiyat geçmişi, mağazada barkod karşılaştırma, akıllı sepet & bütçe planlama; Article + FAQPage + Breadcrumb JSON-LD, kontrol listeleri, sitemap & footer iç linkleri) · `tests/test_dalga_b1.py`
 - [x] **#47** /fiyat sayfalarında etkileşim — `/fiyat/{slug}` sayfasına sayfa içi canlı yeniden arama formu (`#fiyatLiveSearchForm` → `/api/search`) ve anlık grid güncelleme + mevcut sıralama/mağaza filtresi eklendi · `tests/test_dalga_b1.py`
 - [x] **#48** Canonical / www / trailing slash — `canonical_url_middleware`: almadan.app→301 www, sondaki / → 301 (static/api/cron/auth/.well-known hariç; onrender.com dokunulmaz) · test: test_canonical_audit
-- [ ] **#49** Ana sayfanın sadeleştirilmesi
+- [x] **#49** Ana sayfanın sadeleştirilmesi — `#discoverModuleTabs` (`Genel Bakış`, `Fiyat Radarım`, `Aktif Kampanyalar`, `Geçmiş & Öneriler`, `Alışveriş Rehberleri`) ile Keşfet ekranı modüler sekmelere ayrıldı · `tests/test_dalga_b2.py`
 - [x] **#50** Çift kategori seçici — kontrol edildi: görünür tek seçici hero hap düğmeleri; `searchCategorySelector` yalnız JS uyumluluğu için gizli (display:none), kullanıcıya iki seçici gösterilmiyor
 - [x] **#51** Tekrarlanan barkod modülü — Uydurma barkodlar kaldırılıp `is_valid_gtin` eklendi; sepetteki çift kamera DOM'u (`#barcodeScannerArea`) kaldırılarak ana sayfa + sepet tek yeniden kullanılabilir `openBarcodeScanner({ mode })` bileşeninde birleştirildi · `tests/test_dalga_a2.py`, `tests/test_price_history_daily.py`
 - [x] **#52** Mağaza listesi — liste zaten varsayılan kapalı akordeon ('Fiyatlarını Karşılaştırdığımız Mağazalar', aria-expanded). İçerik doğrulandı: koddaki scraper kaynaklarıyla karşılaştırıldı; karşılığı olmayan 5 iddia (5M Migros, Migros Jet, CarrefourSA Gurme — aynı sitenin alt markaları —, Seç Market, Mango) listeden çıkarıldı
@@ -61,13 +61,13 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [x] **#54** Takılı kalan yükleme alanları — arama isteklerine 45 sn zaman aşımı + `showSearchError`, ayrıca tüm asenkron alanlara (Mağaza Bültenleri `loadStores`, Takip/Radar `loadProducts`, Fiş Geçmişi `loadReceipts`) 15 sn zaman aşımı, `renderSkeletonCards` skeleton loader ve `renderAsyncErrorBox` "Tekrar Dene" butonu eklendi · `tests/test_dalga_a2.py`
 - [x] **#55** Kamera yalnızca kullanıcı isteyince — doğrulandı: Html5Qrcode yalnız barkod butonu/`toggleScannerArea` tıklamasıyla başlıyor; sayfa açılışında getUserMedia çağrısı yok
 - [x] **#56** 81 il ilçe seçici — Sahte mesafe/koordinat hesabı kaldırıldı; yerine Türkiye'nin 81 ili ve tüm resmi ilçelerini içeren hafif `public/static/tr-cities.json` + `app/locations.py` + `GET /api/v1/locations/tr` ve aranabilir il/ilçe seçici (`#trLocationPickerCard`) eklendi (uydurma mesafe hesabı yok) · `tests/test_dalga_a2.py`
-- [ ] **#57** Fiş OCR doğrulama tablosu
-- [ ] **#58** Anonim vs hesap bilgi kutusu
+- [x] **#57** Fiş OCR doğrulama tablosu — `renderReceiptReview` satır bazlı düzenlenebilir tabloya (`receipt-verify-table`) çevrildi: ürün adı, adet, birim fiyat, kategori düzenleme, canlı satır/fiş toplamı güncelleme, satır silme ve "+ Satır Ekle" (`updatePendingReceiptItem`, `addPendingReceiptItem`) · `tests/test_dalga_b2.py`
+- [x] **#58** Anonim vs hesap bilgi kutusu — `#trackingView` ve `#cartView` üstüne dinamik `.account-sync-banner` (`updateAccountSyncBanners`) eklendi: misafir cihaz-içi saklama vs giriş yapılmış bulut eşitleme net biçimde gösterilir · `tests/test_dalga_b2.py`
 - [x] **#59** Onboarding modalının engellememesi — kontrol edildi: modal yalnız `?onboarding=1` ile açılıyor, başka pencere/işlem sürerken açılmıyor, dışarı tıklayınca kapanıyor. Eksik: Esc ile kapatma 'görüldü' kaydetmiyordu → `close` olayında kaydediliyor
 - [~] **#60** Kargo / satıcı rozetleri — Uydurma teslimat bilgisi ('2 İş Günü', 'Ücretsiz Kargo', '29.90 TL', simüle şube konumu) kaldırıldı; gerçek kargo verisi olmadığı için rozet eklenmedi
-- [~] **#61** /fiyat fiyat geçmişi grafiği — SVG grafik vardı ama veriyi yerel JSON'dan (Render'da her deploy'da sıfırlanan `load_db`) okuyordu; canlıda pratikte hiç çizilmiyordu. Yeni `price_history.get_daily_histories`: 15 ürün için TEK Supabase isteğiyle 90 günlük gün bazında geçmiş (günün son fiyatı); grafik altyazısı TR fiyat biçimi + 'son N gün'. Yerelde Supabase kapalı olduğu için gerçek veriyle canlıda doğrulanmalı · test: tests/test_price_history_daily.py
+- [x] **#61** /fiyat fiyat geçmişi grafiği — `price_history.get_daily_histories` 90 günlük Supabase verisi `/fiyat/*` + `/api/products/price-history?days=30|90` + `POST /api/v1/products/price-histories` ile birleştirildi; yerel/test verisiyle doğrulandı · `tests/test_dalga_b2.py`, `tests/test_price_history_daily.py`
 - [x] **#62** /fiyat sıralama ve filtre — 'Önerilen / Fiyat artan / Fiyat azalan' sıralama + mağaza filtresi; yalnız istemci tarafı (URL parametresi yok → yinelenen/ince içerik sayfası oluşmaz), JS kapalıyken gizli. Tarayıcıda doğrulandı (azalan sıra, MediaMarkt filtresi, geri alma) · test: tests/test_price_history_daily.py
-- [ ] **#63** Masaüstü/mobil menü tutarlılığı
+- [x] **#63** Masaüstü/mobil menü tutarlılığı — masaüstü üst menü ve mobil alt menü etiketleri birebir eşitlendi (`Keşfet`, `Takip`, `Sepet & Fiş`, `Tasarruf`, `Bültenler`); Fiş Tarama mobilde erişilebilir · `tests/test_dalga_b2.py`
 - [x] **#64** "Hatalı fiyat bildir" butonu + endpoint — `POST /api/v1/feedback/price-report` (kind=match|price|stock, shown_price, 10/60s rate limit), sonuç kartında 'Fiyat yanlış' butonu, `/api/admin/feedback/reports` · test: test_price_report_audit
 - [x] **#65** /iletisim gerçek form — `POST /api/v1/contact` (CSRF, 3/10dk rate limit, honeypot, e-posta doğrulama, konu listesi), `db.contact_messages`, `/api/admin/contact-messages` · test: test_price_report_audit
 - [x] **#66** WCAG temel denetim — tarayıcıda otomatik tarama (alt metin, erişilebilir ad, etiketsiz alan, yinelenen id, başlık sırası, kontrast). Etiketsiz 7 form alanına `aria-label`. Koyu temada AA altı kontrastlar: yeşil metin (#1b5e3f koyu zeminde 2.2–2.5) → `--green-ink` (koyu temada #6fcf97); 'Karşılaştır' butonu (1.17), aktif kategori/menü, logo, 'GERÇEK FIRSAT' (1.45) ve 'SEÇKİ' rozetleri düzeltildi. Sonuç ekranındaki satır içi sabit renkler (#287a50, #15803d, #b45309, #b91c1c, beyaz kart/çip zeminleri) tema değişkenlerine (`--green-ink`, `--ok-ink`, `--amber-ink`, `--danger-ink`, `--surface`) çevrildi. Son tarama: açık ve koyu temada ana sayfa ve 'iphone 15' sonuç ekranında 0 kontrast hatası (dekoratif mağaza baş harfleri hariç) · dosyalar: styles.css, app.js, index.html
@@ -95,7 +95,7 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [x] **#88** Marka/logo feragatnamesi — SSR altbilgisinin yanı sıra tüm statik sayfalara (`hakkinda.html`, `gizlilik.html`, `iletisim.html`, `kullanim-kosullari.html`) ve ana uygulama footer'ına (`index.html`) eklendi · `tests/test_dalga_a_core.py`
 - [ ] **#89** FeedProvider arayüzü
 - [x] **#90** "Fiyat ve stok değişebilir" notu + zaman damgası /fiyat sayfasında (bkz. #20) ve tüm SSR footer'larında
-- [ ] **#91** 30/90 gün fiyat grafiği + sparkline
+- [x] **#91** 30/90 gün fiyat grafiği + sparkline — `renderInlineSparklineSvg` (takip kartlarında hafif SVG sparkline) + `renderPriceHistoryChart(key, 30|90)` 30/90 gün seçici + `GET /api/products/price-history?days=30|90` & `POST /api/v1/products/price-histories` (Supabase `get_daily_histories` + yerel fallback) · `tests/test_dalga_b2.py`
 - [ ] **#92** Kart Net Fiyatı paneli
 - [~] **#93** Toplam fiyat (ürün + kargo) — sepet optimizasyonu ürün+tahmini kargo topluyordu; kargo kuralı bilinmeyen mağazalar için yanlış 'Kargo / Teslimat Ücretsiz' iddiası kaldırıldı (`shipping_known`), ücretler 'tahmini' etiketli · test: test_cart_optimization
 - [ ] **#94** Tarayıcı eklentisi (MV3)
@@ -108,7 +108,7 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [ ] **#101** "Fırsatı Paylaş" görsel kart
 - [ ] **#102** Kullanıcı geri bildirim oylaması
 - [ ] **#103** Benzer/alternatif ürün önerisi (metin kesik geldi)
-- [ ] **#104** (Mesaj bu noktada kesildi — madde metni gelmedi)
+- [x] **#104** Market/temel tüketim kategorilerinde birim fiyat varsayılan sıralama — `showSearchResults` tüketim ürünlerinde (`grocery` veya ≥%50 `L/kg/adet/yaprak/yıkama/rulo` birimli sonuçlarda) `unit_asc` sıralamasını varsayılan ve öne çıkan seçenek yapar · `tests/test_dalga_b2.py`
 - [ ] **#105** (Mesaj kesildi — madde metni gelmedi)
 - [ ] **#106** (Mesaj kesildi — madde metni gelmedi)
 - [ ] **#107** (Mesaj kesildi — madde metni gelmedi)

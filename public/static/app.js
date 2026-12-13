@@ -1155,6 +1155,18 @@ async function confirmPhoneVerification(phone) {
   }
 }
 
+function updateAccountSyncBanners() {
+  const authed = Boolean(state.auth && state.auth.authenticated);
+  const email = state.auth?.user?.email || "";
+  document.querySelectorAll("[data-sync-banner]").forEach((el) => {
+    if (authed) {
+      el.innerHTML = `<span><strong>Bulut Eşitleme Açık</strong> (${escapeHtml(email || "Hesabın")}): Takip, sepet ve fiş verilerin tüm cihazlarında eşitleniyor.</span>`;
+    } else {
+      el.innerHTML = `<span><strong>Misafir Modu:</strong> Verilerin yalnızca bu cihazda tutulur. Bulutta eşitlemek ve e-posta bildirimi almak için giriş yap.</span><button type="button" class="text-button" onclick="showAccount()">Giriş Yap</button>`;
+    }
+  });
+}
+
 function renderAccountButton() {
   const label = document.getElementById("accountButtonLabel");
   const button = document.getElementById("accountButton");
@@ -1167,7 +1179,44 @@ function renderAccountButton() {
     label.textContent = "Giriş";
     button.title = "Giriş yap veya hesap oluştur";
   }
+  updateAccountSyncBanners();
 }
+
+window.openAccountDialog = () => showAccount();
+
+/* ── Keşfet Modüler Sekme Geçişi (audit #49) ─────────────────────────────── */
+window.switchDiscoverTab = function(tab, btn) {
+  document.querySelectorAll("#discoverModuleTabs .discover-mod-tab[data-discover-tab]").forEach((b) => {
+    b.classList.toggle("active", b === btn || b.getAttribute("data-discover-tab") === tab);
+  });
+  const strip = document.querySelector("#discoverView .feature-strip-grid");
+  const camps = document.getElementById("latestCampaignsSection");
+  const picks = document.getElementById("editorialPicksSection");
+  const radarHeading = document.getElementById("dealGrid")?.previousElementSibling;
+  const dealGrid = document.getElementById("dealGrid");
+  const recs = document.getElementById("recommendationsSection");
+  const recent = document.getElementById("recentlyViewedSection");
+
+  const setShow = (el, visible) => {
+    if (!el) return;
+    el.style.display = visible ? "" : "none";
+  };
+  if (tab === "all") {
+    [strip, camps, picks, radarHeading, dealGrid, recs, recent].forEach(el => setShow(el, true));
+  } else if (tab === "radar") {
+    setShow(strip, false); setShow(camps, false); setShow(picks, false);
+    setShow(radarHeading, true); setShow(dealGrid, true);
+    setShow(recs, false); setShow(recent, false);
+  } else if (tab === "campaigns") {
+    setShow(strip, false); setShow(camps, true); setShow(picks, true);
+    setShow(radarHeading, false); setShow(dealGrid, false);
+    setShow(recs, false); setShow(recent, false);
+  } else if (tab === "history") {
+    setShow(strip, false); setShow(camps, false); setShow(picks, false);
+    setShow(radarHeading, false); setShow(dealGrid, false);
+    setShow(recs, true); setShow(recent, true);
+  }
+};
 
 let activeAuthMethod = "email"; // "email" or "sms"
 let authFormMode = "login"; // "login" or "signup" -- sadece "email" sekmesi için
@@ -1984,6 +2033,7 @@ function renderTracking() {
         </span>
         <span class="tracking-price">
           <strong>${currency.format(product.current_price)}</strong>
+          ${isFeatureEnabled("price_sparkline") ? renderInlineSparklineSvg(product.price_history) : ""}
           <span>${difference > 0 ? currency.format(difference) + " düştü" : "Takipte"}</span>
           ${discountPercent > 0 ? `<span class="discount-badge" style="position: static; display: inline-block; margin-top: 4px; padding: 2px 5px; font-size: 10px;">-%${discountPercent}</span>` : ""}
         </span>
@@ -2755,7 +2805,14 @@ function showSearchResults(response) {
   window._lastSearchResponse = response;
   const allProducts = response.products || [];
   const activeStoreFilter = response._storeFilter || "ALL";
-  const activeSortMode = response._sortMode || "price_asc";
+  // #104: Market / temel tüketim kategorilerinde birim fiyat (₺/L, ₺/kg, ₺/adet, ₺/yaprak, ₺/yıkama) varsayılan sıralama
+  const _consumableUnits = new Set(["L", "kg", "adet", "yaprak", "yıkama", "rulo"]);
+  const _unitCount = allProducts.filter(p => p.extra_info?.unit_price > 0 && _consumableUnits.has(p.extra_info?.unit)).length;
+  const isConsumableDefault = isFeatureEnabled("unit_price_default_sort") && (
+    (response.category === "grocery" && _unitCount >= 2) ||
+    (allProducts.length >= 2 && _unitCount >= Math.ceil(allProducts.length * 0.5))
+  );
+  const activeSortMode = response._sortMode || (isConsumableDefault ? "unit_asc" : "price_asc");
 
   let products = allProducts.slice();
   if (activeStoreFilter !== "ALL") {
@@ -2926,7 +2983,7 @@ function showSearchResults(response) {
           </button>
           <button type="button" onclick="applySearchSortAndFilter('${escapeHtml(activeStoreFilter)}', 'unit_asc')"
             style="font-size:11px;font-weight:700;padding:4px 9px;border-radius:6px;cursor:pointer;border:1px solid ${activeSortMode === 'unit_asc' ? '#287a50' : 'var(--line)'};background:${activeSortMode === 'unit_asc' ? '#287a50' : 'var(--surface)'};color:${activeSortMode === 'unit_asc' ? '#fff' : 'var(--ink)'};">
-            Birim Fiyat (Lt/Kg)
+            Birim Fiyat (₺/L · kg · adet · yaprak · yıkama)${isConsumableDefault ? " ★" : ""}
           </button>
         </div>
       </div>` : ""}
@@ -5779,19 +5836,38 @@ function renderReceiptReview() {
           value="${Number(receipt.total || calculatePendingReceiptTotal()).toFixed(2)}">
       </label>
     </div>
-    ${itemsList.length > 0 ? `
-      <div class="receipt-history-products" style="margin: 10px 0;">
-        ${itemsList.map((item, idx) => `
-          <div class="receipt-history-product" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-            <span>${escapeHtml(item.title || "")}${Number(item.quantity || 1) > 1 ? ` × ${item.quantity}` : ""}</span>
-            <span style="display:flex; align-items:center; gap:6px;">
-              <strong>${currency.format(Number(item.price || 0) * Number(item.quantity || 1))}</strong>
-              <button type="button" class="icon-button light" onclick="removePendingReceiptItem(${idx})" title="Kalemi çıkar">✕</button>
-            </span>
-          </div>
-        `).join("")}
-      </div>
-    ` : ""}
+    <div class="receipt-verify-table-wrap">
+      <table class="receipt-verify-table" aria-label="Fiş kalemleri doğrulama tablosu">
+        <thead>
+          <tr>
+            <th>Ürün Adı</th>
+            <th style="width:68px;">Adet</th>
+            <th style="width:94px;">Birim (₺)</th>
+            <th style="width:110px;">Kategori</th>
+            <th style="width:86px;">Tutar</th>
+            <th style="width:36px;"></th>
+          </tr>
+        </thead>
+        <tbody>
+          ${itemsList.map((item, idx) => {
+            const qty = Number(item.quantity || 1);
+            const price = Number(item.price || 0);
+            return `
+            <tr>
+              <td><input type="text" aria-label="Ürün adı ${idx + 1}" value="${escapeHtml(item.title || "")}" onchange="updatePendingReceiptItem(${idx}, 'title', this.value)"></td>
+              <td><input type="number" min="0.1" step="0.1" aria-label="Adet ${idx + 1}" value="${qty}" onchange="updatePendingReceiptItem(${idx}, 'quantity', this.value)"></td>
+              <td><input type="number" min="0" step="0.01" aria-label="Birim fiyat ${idx + 1}" value="${price.toFixed(2)}" onchange="updatePendingReceiptItem(${idx}, 'price', this.value)"></td>
+              <td><select aria-label="Kategori ${idx + 1}" onchange="updatePendingReceiptItem(${idx}, 'category', this.value)">${receiptCategoryOptions(item.category || "grocery")}</select></td>
+              <td><strong id="receiptRowTotal-${idx}">${currency.format(price * qty)}</strong></td>
+              <td><button type="button" class="icon-button light" onclick="removePendingReceiptItem(${idx})" title="Kalemi çıkar" aria-label="Satırı sil">✕</button></td>
+            </tr>`;
+          }).join("")}
+        </tbody>
+      </table>
+    </div>
+    <div style="margin:6px 0 12px;">
+      <button type="button" class="secondary-button" style="font-size:12px;padding:6px 12px;" onclick="addPendingReceiptItem()">+ Satır Ekle</button>
+    </div>
     <div class="receipt-review-actions">
       <button type="button" class="secondary-button" onclick="cancelReceiptReview()">Vazgeç</button>
       ${receipt.demo
@@ -5802,6 +5878,31 @@ function renderReceiptReview() {
     </div>
   `;
   lucide.createIcons();
+}
+
+function updatePendingReceiptItem(idx, field, value) {
+  if (!state.pendingReceipt || !Array.isArray(state.pendingReceipt.items)) return;
+  const item = state.pendingReceipt.items[idx];
+  if (!item) return;
+  if (field === "title" || field === "category") {
+    item[field] = String(value || "").trim();
+  } else {
+    const num = parseFloat(String(value).replace(",", "."));
+    item[field] = Number.isFinite(num) && num >= 0 ? num : 0;
+  }
+  const rowEl = document.getElementById(`receiptRowTotal-${idx}`);
+  if (rowEl) rowEl.textContent = currency.format(Number(item.price || 0) * Number(item.quantity || 1));
+  const totalEl = document.getElementById("receiptReviewTotal");
+  const nextTotal = calculatePendingReceiptTotal();
+  state.pendingReceipt.total = nextTotal;
+  if (totalEl) totalEl.value = nextTotal.toFixed(2);
+}
+
+function addPendingReceiptItem() {
+  if (!state.pendingReceipt) return;
+  state.pendingReceipt.items = state.pendingReceipt.items || [];
+  state.pendingReceipt.items.push({ title: "Yeni Ürün", quantity: 1, price: 0, category: "grocery" });
+  renderReceiptReview();
 }
 
 function receiptCategoryOptions(selected) {
@@ -8353,15 +8454,44 @@ function shareProductWhatsApp(parsedOrProduct) {
 
 let productPriceHistoryChartInstance = null;
 
-async function renderPriceHistoryChart(productKey) {
+/* ── Hafif SVG Sparkline & 30/90 Günlük Fiyat Grafiği (audit #91, #61) ──── */
+function renderInlineSparklineSvg(points, width = 96, height = 28) {
+  const vals = (points || []).map(p => Number(typeof p === "number" ? p : p?.price)).filter(n => Number.isFinite(n) && n > 0);
+  if (vals.length < 2) return "";
+  const min = Math.min(...vals);
+  const max = Math.max(...vals);
+  const span = max - min || 1;
+  const coords = vals.map((v, i) => {
+    const x = ((i / (vals.length - 1)) * (width - 6) + 3).toFixed(1);
+    const y = ((height - 4) - ((v - min) / span) * (height - 8)).toFixed(1);
+    return `${x},${y}`;
+  }).join(" ");
+  const isUp = vals[vals.length - 1] > vals[0];
+  const color = isUp ? "#dc2626" : "#287a50";
+  return `<span class="sparkline-chip" title="En düşük: ${escapeHtml(currency.format(min))} · En yüksek: ${escapeHtml(currency.format(max))}"><svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" aria-hidden="true"><polyline fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${coords}" /></svg><span>${vals.length}g</span></span>`;
+}
+
+async function renderPriceHistoryChart(productKey, days = 90) {
   const container = document.getElementById("parsedPriceHistoryChartContainer");
   const canvas = document.getElementById("parsedPriceHistoryChart");
   const emptyState = document.getElementById("parsedPriceHistoryEmptyState");
   const inner = document.getElementById("parsedPriceHistoryChartInner");
   if (!container || !canvas) return;
 
+  // 30 / 90 gün geçiş düğmelerini üstte göster
+  let rangeBar = document.getElementById("priceHistoryRangeBar");
+  if (!rangeBar) {
+    rangeBar = document.createElement("div");
+    rangeBar.id = "priceHistoryRangeBar";
+    rangeBar.style.cssText = "display:flex;gap:6px;align-items:center;margin-bottom:8px;";
+    container.prepend(rangeBar);
+  }
+  rangeBar.innerHTML = [30, 90].map(d =>
+    `<button type="button" class="discover-mod-tab ${days === d ? "active" : ""}" style="padding:4px 10px;font-size:11.5px;" onclick="renderPriceHistoryChart(${inlineJsArg(productKey)}, ${d})">Son ${d} Gün</button>`
+  ).join("");
+
   try {
-    const res = await api(`/api/products/price-history?product_key=${encodeURIComponent(productKey)}`, { signal: null });
+    const res = await api(`/api/products/price-history?product_key=${encodeURIComponent(productKey)}&days=${encodeURIComponent(days)}`, { signal: null, timeoutMs: 12000 });
     const history = res.history || [];
 
     if (history.length === 0) {
