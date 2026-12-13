@@ -94,3 +94,41 @@ def test_accessory_tail_after_trailing_product_noun(query, title, expected):
 def test_extract_warranty_type(title, expected):
     from app.comparator import extract_warranty_type
     assert extract_warranty_type(title) == expected
+
+
+@pytest.mark.parametrize("query,expected", [
+    ("iphone 15 128gb", "iphone 15 128 gb"),
+    ("coca cola 1lt", "coca cola 1 lt"),
+    ("samsung 5g telefon", "samsung 5g telefon"),
+    ("rtx4060", "rtx4060"),
+])
+def test_glued_units_are_split(query, expected):
+    assert correct_query(query) == expected
+
+
+@pytest.mark.parametrize("title,expected", [
+    ("Coca Cola 4x1 Lt", 4), ("12x330ml kola", 12), ("Halı 120x180 cm", None),
+])
+def test_pack_count_n_by_size(title, expected):
+    from app.brands import extract_pack_count
+    assert extract_pack_count(title) == expected
+
+
+def test_spec_query_rejects_content_variant_keeps_model_suffix():
+    from app.brands import title_matches_query
+    assert not title_matches_query("coca cola 1 lt", "Coca-Cola Zero Sugar 1 L")
+    assert title_matches_query("coca cola 1 lt", "Coca Cola 1 L")
+    assert title_matches_query("ssd 1 tb", "Samsung 990 Pro 1 TB NVMe SSD")
+
+
+def test_pack_fallback_when_few_singles():
+    from app.comparator import postprocess_search_products
+    titles = ["Coca Cola 1 lt 4'lü", "Coca Cola Kola Orijinal Tat 1 Lt", "Coca-Cola 1 lt 6 lı",
+              "Coca Cola Zero 1 Lt 6 Adet", "Coca Cola 1 Lt X 96 Adet"]
+    raw = [{"title": t, "price": 100.0 + i, "source": "s%d" % i, "url": "https://x/%d" % i}
+           for i, t in enumerate(titles)]
+    kept = [p["title"] for p in postprocess_search_products("coca cola 1 lt", raw)]
+    assert kept[0] == "Coca Cola Kola Orijinal Tat 1 Lt"          # tekli önde
+    assert "Coca Cola 1 lt 4'lü" in kept and "Coca-Cola 1 lt 6 lı" in kept
+    assert "Coca Cola Zero 1 Lt 6 Adet" not in kept               # varyant
+    assert "Coca Cola 1 Lt X 96 Adet" not in kept                 # koli

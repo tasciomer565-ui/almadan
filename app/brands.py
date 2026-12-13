@@ -160,6 +160,11 @@ _VARIANT_WORDS = frozenset({
 })
 
 
+# İçerik varyantları: model eki (pro/max/mini) değil, ürünün kendisini
+# değiştiren ifadeler (Zero kola ≠ kola, laktozsuz süt ≠ süt).
+_CONTENT_VARIANTS = frozenset({"zero", "diet", "light", "laktozsuz", "sekersiz", "yagsiz"})
+
+
 # Çoklu paket: "4'lü", "2 li", "6 adet" (normalize sonrası ü->u, ı->i).
 # "x" biçimleri bilerek dışarıda: "120x180 cm" gibi boyutlarla karışıyor;
 # gerçek paketlerde neredeyse her zaman "adet" ya da "'lü" da geçiyor.
@@ -180,6 +185,11 @@ def extract_pack_count(title: str) -> int | None:
         n = int(m.group(1))
         if 2 <= n <= 48:
             return n
+    # "4x1 Lt", "6 x 200 ml", "12x330ml": adet × birim ölçü (boyut "120x180 cm"
+    # değil: yalnız hacim/ağırlık birimleriyle).
+    mu = re.search(r"(?<![a-z0-9])(\d{1,2})\s*x\s*\d+(?:[.,]\d+)?\s*(?:lt|l|litre|ml|cl|gr|g|kg)(?![a-z])", text)
+    if mu and 2 <= int(mu.group(1)) <= 48:
+        return int(mu.group(1))
     return None
 
 
@@ -223,13 +233,16 @@ _matcher = FuzzyMatcher()
 SAME_PRODUCT_THRESHOLD = 0.6
 
 
-def _specs_conflict(a: ProductSignature, b: ProductSignature) -> bool:
+def _specs_conflict(a: ProductSignature, b: ProductSignature, ignore_pack: bool = False) -> bool:
     """Aynı ölçü türü iki tarafta da varsa değerleri birebir uymalı.
 
     "adet" (çoklu paket) özel: bir tarafta 4'lü paket varken diğer tarafta
     paket bilgisi yoksa tekli kabul edilir ve ÇATIŞIR -- 4'lü 1 L süt, tekli
     1 L sütle aynı ürün değildir ("En Yüksek" istatistiğini ve birim fiyatı
     bozuyordu)."""
+    if ignore_pack:
+        a = ProductSignature(a.brand, a.models, frozenset(x for x in a.specs if x[0] != "adet"), a.variants)
+        b = ProductSignature(b.brand, b.models, frozenset(x for x in b.specs if x[0] != "adet"), b.variants)
     if any(k == "adet" for k, _ in a.specs) != any(k == "adet" for k, _ in b.specs):
         return True
     kinds_a = {kind: set() for kind, _ in a.specs}
@@ -395,8 +408,11 @@ def is_specific_query(query: str) -> bool:
 _STORAGE_SIZES = frozenset({"16", "32", "64", "128", "256", "512", "1024"})
 
 
-def title_matches_query(query: str, title: str) -> bool:
-    """Başlık, sorgunun istediği model/varyant/ölçüyü taşıyor mu."""
+def title_matches_query(query: str, title: str, allow_packs: bool = False) -> bool:
+    """Başlık, sorgunun istediği model/varyant/ölçüyü taşıyor mu.
+
+    allow_packs=True: aynı ürünün çoklu paketi de ("1 lt" sorgusuna "1 Lt
+    4'lü") kabul edilir -- tekli sonuç azken yedek olarak kullanılır."""
     q_sig, t_sig = product_signature(query), product_signature(title)
     q_numbers = _query_numbers(query)
     tokens = set(_title_tokens(title))
@@ -410,11 +426,15 @@ def title_matches_query(query: str, title: str) -> bool:
     # Sorgu hiçbir ölçü belirtmiyorsa ("tuvalet kağıdı", "selpak peçete")
     # tekli/paket asimetrisi uygulanmaz: aksi halde paketsiz TEK bir başlık
     # bulunca 32'li/40'lı bütün paketler eleniyordu (47 → 1 sonuç).
-    if q_sig.specs and _specs_conflict(q_sig, t_sig):
+    if q_sig.specs and _specs_conflict(q_sig, t_sig, ignore_pack=allow_packs):
         return False
 
     specific = bool(q_sig.models or q_numbers)
     if not specific:
+        # Ölçülü ama modelsiz sorgu ("coca cola 1 lt"): sorguda olmayan
+        # varyant (Zero/Light/şekersiz) başka üründür.
+        if q_sig.specs and (t_sig.variants & _CONTENT_VARIANTS) - q_sig.variants:
+            return False
         return True  # genel sorgu ("nike air max"): mevcut süzgeçlere bırak
 
     # Birimsiz depolama boyutu ("iphone 16 pro max 256"): başlıktaki "256 GB"

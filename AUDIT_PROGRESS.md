@@ -18,7 +18,7 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [x] **#11** /rekortmenler önceki fiyat + tarih, lüks dengesi — Önceki fiyat + tarih + son kontrol; `balance_movers` (en fazla 4 lüks, mağaza başı 6) · testler
 - [x] **#12** /trend test verisi temizliği — `is_publishable_search_term`; geçersiz sorgular `url_search_unlisted` olarak loglanır · testler
 - [x] **#13** /trend minimum eşik — En az 2 farklı ziyaretçi/saat dilimi eşiği; boşsa noindex · testler
-- [~] **#14** Sorgu normalizasyonu (8Gb/8 GB) — `normalize_search_term` (8Gb/8 GB, İ/ı) trend kümelemede kullanılıyor; arama motorunun kendi `correct_query` normalizasyonu ayrıca var
+- [x] **#14** Sorgu normalizasyonu (8Gb/8 GB) — arama motoruna da eklendi: `split_glued_units` ("128gb" → "128 gb", "1lt" → "1 lt"; "5g", "ps5", "rtx4060" korunur). Canlı: "iphone 15 128gb" 1 → 8 (ayrık yazımla aynı), "16gb ram ddr4" 7 → 16. Ayrıca "4x1 L" / "12x330ml" paket olarak tanınıyor; ölçülü sorguda tekli ürün azsa aynı ürünün ≤12'li paketleri ikincil sırada listeleniyor (Zero/Light, %2,5 yağlı, çocuk devam sütü, koliler hariç) · test: tests/test_query_turkish_restore.py
 - [x] **#15** /kuponlar tekrar eden kayıtlar — `dedupe_campaigns` (mağaza+başlık+gün; içeriksiz 'güncellendi' satırları atılır). Not: DB'de unique index migration'ı MANUAL_ACTIONS'ta
 - [x] **#16** /kuponlar boş "Yakında" kupon alanı ve ham slug — Sahte 'Kupon kodu: Yakında' alanı kaldırıldı, ham slug yerine `store_display_name` · testler
 - [x] **#17** Boş mağaza sayfaları — aktif kampanya yoksa `noindex, follow`, net açıklama + mağaza adıyla arama linki; sitemap'e yalnız dolu mağazalar (`scripts/generate_sitemap.py::_stores_with_active_campaigns`) · `tests/test_ssr_shell_audit.py`

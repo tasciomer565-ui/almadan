@@ -223,18 +223,34 @@ def _transposition_match(word: str, vocab: set[str]) -> str | None:
     return None
 
 
+_GLUED_UNIT_RE = re.compile(
+    r"(?<![a-z0-9])(\d+(?:[.,]\d+)?)(gb|tb|mb|ml|lt|kg|gr|cm|mm|mah|inch|inc)(?![a-zçğıöşü])",
+    re.IGNORECASE,
+)
+
+
+def split_glued_units(query: str) -> str:
+    """"128gb" → "128 gb", "1lt" → "1 lt": başlıklar çoğunlukla ayrık yazıyor
+    ("128 GB"); bitişik sorgu kelime eşleşmesinde 33 ham sonucun 32'sini
+    eliyordu. "5g" (ağ), "ps5", "rtx4060" gibi model/teknoloji ifadelerine
+    dokunmaz (tek harfli "g" birimi listede yok)."""
+    return _GLUED_UNIT_RE.sub(lambda m: f"{m.group(1)} {m.group(2)}", query or "")
+
+
 def correct_query(query: str) -> str:
     """Sorgudaki kelimeleri bilinen kelime dağarcığına göre yazım-hatası
     toleranslı biçimde düzeltir. Zaten bilinen ya da kısa kelimelere
     dokunmaz; sadece iyi bir eşleşme bulunursa değiştirir."""
-    if not _RAPIDFUZZ_AVAILABLE or not query or not query.strip():
+    if not query or not query.strip():
         return query
+    if not _RAPIDFUZZ_AVAILABLE:
+        return split_glued_units(restore_turkish_chars(query))
 
     static_vocab = _static_vocabulary()
     learned_vocab = set(_learned_vocabulary().keys())
     full_vocab = static_vocab | learned_vocab | _KNOWN_CORRECT_WORDS
     if not full_vocab:
-        return query
+        return split_glued_units(restore_turkish_chars(query))
 
     vocab_list = list(full_vocab)
     words = query.split()
@@ -283,7 +299,7 @@ def correct_query(query: str) -> str:
             corrected_words.append(raw_word)
 
     result = " ".join(corrected_words) if changed else query
-    return restore_turkish_chars(result)
+    return split_glued_units(restore_turkish_chars(result))
 
 
 def learn_from_products(products: list[dict], category: str) -> int:

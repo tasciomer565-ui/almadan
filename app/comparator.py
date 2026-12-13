@@ -4602,6 +4602,15 @@ def strip_size_tokens(query: str) -> str:
     return stripped or query
 
 
+# Paket yedeğinde (bkz. postprocess) sorguda yoksa ürünü başka varyant yapan kelimeler.
+_PACK_FALLBACK_VARIANT_WORDS = frozenset({
+    "protein", "yarım", "yarim", "%1", "%1,5", "%3", "organik", "kakaolu", "çilekli",
+    "cilekli", "muzlu", "aromalı", "aromali", "vanilyalı", "vanilyali", "zero", "light",
+    "şekersiz", "sekersiz", "laktozsuz", "diet", "kafeinsiz", "çocuk", "cocuk",
+    "devam", "bebek", "bitkisel", "keçi", "keci", "aromalı",
+})
+
+
 def postprocess_search_products(query: str, all_products: list) -> list[dict]:
     """Ham tarama/cache sonucunu kullaniciya (ve /fiyat sayfasina) gosterilen
     listeye cevirir: alaka/marka filtresi, dedup, magaza cesitliligi, limit,
@@ -4663,6 +4672,39 @@ def postprocess_search_products(query: str, all_products: list) -> list[dict]:
         # başlığını, "playstation 5" sorgusu "PS5" başlığını da kabul etsin.
         _kept = [p for p in filtered_products
                  if title_matches_query(corrected_query, alias_augmented_title(str(p.get("title") or "")))]
+        # Ölçülü sorguda ("coca cola 1 lt") tekli ürün azsa aynı ürünün çoklu
+        # paketleri de gelsin (34 ham sonucun 30'u paketti, liste 3 üründe
+        # kalıyordu). Paketler ikincil sıralanır; birim fiyat kıyası korunur.
+        from app.brands import extract_pack_count, product_signature
+        _q_sig = product_signature(corrected_query)
+        if (len(_kept) < 4 and _q_sig.specs
+                and not any(k == "adet" for k, _ in _q_sig.specs)):
+            _kept_ids = {id(p) for p in _kept}
+            for p in filtered_products:
+                if id(p) in _kept_ids:
+                    continue
+                _t = alias_augmented_title(str(p.get("title") or ""))
+                _n = extract_pack_count(_t) or 1
+                if not (1 < _n <= 12):
+                    continue  # 24/96'lı koliler bireysel alışveriş değil
+                if not product_signature(_t).variants <= _q_sig.variants:
+                    continue  # Zero/Light/şekersiz başka ürün
+                _t_words = set(re.findall(r"[a-z0-9%çğıöşü]+", _lower_variants(_t)))
+                _q_words = set(re.findall(r"[a-z0-9%çğıöşü]+", _lower_variants(corrected_query)))
+                if (_t_words & _PACK_FALLBACK_VARIANT_WORDS) - _q_words:
+                    continue  # "protein", "kakaolu", "çocuk devam" süt ≠ "süt"
+                if re.search(r"%\s*\d", _lower_variants(_t)) and "%" not in corrected_query:
+                    continue  # "%2,5 yağlı" ayrı varyant
+                # Sorgunun her kelimesi (ek almış haliyle de) başlıkta olmalı:
+                # "pınar süt" → "Pınar ... Fındık İçeceği" paketi gelmesin.
+                if not all(
+                    any(tw.startswith(qw) for tw in _t_words)
+                    for qw in _q_words if qw.isalpha() and len(qw) >= 2 and qw not in ("lt", "ml", "gr", "kg", "gb", "tb", "cl")
+                ):
+                    continue
+                if title_matches_query(corrected_query, _t, allow_packs=True):
+                    p["_pack_fallback"] = True
+                    _kept.append(p)
         if _kept:
             filtered_products = _kept
         elif is_specific_query(corrected_query):
@@ -4757,7 +4799,7 @@ def postprocess_search_products(query: str, all_products: list) -> list[dict]:
             p.setdefault("extra_info", {})["warranty"] = warranty
 
     for p in in_stock + out_of_stock:
-        p["_secondary"] = is_secondary_item(corrected_query, p.get("title", ""))
+        p["_secondary"] = bool(p.pop("_pack_fallback", False)) or is_secondary_item(corrected_query, p.get("title", ""))
 
     def _sort_key(item: dict) -> tuple[int, int, float]:
         refurb_pen = 1 if (not query_is_refurb and item.get("extra_info", {}).get("refurbished")) else 0
