@@ -113,7 +113,7 @@ def test_consent_script_loads_before_adsense_everywhere():
 def test_privacy_policy_has_controller_and_processing_sections():
     from pathlib import Path
     html = Path("public/static/gizlilik.html").read_text(encoding="utf-8")
-    for needle in ["Veri sorumlusu", "[DOLDURULACAK]", "Kamera ve fotoğraflar", "Konum (isteğe bağlı)",
+    for needle in ["Veri sorumlusu", "[DOLDURULACAK]", "Kamera ve fotoğraflar", "Konum verisi toplamıyoruz",
                    "yurt dışına aktarım", "OCR.space"]:
         assert needle in html, needle
     assert "Hiçbir veri satılmaz veya reklam amacıyla paylaşılmaz" not in html

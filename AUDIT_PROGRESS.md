@@ -33,7 +33,7 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [x] **#26** tr-TR sayı formatı — JS'deki 15 `toFixed(2)` fiyat gösterimi `currency.format` (Intl tr-TR) yapıldı; mesafe tr-TR
 - [x] **#27** Para birimi tek standart — tümü `₺1.299,90` (Intl TRY)
 - [x] **#28** Tek hitap dili — index/app.js'deki 20+ "siz" kalıbı (girin, deneyin, sepetiniz…) "sen"e çevrildi
-- [ ] **#29** Tipografi (-- → —, çift boşluk)
+- [x] **#29** Tipografi — görünür metinlerde '--' → '—' ('-- Barkod Seçin --' → 'Barkod seç…'), 30+ yükleme metninde '...' → '…', çift boşluk taraması temiz; kalan 'Sizin için' → 'Senin için', 'Sepet veri spektrumu çözümleniyor' → 'Sepet analiz ediliyor…'
 - [x] **#30** Breadcrumb — ayırıcılar boşluklu + `aria-hidden`, kapsayıcı `<nav aria-label>`
 - [x] **#31** Ana sayfa örnek kartı — "Örnek Görünüm · Rakamlar temsilîdir" olarak etiketlendi, CTA canlı aramaya gidiyor
 - [ ] **#32** Özellik iddialarının dürüstleştirilmesi
@@ -89,7 +89,7 @@ Durum: `[x]` tamamlandı · `[~]` kısmen · `[!]` atlandı/manuel · `[ ]` hen�
 - [x] **#82** Gizlilik: AdSense çelişkisi — 'Hiçbir veri reklam amacıyla paylaşılmaz' iddiası kaldırıldı, AdSense paylaşımı açıkça anlatıldı
 - [~] **#83** Çerez onay yönetimi (CMP) — `consent.js`: Consent Mode v2 varsayılan denied, kişiselleştirilmemiş reklam (npa=1) varsayılan, banner + 'Çerez tercihleri' linki. Google sertifikalı CMP (EEA/UK için) manuel (MANUAL_ACTIONS #9)
 - [x] **#84** Gizlilik: Fiş OCR / kamera — gizlilik.html'e kamera/fotoğraf (OCR.space/OpenAI), konum, iletişim formu, bildirim maddeleri + yurt dışı aktarım (Render, Supabase, Sentry, OCR.space, AdSense)
-- [ ] **#85** Gizlilik: konum verisi
+- [x] **#85** Gizlilik: konum verisi — konum seçici #56'da kaldırılmıştı ama gizlilik metni hâlâ 'konum izni istenir, il/ilçe seçebilirsin' diyordu ve erişilemeyen GPS kodu (~100 satır, sabit ilçe koordinatları) duruyordu. GPS kodu kaldırıldı, koordinat localStorage'a yazılmıyor; gizlilik metni 'konum verisi toplamıyoruz' olarak düzeltildi · test: test_ssr_shell_audit
 - [ ] **#86** Bülten açık rıza + abonelikten çıkma
 - [x] **#87** Harici linkler — tüm `target=_blank` linklerde `noopener noreferrer`, mağaza/ürün linklerinde `sponsored nofollow`; SSR footer'da affiliate bilgilendirmesi
 - [~] **#88** Marka/logo feragatnamesi — SSR sayfa altbilgisinde marka/logo feragatnamesi (statik sayfalar ve ana uygulama Faz 6'da)

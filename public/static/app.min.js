@@ -577,8 +577,6 @@ function optimizeForMobile() {
 function persistQuantumState() {
   const globalCheckbox = document.getElementById("globalModeCheckbox");
   const data = {
-    userCoords: state.userCoords,
-    userLocation: state.userLocation,
     isGlobalActive: globalCheckbox ? globalCheckbox.checked : false
   };
   localStorage.setItem("almadan_state", JSON.stringify(data));
@@ -826,13 +824,6 @@ function bindEvents() {
   document.getElementById("dialogClose").addEventListener("click", closeDialog);
   document.getElementById("notificationButton").addEventListener("click", showNotifications);
   document.getElementById("accountButton").addEventListener("click", showAccount);
-
-  const gpsPill = document.getElementById("gpsStatusIndicator");
-  if (gpsPill) {
-    gpsPill.addEventListener("click", () => {
-      window.triggerGpsActivation();
-    });
-  }
 
   const globalCheckbox = document.getElementById("globalModeCheckbox");
   if (globalCheckbox) {
@@ -1145,7 +1136,7 @@ function renderUnauthenticatedAuth(content) {
         </div>
 
         <p class="auth-copy" style="margin-bottom: 16px; font-size: 13px; color: var(--ink-light);">
-          ${isSignup ? "Sadece e-posta ve şifre yeterli -- telefon, ad soyad gibi bilgileri girdikten sonra tamamlarsın." : "E-posta ile giriş yap. Bu cihazdaki ürünlerin hesabına otomatik taşınsın."}
+          ${isSignup ? "Sadece e-posta ve şifre yeterli — telefon, ad soyad gibi bilgileri girdikten sonra tamamlarsın." : "E-posta ile giriş yap. Bu cihazdaki ürünlerin hesabına otomatik taşınsın."}
         </p>
 
         <div class="manual-fields">
@@ -2380,14 +2371,14 @@ async function parseProduct(event) {
 
   if (overlay) overlay.style.display = "flex";
   if (progressText) {
-    progressText.innerText = "Ürün bilgilerini getiriyoruz...";
+    progressText.innerText = "Ürün bilgilerini getiriyoruz…";
   }
 
   // 2. Arama işlemini asenkron olarak bir sonraki frame'de başlat
   requestAnimationFrame(() => {
     setTimeout(async () => {
       var t1 = setTimeout(() => {
-        if (progressText) progressText.innerText = "Mağaza fiyatları karşılaştırılıyor...";
+        if (progressText) progressText.innerText = "Mağaza fiyatları karşılaştırılıyor…";
         if (sConnect) {
           sConnect.style.color = "#889888";
           sConnect.querySelector(".dot").style.background = "#287a50";
@@ -2400,7 +2391,7 @@ async function parseProduct(event) {
         }
       }, 600);
       var t2 = setTimeout(() => {
-        if (progressText) progressText.innerText = "En iyi teklifler seçiliyor...";
+        if (progressText) progressText.innerText = "En iyi teklifler seçiliyor…";
         if (sCompare) {
           sCompare.style.color = "#889888";
           sCompare.querySelector(".dot").style.background = "#287a50";
@@ -2507,7 +2498,7 @@ async function runTextProductSearch(query, options = {}) {
   const overlay = options.overlay || document.getElementById("quantumScanOverlay");
   const progressText = options.progressText || document.getElementById("quantumScanProgress");
   if (overlay) overlay.style.display = "flex";
-  if (progressText) progressText.innerText = "Mağaza fiyatları karşılaştırılıyor...";
+  if (progressText) progressText.innerText = "Mağaza fiyatları karşılaştırılıyor…";
 
   const category = document.getElementById("searchCategorySelector")?.value || "general";
   const mode = document.getElementById("globalModeCheckbox")?.checked ? "global" : "hybrid";
@@ -3359,7 +3350,7 @@ window.trackSearchResultWithTarget = async function(button, index, dropPct) {
   const targetPrice = Math.max(1, Math.round(item.price * (1 - dropPct / 100)));
   const extra = { ...(item.extra_info || {}), target_price: targetPrice };
   button.disabled = true;
-  button.textContent = "Kuruluyor...";
+  button.textContent = "Kuruluyor…";
   try {
     await api("/products", {
       method: "POST",
@@ -3750,10 +3741,10 @@ async function findAlternativeSellers(parsed) {
   // Bekleme boyunca kullanıcıyı oyalayan, gerçekte olan işi yansıtan
   // dönen durum metni (mağaza taraması -> AI doğrulama -> son adım).
   const statusPhases = [
-    "Mağazalar taranıyor...",
-    "Fiyatlar karşılaştırılıyor...",
-    "Doğru ürün eşleştiriliyor (AI)...",
-    "Neredeyse hazır...",
+    "Mağazalar taranıyor…",
+    "Fiyatlar karşılaştırılıyor…",
+    "Doğru ürün eşleştiriliyor (AI)…",
+    "Neredeyse hazır…",
   ];
   let phaseIndex = 0;
   const statusEl = document.getElementById("altSellersStatusText");
@@ -4552,7 +4543,7 @@ async function shareProduct(productId) {
 }
 
 async function refreshSingleProduct(productId) {
-  showToast("Ürünün güncel fiyatı kontrol ediliyor...");
+  showToast("Ürünün güncel fiyatı kontrol ediliyor…");
 
   try {
     const result = await api(`/products/${productId}/refresh`, {
@@ -4884,7 +4875,7 @@ async function pasteUrl() {
 }
 
 async function refreshProductComparison(productId) {
-  showToast("Diğer mağazalardaki fiyatlar sorgulanıyor...");
+  showToast("Diğer mağazalardaki fiyatlar sorgulanıyor…");
   try {
     const updated = await api(`/products/${productId}/compare`, {
       method: "POST",
@@ -5214,7 +5205,7 @@ async function startLiveBarcodeScanner() {
   const reader = document.getElementById("html5QrCodeReader");
   if (!reader) return;
   if (liveBarcodeScannerRunning) return;
-  updateBarcodeScanStatus("Kamera tarayıcı hazırlanıyor...");
+  updateBarcodeScanStatus("Kamera tarayıcı hazırlanıyor…");
   try {
     await ensureHtml5Qrcode();
   } catch {
@@ -5226,7 +5217,7 @@ async function startLiveBarcodeScanner() {
 
   liveBarcodeScanLocked = false;
   lastLiveBarcode = "";
-  updateBarcodeScanStatus("Kamera izni bekleniyor...");
+  updateBarcodeScanStatus("Kamera izni bekleniyor…");
 
   try {
     if (!liveBarcodeScanner) {
@@ -5310,8 +5301,8 @@ async function lookupAndAddBarcode(code) {
     return;
   }
 
-  updateBarcodeScanStatus("Ürün sorgulanıyor...");
-  showToast("Barkod taranıyor...");
+  updateBarcodeScanStatus("Ürün sorgulanıyor…");
+  showToast("Barkod taranıyor…");
 
   let res;
   try {
@@ -5686,7 +5677,7 @@ window.runDemoReceiptOcr = async function() {
   };
   if (status) {
     status.className = "receipt-upload-status loading";
-    status.textContent = "Örnek fiş analiz ediliyor...";
+    status.textContent = "Örnek fiş analiz ediliyor…";
   }
   try {
     const res = await api("/api/ocr/receipt", {
@@ -6339,14 +6330,14 @@ async function renderCart() {
     // 1. Arayüzü anında güncelle (Zero-Blocking)
     if (overlay) overlay.style.display = "flex";
     if (progressText) {
-      progressText.innerText = "Sepet veri spektrumu çözümleniyor...";
+      progressText.innerText = "Sepet analiz ediliyor…";
     }
 
     // 2. Kuantum tarama işlemini asenkron olarak bir sonraki frame'de başlat
     requestAnimationFrame(() => {
       setTimeout(async () => {
         const progressText = document.getElementById("quantumScanProgress");
-        var t1 = setTimeout(() => { if (progressText) progressText.innerText = "Gerçek mağaza fiyatları taranıyor, birkaç saniye sürebilir..."; }, 600);
+        var t1 = setTimeout(() => { if (progressText) progressText.innerText = "Gerçek mağaza fiyatları taranıyor, birkaç saniye sürebilir…"; }, 600);
 
         const controller = new AbortController();
         // Backend, offers verisi olmayan ürünler için canlı arama yapıyor
@@ -6669,7 +6660,7 @@ async function shareCartList() {
     return;
   }
 
-  showToast("Paylaşım linki hazırlanıyor...");
+  showToast("Paylaşım linki hazırlanıyor…");
   try {
     const res = await api("/api/lists", {
       method: "POST",
@@ -7047,107 +7038,16 @@ function addGenericCartItemWithoutSize(name) {
   if (state.sharedListId) syncSharedListWithServer();
 }
 
-function updateGpsStatusUI() {
-  const indicator = document.getElementById("gpsStatusIndicator");
-  if (!indicator) return;
-  if (state.userCoords) {
-    indicator.innerHTML = `<i data-lucide="map-pin" style="width: 12px; height: 12px;"></i> GPS Konumu Aktif`;
-    indicator.style.color = "#00d2ff";
-    indicator.style.borderColor = "rgba(0, 243, 255, 0.3)";
-    indicator.style.background = "rgba(0, 243, 255, 0.08)";
-    indicator.style.boxShadow = "0 0 8px rgba(0, 243, 255, 0.2)";
-  } else {
-    indicator.innerHTML = `<i data-lucide="map-pin-off" style="width: 12px; height: 12px;"></i> GPS Konumu Pasif`;
-    indicator.style.color = "var(--muted)";
-    indicator.style.borderColor = "var(--line)";
-    indicator.style.background = "rgba(0,0,0,0.02)";
-    indicator.style.boxShadow = "none";
-  }
-  if (window.lucide) lucide.createIcons();
-}
+// Konum özelliği kaldırıldı (sabit tablo + MD5 ile uydurulan şube mesafeleri,
+// bkz. audit #56/#85): konum izni istenmez, koordinat gönderilmez/saklanmaz.
+// Eski çağrılar kırılmasın diye işlevler etkisiz bırakıldı.
+function updateGpsStatusUI() {}
 
-window.triggerGpsActivation = function() {
-  if (navigator.geolocation) {
-    showToast("GPS konumu sorgulanıyor...");
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        state.userCoords = {
-          lat: position.coords.latitude,
-          lng: position.coords.longitude
-        };
-        state.userLocation = "gps";
-        const selector = document.getElementById("userLocationSelector");
-        if (selector) selector.value = "gps";
-        showToast("GPS konumu aktif edildi!");
-        updateGpsStatusUI();
-        persistQuantumState();
-        renderCart();
-      },
-      (error) => {
-        showToast("GPS konum izni alınamadı veya reddedildi: " + error.message);
-        state.userCoords = null;
-        updateGpsStatusUI();
-        persistQuantumState();
-      }
-    );
-  } else {
-    showToast("Tarayıcınız konum servisini desteklemiyor.");
-  }
-};
+window.triggerGpsActivation = function() {};
 
 async function updateUserLocation(val) {
-  state.userLocation = val;
-  const locationCoords = {
-    besiktas: { lat: 41.0428, lng: 29.0075 },
-    kadikoy: { lat: 40.9901, lng: 29.0292 },
-    cankaya: { lat: 39.9081, lng: 32.8597 },
-    karsiyaka: { lat: 38.4558, lng: 27.1147 },
-    bodrum: { lat: 37.0344, lng: 27.4305 }
-  };
-
-  if (val === "gps") {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          state.userCoords = {
-            lat: position.coords.latitude,
-            lng: position.coords.longitude
-          };
-          showToast("GPS konumu alındı.");
-          updateGpsStatusUI();
-          persistQuantumState();
-          renderCart();
-        },
-        (error) => {
-          showToast("GPS konumu alınamadı: " + error.message);
-          document.getElementById("userLocationSelector").value = "default";
-          state.userLocation = "default";
-          state.userCoords = null;
-          updateGpsStatusUI();
-          persistQuantumState();
-          renderCart();
-        }
-      );
-    } else {
-      showToast("Tarayıcınız konum servisini desteklemiyor.");
-      document.getElementById("userLocationSelector").value = "default";
-      state.userLocation = "default";
-      state.userCoords = null;
-      updateGpsStatusUI();
-      persistQuantumState();
-      renderCart();
-    }
-  } else if (locationCoords[val]) {
-    state.userCoords = locationCoords[val];
-    updateGpsStatusUI();
-    persistQuantumState();
-    renderCart();
-  } else {
-    state.userCoords = null;
-    updateGpsStatusUI();
-    persistQuantumState();
-    renderCart();
-  }
+  state.userLocation = "default";
+  state.userCoords = null;
 }
 
 function updateMaxDistance(val) {
@@ -7626,7 +7526,7 @@ async function searchByBarcode(code) {
   const overlay = document.getElementById("quantumScanOverlay");
   const progressText = document.getElementById("quantumScanProgress");
   if (overlay) overlay.style.display = "flex";
-  if (progressText) progressText.innerText = "Barkod ürünü tanımlanıyor...";
+  if (progressText) progressText.innerText = "Barkod ürünü tanımlanıyor…";
 
   try {
     const res = await api(`/api/barcode/${code}`);
@@ -7697,7 +7597,7 @@ async function submitBarcodeTeach(barcode) {
   const overlay = document.getElementById("quantumScanOverlay");
   const progressText = document.getElementById("quantumScanProgress");
   if (overlay) overlay.style.display = "flex";
-  if (progressText) progressText.innerText = "Mağaza fiyatları karşılaştırılıyor...";
+  if (progressText) progressText.innerText = "Mağaza fiyatları karşılaştırılıyor…";
   try {
     const res = await api("/api/barcode/register", {
       method: "POST",
@@ -7793,10 +7693,10 @@ async function showSellerSelectionDialog(parsed) {
   `;
 
   const sellerStatusPhases = [
-    "Mağazalar taranıyor...",
-    "Fiyatlar karşılaştırılıyor...",
-    "Doğru ürün eşleştiriliyor...",
-    "Son rötuşlar yapılıyor...",
+    "Mağazalar taranıyor…",
+    "Fiyatlar karşılaştırılıyor…",
+    "Doğru ürün eşleştiriliyor…",
+    "Son rötuşlar yapılıyor…",
   ];
   let sellerPhaseIndex = 0;
   const sellerStatusEl = document.getElementById("sellerSelectionStatusText");
