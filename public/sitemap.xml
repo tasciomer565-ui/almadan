@@ -1061,11 +1061,6 @@
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://www.almadan.app/fiyat/altin-kiyafet</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
     <loc>https://www.almadan.app/fiyat/altin-koltuk</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
@@ -1287,11 +1282,6 @@
   </url>
   <url>
     <loc>https://www.almadan.app/fiyat/altin-wok</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
-    <loc>https://www.almadan.app/fiyat/altin-yastik</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
@@ -5266,11 +5256,6 @@
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://www.almadan.app/fiyat/gumus-yastik</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
     <loc>https://www.almadan.app/fiyat/gumus-yatak</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
@@ -5397,11 +5382,6 @@
   </url>
   <url>
     <loc>https://www.almadan.app/fiyat/haki-ceket</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
-    <loc>https://www.almadan.app/fiyat/haki-cerceve</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
@@ -6851,11 +6831,6 @@
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://www.almadan.app/fiyat/kahverengi-utu</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
     <loc>https://www.almadan.app/fiyat/kahverengi-vest</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
@@ -7592,6 +7567,11 @@
   </url>
   <url>
     <loc>https://www.almadan.app/fiyat/kirmizi-tuvalet</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://www.almadan.app/fiyat/kirmizi-utu</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
@@ -14532,11 +14512,6 @@
   </url>
   <url>
     <loc>https://www.almadan.app/fiyat/yesil-sandalye</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
-    <loc>https://www.almadan.app/fiyat/yesil-sapka</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
