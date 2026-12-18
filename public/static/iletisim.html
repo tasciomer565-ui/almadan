@@ -14,6 +14,7 @@
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#121412">
+    <script src="/static/consent.js"></script>
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8816248752189045"
      crossorigin="anonymous"></script>
     <title>İletişim — Almadan</title>
@@ -44,11 +45,11 @@
       "isPartOf": { "@type": "WebSite", "name": "Almadan", "url": "https://www.almadan.app" }
     }
     </script>
-    <link rel="stylesheet" href="/static/brand-pages.css?v=2">
+    <link rel="stylesheet" href="/static/brand-pages.css?v=4">
   </head>
   <body>
     <header class="bp-header">
-      <a href="/" class="bp-logo"><span class="bp-logo-mark">A</span>almadan</a>
+      <a href="/" class="bp-logo" aria-label="Almadan ana sayfa"><span class="bp-logo-mark" aria-hidden="true">A</span>almadan</a>
       <nav class="bp-nav">
         <a href="/hakkinda">Hakkında</a>
         <a href="/gizlilik">Gizlilik</a>
@@ -60,18 +61,40 @@
       <div class="bp-hero-inner">
         <p class="bp-eyebrow">BİZE ULAŞ</p>
         <h1>Sana nasıl<br>yardımcı olabiliriz?</h1>
-        <p class="bp-hero-copy">Soru, öneri ya da sorun bildirimi için buradayız. Genelde birkaç saat içinde dönüş yaparız.</p>
-        <a class="bp-cta" href="mailto:info@almadan.app"><i data-lucide="mail"></i> E-posta Gönder</a>
+        <p class="bp-hero-copy">Soru, öneri ya da sorun bildirimi için buradayız. Aşağıdaki formu doldur ya da doğrudan e-posta gönder.</p>
+        <a class="bp-cta" href="#iletisim-formu"><i data-lucide="send"></i> Mesaj Gönder</a>
       </div>
     </section>
 
     <main class="bp-main">
+      <h2 id="iletisim-formu"><i data-lucide="send"></i> Mesaj Gönder</h2>
+      <form id="contactForm" class="bp-card bp-form" novalidate>
+        <label for="cfName">Adın <span class="bp-muted">(isteğe bağlı)</span></label>
+        <input id="cfName" name="name" type="text" maxlength="120" autocomplete="name">
+        <label for="cfEmail">E-posta adresin</label>
+        <input id="cfEmail" name="email" type="email" required maxlength="254" autocomplete="email">
+        <label for="cfTopic">Konu</label>
+        <select id="cfTopic" name="topic">
+          <option value="genel">Soru / öneri</option>
+          <option value="hata">Hata veya yanlış fiyat bildirimi</option>
+          <option value="magaza">Mağaza ekleme önerisi</option>
+          <option value="kvkk">KVKK / kişisel veri talebi</option>
+          <option value="is-birligi">İş birliği</option>
+        </select>
+        <label for="cfMessage">Mesajın</label>
+        <textarea id="cfMessage" name="message" rows="5" required minlength="10" maxlength="4000"></textarea>
+        <div class="bp-hp" aria-hidden="true"><label for="cfWebsite">Web sitesi</label><input id="cfWebsite" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+        <p class="bp-muted" style="font-size:12.5px;">Gönderdiğin bilgiler yalnızca sana yanıt vermek için kullanılır; ayrıntılar <a href="/gizlilik">Gizlilik Politikası</a>'nda.</p>
+        <button type="submit" class="bp-cta">Gönder</button>
+        <p id="cfStatus" role="status" aria-live="polite" style="margin:10px 0 0;font-weight:600;"></p>
+      </form>
+
       <h2><i data-lucide="message-circle"></i> Nasıl yardımcı olabiliriz?</h2>
       <div class="bp-feature-grid">
         <div class="bp-feature">
           <i data-lucide="mail"></i>
           <h3>Genel destek</h3>
-          <p>Soru, öneri ve destek talepleri için: <a href="mailto:info@almadan.app" class="bp-link" style="color:var(--green);font-weight:700;">info@almadan.app</a></p>
+          <p>Soru, öneri ve destek talepleri için: <a href="mailto:info@almadan.app" class="bp-link" style="color:var(--green-ink);font-weight:700;">info@almadan.app</a></p>
         </div>
         <div class="bp-feature">
           <i data-lucide="shield-check"></i>
@@ -101,16 +124,45 @@
       </div>
       <div class="bp-card">
         <h3><i data-lucide="clock-3"></i> Ne kadar sürede dönüş alırım?</h3>
-        <p>Genellikle birkaç saat içinde, en geç 1-2 iş günü içinde yanıtlıyoruz.</p>
+        <p>Mesajlara genellikle 1-2 iş günü içinde yanıt veriyoruz.</p>
       </div>
 
       <a class="bp-cta bp-cta-block" href="/"><i data-lucide="arrow-right"></i> Almadan'ı Dene</a>
     </main>
 
     <footer class="bp-footer">
-      <a href="/fiyat-rehberi">Fiyat Rehberi</a> · <a href="/hakkinda">Hakkında</a> · <a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-kosullari">Kullanım Koşulları</a> · <a href="/iletisim">İletişim</a>
+      <a href="/fiyat-rehberi">Fiyat Rehberi</a> · <a href="/hakkinda">Hakkında</a> · <a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-kosullari">Kullanım Koşulları</a> · <a href="/iletisim">İletişim</a> · <a href="#" data-consent-open>Çerez tercihleri</a>
+      <p class="bp-disclaimer">Mağaza adları ve logoları ilgili sahiplerinin tescilli markalarıdır; Almadan bu mağazaların resmi temsilcisi değildir.</p>
       <p>© <span id="copyYear">2026</span> Almadan</p>
     </footer>
     <script>window.addEventListener('load', () => { if (window.lucide) lucide.createIcons(); const y = document.getElementById('copyYear'); if (y) y.textContent = new Date().getFullYear(); });</script>
+    <script>
+      (function () {
+        const form = document.getElementById("contactForm");
+        if (!form) return;
+        const status = document.getElementById("cfStatus");
+        const cookie = (n) => (document.cookie.split("; ").find((c) => c.startsWith(n + "=")) || "").split("=")[1] || "";
+        form.addEventListener("submit", async (ev) => {
+          ev.preventDefault();
+          const data = Object.fromEntries(new FormData(form).entries());
+          if (!/^[^@\s]+@[^@\s]+\.[a-zA-Z]{2,}$/.test(data.email || "")) { status.textContent = "Geçerli bir e-posta adresi gir."; return; }
+          if ((data.message || "").trim().length < 10) { status.textContent = "Mesajın en az 10 karakter olmalı."; return; }
+          const btn = form.querySelector("button[type=submit]");
+          btn.disabled = true; status.textContent = "Gönderiliyor…";
+          try {
+            const r = await fetch("/api/v1/contact", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "X-CSRF-Token": decodeURIComponent(cookie("csrf_token")) },
+              credentials: "same-origin",
+              body: JSON.stringify(data),
+            });
+            if (r.ok) { form.reset(); status.textContent = "Teşekkürler! Mesajın bize ulaştı."; }
+            else if (r.status === 429) { status.textContent = "Çok fazla deneme yaptın, birkaç dakika sonra tekrar dene."; }
+            else { const j = await r.json().catch(() => ({})); status.textContent = (typeof j.detail === "string" && j.detail) || "Mesaj gönderilemedi, info@almadan.app adresine e-posta atabilirsin."; }
+          } catch (e) { status.textContent = "Bağlantı hatası. info@almadan.app adresine e-posta atabilirsin."; }
+          finally { btn.disabled = false; }
+        });
+      })();
+    </script>
   </body>
 </html>

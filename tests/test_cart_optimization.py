@@ -20,6 +20,18 @@ from app.main import (
     receipt_store_from_text,
 )
 
+
+def _fake_request():
+    """Hız sınırlı uçları doğrudan çağıran testler için sahte istek (her
+    çağrıda farklı IP: modül düzeyi rate-limit sayacına takılmasın)."""
+    import itertools
+    from unittest.mock import MagicMock
+    _fake_request.counter = getattr(_fake_request, "counter", itertools.count(1))
+    req = MagicMock()
+    req.client.host = f"10.9.{next(_fake_request.counter) % 250}.1"
+    req.headers = {}
+    return req
+
 class CartOptimizationTests(unittest.TestCase):
     def test_extract_volume_info(self) -> None:
         # Test Litres
@@ -105,19 +117,25 @@ class CartOptimizationTests(unittest.TestCase):
             }
         ]
         
+        # Gerçek şube verisi olmadan uydurma mesafe üretilmez; mesafe limiti
+        # sonucu değiştirmez (audit: sahte veri yok).
         res_no_filter = optimize_market_basket(items, location_name="besiktas")
         self.assertEqual(res_no_filter["single_store"]["store"], "metro")
-        self.assertEqual(res_no_filter["store_distances"]["metro"], 3.80)
-        self.assertEqual(res_no_filter["store_distances"]["bim"], 0.10)
-        
+        self.assertEqual(res_no_filter["store_distances"], {})
+
         res_filtered = optimize_market_basket(items, location_name="besiktas", max_distance=1.0)
-        self.assertEqual(res_filtered["single_store"]["store"], "bim")
+        self.assertEqual(res_filtered["single_store"]["store"], "metro")
+        self.assertFalse(res_filtered["distance_fallback_applied"])
 
     def test_barcode_lookup_utility(self) -> None:
         # Valid Barcode
-        match = lookup_barcode("8690506390074")
+        # Yerel tohum yalnız doğrulanmış kayıtları içerir (Open Food Facts:
+        # 5449000000996 = Coca-Cola Original 330 ml). Eski uydurma kodlar
+        # (kontrol hanesi geçersiz) artık yerelde çözülmez.
+        match = lookup_barcode("5449000000996")
         self.assertIsNotNone(match)
-        self.assertEqual(match["title"], "Yudum Ayçiçek Yağı 5 L")
+        self.assertIn("330 ml", match["title"])
+        self.assertIsNone(lookup_barcode("8690506390074"))
 
         # Invalid Barcode
         self.assertIsNone(lookup_barcode("0000000000000"))
@@ -125,7 +143,7 @@ class CartOptimizationTests(unittest.TestCase):
 
 
     def test_ocr_receipt_simulation(self) -> None:
-        response = ocr_receipt(ReceiptOcrRequest(image_base64="mock_data"))
+        response = ocr_receipt(ReceiptOcrRequest(image_base64="mock_data"), _fake_request())
         self.assertEqual(response["store"], "migros")
         self.assertTrue(len(response["detected_items"]) > 0)
         self.assertEqual(response["detected_items"][0]["title"], "Yudum Ayçiçek Yağı 5 L")
@@ -133,12 +151,12 @@ class CartOptimizationTests(unittest.TestCase):
 
     def test_ocr_receipt_multi_category(self) -> None:
         # Cosmetics receipt
-        response_cos = ocr_receipt(ReceiptOcrRequest(image_base64="data:image/png;base64,cosmetics_receipt"))
+        response_cos = ocr_receipt(ReceiptOcrRequest(image_base64="data:image/png;base64,cosmetics_receipt"), _fake_request())
         self.assertEqual(response_cos["store"], "gratis")
         self.assertTrue(any("İpana" in x["title"] for x in response_cos["detected_items"]))
 
         # Electronics receipt
-        response_elec = ocr_receipt(ReceiptOcrRequest(image_base64="data:image/png;base64,electronics_receipt"))
+        response_elec = ocr_receipt(ReceiptOcrRequest(image_base64="data:image/png;base64,electronics_receipt"), _fake_request())
         self.assertEqual(response_elec["store"], "vatanbilgisayar")
         self.assertTrue(any("SSD" in x["title"] for x in response_elec["detected_items"]))
 
@@ -150,7 +168,8 @@ class CartOptimizationTests(unittest.TestCase):
                 ReceiptOcrRequest(
                     image_base64="data:image/jpeg;base64,real-photo",
                     category_hint="grocery",
-                )
+                ),
+                _fake_request(),
             )
         self.assertEqual(raised.exception.status_code, 422)
 
@@ -246,9 +265,12 @@ class CartOptimizationTests(unittest.TestCase):
         self.assertTrue(len(db["notifications"]) > 0)
         self.assertEqual(db["notifications"][0]["type"], "cosmetic_expiration_alert")
 
+    @patch("app.security.check_rate_limit")
     @patch("app.main.save_db")
     @patch("app.main.load_db")
-    def test_shared_lists_crud(self, mock_load_db, mock_save_db) -> None:
+    def test_shared_lists_crud(self, mock_load_db, mock_save_db, _rate) -> None:
+        from types import SimpleNamespace
+        req = SimpleNamespace()  # hız sınırı yamalı; istek nesnesi kullanılmıyor
         db = {"shared_lists": {}}
         mock_load_db.return_value = db
 
@@ -259,14 +281,14 @@ class CartOptimizationTests(unittest.TestCase):
                 SharedListItem(id="2", name="Ekmek", checked=True)
             ]
         )
-        res_create = create_shared_list(payload)
+        res_create = create_shared_list(payload, req)
         list_id = res_create["id"]
         self.assertIsNotNone(list_id)
         self.assertEqual(len(res_create["items"]), 2)
         self.assertEqual(res_create["version"], 1)
 
         # Get List
-        res_get = get_shared_list(list_id)
+        res_get = get_shared_list(list_id, req)
         self.assertEqual(res_get["id"], list_id)
         self.assertEqual(res_get["items"][0]["name"], "Süt")
         self.assertFalse(res_get["items"][0]["checked"])
@@ -278,6 +300,14 @@ class CartOptimizationTests(unittest.TestCase):
                 SharedListItem(id="2", name="Ekmek", checked=True)
             ]
         )
-        res_update = update_shared_list(list_id, update_payload)
+        res_update = update_shared_list(list_id, update_payload, req)
         self.assertTrue(res_update["items"][0]["checked"])
         self.assertEqual(res_update["version"], 2)
+
+
+def test_unknown_store_shipping_is_not_claimed_free():
+    from app.shopping import optimize_market_basket
+    res = optimize_market_basket([{"name": "Süt 1 L", "quantity": 1, "offers": {"bim": 30.0, "migros": 40.0}}])
+    opt = res["single_store"]
+    assert opt["store"] == "bim"
+    assert opt["shipping_known"] is False

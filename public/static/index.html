@@ -13,7 +13,7 @@
     <link rel="apple-touch-icon" href="/static/icon-192.png">
     <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png">
     <title>Almadan — Fiyat Karşılaştırma ve Akıllı Alışveriş Asistanı</title>
-    <meta name="description" content="Trendyol, Hepsiburada, Amazon, Migros, BİM, A101 ve 100+ mağazada anlık ürün fiyatlarını, birim maliyeti, sahte indirim geçmişini ve kart puanı düşülmüş net fiyatı tek tıkla karşılaştır.">
+    <meta name="description" content="Amazon, n11, Pazarama, MediaMarkt, ŞOK, CarrefourSA ve onlarca mağazada ürün fiyatlarını, birim maliyeti ve fiyat geçmişini tek ekranda karşılaştır.">
     <meta name="keywords" content="fiyat karşılaştırma, alışveriş asistanı, en ucuz fiyat, trendyol hepsiburada karşılaştırma, market sepeti optimizasyonu, barkod tarama, sahte indirim kontrolü, fiyat takip">
     <link rel="canonical" href="https://www.almadan.app/">
     <link rel="alternate" hreflang="tr-TR" href="https://www.almadan.app/">
@@ -23,13 +23,13 @@
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Almadan">
     <meta property="og:title" content="Almadan — Fiyat Karşılaştırma ve Alışveriş Asistanı">
-    <meta property="og:description" content="100+ mağazada ürün fiyatlarını tek tıkla karşılaştır. Satın almadan önce en ucuzu bul.">
+    <meta property="og:description" content="Onlarca mağazada ürün fiyatlarını tek ekranda karşılaştır. Satın almadan önce en ucuzu bul.">
     <meta property="og:url" content="https://www.almadan.app/">
     <meta property="og:image" content="https://www.almadan.app/static/icon-512.png">
     <meta property="og:locale" content="tr_TR">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Almadan — Fiyat Karşılaştırma Asistanı">
-    <meta name="twitter:description" content="100+ mağazada ürün fiyatlarını tek tıkla karşılaştır.">
+    <meta name="twitter:description" content="Onlarca mağazada ürün fiyatlarını tek ekranda karşılaştır.">
     <meta name="twitter:image" content="https://www.almadan.app/static/icon-512.png">
 
     <script type="application/ld+json">
@@ -102,7 +102,7 @@
     <!-- chart.js ve html5-qrcode artık app.js'te gerçekten kullanıldıkları anda
          (Tasarrufum grafikleri / Barkod Tara) tembel yükleniyor -- her sayfada
          indirilip 357 KiB "kullanılmayan JS" olarak işaretlenmelerini önler. -->
-    <link rel="stylesheet" href="/static/styles.min.css?v=20261120-qa5">
+    <link rel="stylesheet" href="/static/styles.min.css?v=20261213-release3">
     <style>
       /* Sprint 12 — eksik CSS degiskenleri (cache bypass) */
       :root {
@@ -129,7 +129,7 @@
       .store-name  { font-size:14px; font-weight:700; color:var(--ink); }
       .store-note  { font-size:11px; color:var(--ink-2); }
       .store-desc  { font-size:12px; color:var(--ink-2); margin: 4px 0 6px; line-height:1.4; }
-      .btn-follow  { padding:6px 14px; font-size:12px; font-weight:600; border:1.5px solid var(--green); border-radius:6px; background:var(--bg); color:var(--green); cursor:pointer; transition:all .15s; margin-top:auto; }
+      .btn-follow  { padding:6px 14px; font-size:12px; font-weight:600; border:1.5px solid var(--green); border-radius:6px; background:var(--bg); color:var(--green-ink); cursor:pointer; transition:all .15s; margin-top:auto; }
       .btn-follow:hover,.btn-follow.active { background:var(--green); color:#fff; }
       /* Yakında eklenecek pasif mağazalar stili */
       .supported-stores-list span.store-soon {
@@ -140,7 +140,7 @@
       .supported-stores-list span.store-soon::after {
         content: " (Yakında)";
         font-size: 8.5px;
-        color: var(--green);
+        color: var(--green-ink);
         font-weight: 700;
         margin-left: 3px;
       }
@@ -194,19 +194,20 @@
         gap: 5px;
       }
     </style>
+    <script src="/static/consent.js" defer></script>
   </head>
   <body>
     <header class="topbar">
       <a class="brand" href="/" aria-label="Almadan ana sayfa">
-        <span class="brand-mark">A</span>
+        <span class="brand-mark" aria-hidden="true">A</span>
         <span>almadan</span>
       </a>
       <nav class="desktop-nav" aria-label="Ana menü">
         <button class="nav-item active" data-view="discover">Keşfet</button>
-        <button class="nav-item" data-view="tracking">Takip Radarı</button>
+        <button class="nav-item" data-view="tracking">Takip</button>
         <button class="nav-item" data-view="cart">Sepet &amp; Fiş</button>
-        <button class="nav-item" data-view="savings">Tasarrufum</button>
-        <button class="nav-item" data-view="bulletins">B&uuml;ltenler</button>
+        <button class="nav-item" data-view="savings">Tasarruf</button>
+        <button class="nav-item" data-view="bulletins">Bültenler</button>
       </nav>
       <div class="topbar-actions">
         <span class="network-status" id="networkStatus" role="status" aria-live="polite">
@@ -233,11 +234,11 @@
         <div class="receipt-hero">
           <div class="receipt-card" id="receiptCard">
             <div class="receipt-letterhead">
-              <span class="receipt-store-name">100+ Mağaza · Canlı Fiyat Karşılaştırma</span>
+              <span class="receipt-store-name">Çok Mağazalı Canlı Fiyat Karşılaştırma</span>
               <span class="receipt-store-tag">Sahte İndirim Koruması</span>
             </div>
             <h1 class="receipt-headline">Satın almadan önce<br><span class="receipt-stamp">gerçek fiyatı</span> gör.</h1>
-            <p class="intro-copy receipt-copy">Trendyol, Hepsiburada, Amazon, Migros ve 100'den fazla mağazada anlık fiyatları, birim maliyeti ve son 90 günün indirim geçmişini tek ekranda karşılaştır.</p>
+            <p class="intro-copy receipt-copy">Amazon, n11, Pazarama, MediaMarkt, ŞOK, CarrefourSA ve onlarca mağazada güncel fiyatları, birim maliyeti ve kayıtlı fiyat geçmişini tek ekranda karşılaştır.</p>
 
             <div class="hero-category-bar" role="tablist" aria-label="Hızlı Kategori Seçimi">
               <button type="button" class="hero-cat-pill active" onclick="selectHeroCategory('general', this)">Tümü</button>
@@ -252,7 +253,7 @@
             <div class="url-actions-row" style="display:flex;gap:10px;width:100%;">
               <div class="url-field" style="flex:1;grid-template-columns:auto minmax(0,1fr) auto;position:relative;">
                 <i data-lucide="search"></i>
-                <input id="productUrl" type="text" list="productUrlHistory" placeholder="Ürün adı, barkod veya link..." autocomplete="off" required>
+                <input id="productUrl" aria-label="Ürün adı, barkod veya ürün linki" type="text" list="productUrlHistory" placeholder="Ürün adı, barkod veya link..." autocomplete="off" required>
                 <datalist id="productUrlHistory"></datalist>
                 <button type="button" class="paste-button" id="pasteButton" aria-label="Yapıştır" title="Panodan yapıştır">
                   <i data-lucide="clipboard"></i>
@@ -290,7 +291,7 @@
             <div id="mainHtml5QrReader" style="width:100%;max-width:420px;margin:0 auto;border-radius:10px;overflow:hidden;"></div>
             <p id="mainBarcodeStatusText" style="font-size:12px;color:var(--ink-2);text-align:center;margin:8px 0 6px;font-weight:600;">Kamera başlatılıyor… İzin verilmezse aşağıdan fotoğraf yükleyebilir veya barkod numarası girebilirsiniz.</p>
             <div style="display:flex;gap:8px;max-width:420px;margin:8px auto 0;">
-              <input id="mainManualBarcodeInput" type="text" inputmode="numeric" placeholder="8, 12 veya 13 haneli barkod girin (Örn: 8690632085013)" style="flex:1;min-height:38px;padding:0 12px;border:1px solid var(--line);border-radius:8px;font-size:13px;background:var(--surface,#fff);color:var(--ink);">
+              <input id="mainManualBarcodeInput" aria-label="Barkod numarası" type="text" inputmode="numeric" placeholder="8, 12 veya 13 haneli barkodu gir" style="flex:1;min-height:38px;padding:0 12px;border:1px solid var(--line);border-radius:8px;font-size:13px;background:var(--surface,#fff);color:var(--ink);">
               <button type="button" class="primary-button" style="min-height:38px;padding:0 14px;font-size:12.5px;border-radius:8px;width:auto;" onclick="submitMainManualBarcode()">Barkodu Ara</button>
             </div>
             <div style="display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:10px;">
@@ -299,21 +300,12 @@
               </label>
               <input id="mainBarcodeImageInput" type="file" accept="image/*" style="display:none" onchange="scanMainBarcodeImage(event)">
             </div>
-            <div style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);text-align:center;">
-              <span style="display:block;font-size:11px;font-weight:700;color:var(--ink-2);margin-bottom:6px;">⚡ Tek Tıkla Örnek Barkod Testi:</span>
-              <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px;">
-                <button type="button" class="secondary-button" style="min-height:28px;padding:4px 10px;font-size:11px;border-radius:999px;" onclick="closeMainBarcodeScanner();searchByBarcode('8690632085013')">🍫 Ülker Gofret (8690632085013)</button>
-                <button type="button" class="secondary-button" style="min-height:28px;padding:4px 10px;font-size:11px;border-radius:999px;" onclick="closeMainBarcodeScanner();searchByBarcode('8690506390074')">🌻 Yudum 5L (8690506390074)</button>
-                <button type="button" class="secondary-button" style="min-height:28px;padding:4px 10px;font-size:11px;border-radius:999px;" onclick="closeMainBarcodeScanner();searchByBarcode('8690105000015')">🍵 Çaykur 1Kg (8690105000015)</button>
-                <button type="button" class="secondary-button" style="min-height:28px;padding:4px 10px;font-size:11px;border-radius:999px;" onclick="closeMainBarcodeScanner();searchByBarcode('8696001002003')">💾 Samsung SSD (8696001002003)</button>
-              </div>
-            </div>
             <p style="font-size:11px;color:var(--ink-2);text-align:center;margin-top:8px;">EAN-8 · EAN-13 · UPC-A desteklenir · Barkod numarasını doğrudan üstteki ana arama kutusuna da yazabilirsin</p>
           </div>
 
           <!-- Gizli — JS uyumluluğu için -->
-          <input type="checkbox" id="globalModeCheckbox" style="display:none">
-          <select id="searchCategorySelector" style="display:none">
+          <input type="checkbox" id="globalModeCheckbox" aria-label="Genel arama modu" style="display:none">
+          <select id="searchCategorySelector" aria-label="Arama kategorisi" style="display:none">
             <option value="general">Genel</option>
             <option value="electronics">Teknoloji</option>
             <option value="grocery">Market</option>
@@ -327,19 +319,19 @@
           <!-- Sağ Kolon: Editoryal Örnek Fiyat Analizi Kartı -->
           <aside class="hero-intelligence-card" aria-label="Örnek Fiyat Analizi">
             <div class="intel-card-header">
-              <span class="intel-badge">Örnek Fiyat Analizi</span>
-              <span class="intel-store-count">4 satıcı kıyaslandı</span>
+              <span class="intel-badge">Örnek Görünüm</span>
+              <span class="intel-store-count">Rakamlar temsilîdir</span>
             </div>
             <div class="intel-preview-box">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
-                <span style="font-size:11.5px;font-weight:700;color:var(--green);background:var(--green-bg);padding:3px 9px;border-radius:6px;">Gerçek Fırsat · 92/100</span>
+                <span style="font-size:11.5px;font-weight:700;color:var(--green-ink);background:var(--green-bg);padding:3px 9px;border-radius:6px;">Gerçek Fırsat · 92/100</span>
                 <span style="font-size:11.5px;color:var(--ink-2);font-weight:500;">90 günün en düşüğü</span>
               </div>
               <div style="font-size:15px;font-weight:700;color:var(--ink);margin-bottom:8px;">Philips Airfryer XXL HD9650</div>
               <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:var(--paper);padding:10px;border-radius:10px;border:1px solid var(--border);">
                 <div>
-                  <span style="display:block;font-size:10.5px;color:var(--green);font-weight:600;">En Ucuz</span>
-                  <strong style="font-size:14.5px;color:var(--green);font-weight:700;">₺4.699</strong>
+                  <span style="display:block;font-size:10.5px;color:var(--green-ink);font-weight:600;">En Ucuz</span>
+                  <strong style="font-size:14.5px;color:var(--green-ink);font-weight:700;">₺4.699</strong>
                 </div>
                 <div style="border-left:1px solid var(--border);border-right:1px solid var(--border);padding:0 8px;">
                   <span style="display:block;font-size:10.5px;color:var(--ink-2);font-weight:600;">Medyan</span>
@@ -351,26 +343,26 @@
                 </div>
               </div>
               <button type="button" onclick="window.__almadanLoadApp().then(()=>runTextProductSearch('Philips Airfryer XXL'))" class="intel-try-btn">
-                Canlı karşılaştırmayı gör →
+                Güncel fiyatları canlı karşılaştır →
               </button>
             </div>
             <div class="intel-pillars">
               <div class="intel-pillar-row">
-                <i data-lucide="shield-check" style="width:16px;height:16px;color:var(--green);flex-shrink:0;margin-top:2px;"></i>
+                <i data-lucide="shield-check" style="width:16px;height:16px;color:var(--green-ink);flex-shrink:0;margin-top:2px;"></i>
                 <div>
                   <strong>Sahte İndirim Denetimi</strong>
                   <p>Şişirilmiş eski fiyatları 90 günlük piyasa medyanıyla ayırır.</p>
                 </div>
               </div>
               <div class="intel-pillar-row">
-                <i data-lucide="scale" style="width:16px;height:16px;color:var(--green);flex-shrink:0;margin-top:2px;"></i>
+                <i data-lucide="scale" style="width:16px;height:16px;color:var(--green-ink);flex-shrink:0;margin-top:2px;"></i>
                 <div>
                   <strong>Birim Maliyet &amp; Kart Net Fiyatı</strong>
                   <p>Gramaj farklarını ve banka/cüzdan iadelerini otomatik düşer.</p>
                 </div>
               </div>
               <div class="intel-pillar-row">
-                <i data-lucide="bell" style="width:16px;height:16px;color:var(--green);flex-shrink:0;margin-top:2px;"></i>
+                <i data-lucide="bell" style="width:16px;height:16px;color:var(--green-ink);flex-shrink:0;margin-top:2px;"></i>
                 <div>
                   <strong>Hedef Fiyat Alarmı</strong>
                   <p>Belirlediğin fiyat seviyesine düştüğünde anında haber verir.</p>
@@ -382,7 +374,7 @@
 
           <div class="supported-stores-container">
             <button type="button" class="supported-stores-toggle" onclick="toggleSupportedStores()" aria-expanded="false" aria-controls="supportedStoresPanel">
-              <span>Desteklenen 100+ Mağaza &amp; Zincir Market Listesi</span>
+              <span>Fiyatlarını Karşılaştırdığımız Mağazalar</span>
               <i data-lucide="chevron-down"></i>
             </button>
             <div id="supportedStoresPanel" class="supported-stores-panel">
@@ -390,37 +382,37 @@
                 <div class="supported-stores-cat">
                   <h2>Gıda &amp; Süpermarket</h2>
                   <div class="supported-stores-list">
-                    <span>BİM</span><span class="store-soon">A101</span><span>ŞOK</span><span>Migros</span><span>5M Migros</span><span>Migros Jet</span><span>CarrefourSA</span><span>CarrefourSA Gurme</span><span>Tarım Kredi</span><span class="store-soon">FİLE</span><span class="store-soon">Macrocenter</span><span class="store-soon">Happy Center</span><span class="store-soon">Onur Market</span><span class="store-soon">Mopaş</span><span class="store-soon">Hakmar</span><span class="store-soon">Çağrı Market</span><span>Bizim Toptan</span><span>Metro</span><span>Seç Market</span><span>Hakmar Ekspres</span>
+                    <span>BİM</span><span>ŞOK</span><span>Migros</span><span>CarrefourSA</span><span>Tarım Kredi</span><span>Bizim Toptan</span><span>Metro</span><span>Hakmar Ekspres</span>
                   </div>
                 </div>
                 <div class="supported-stores-cat">
                   <h2>Teknoloji &amp; Elektronik</h2>
                   <div class="supported-stores-list">
-                    <span>Teknosa</span><span>MediaMarkt</span><span>Vatan Bilgisayar</span><span class="store-soon">Troy</span><span class="store-soon">Gürgençler</span><span class="store-soon">Pozitif Teknoloji</span><span class="store-soon">Samsung</span><span>Huawei</span><span>Mi Store</span><span class="store-soon">Evkur</span><span class="store-soon">Çetmen</span><span class="store-soon">Yiğit AVM</span><span class="store-soon">Özşanal</span><span>İtopya</span>
+                    <span>Teknosa</span><span>MediaMarkt</span><span>Vatan Bilgisayar</span><span>Huawei</span><span>Mi Store</span><span>İtopya</span>
                   </div>
                 </div>
                 <div class="supported-stores-cat">
                   <h2>Kozmetik &amp; Kişisel Bakım</h2>
                   <div class="supported-stores-list">
-                    <span>Gratis</span><span>Watsons</span><span>Rossmann</span><span class="store-soon">Eve Shop</span><span>Sephora</span><span class="store-soon">Sevil</span><span class="store-soon">Yves Rocher</span><span>Flormar</span><span>Golden Rose</span><span class="store-soon">MAC</span><span class="store-soon">Kiko Milano</span>
+                    <span>Gratis</span><span>Watsons</span><span>Rossmann</span><span>Sephora</span><span>Flormar</span><span>Golden Rose</span>
                   </div>
                 </div>
                 <div class="supported-stores-cat">
                   <h2>Giyim, Ayakkabı &amp; Moda</h2>
                   <div class="supported-stores-list">
-                    <span>LC Waikiki</span><span class="store-soon">DeFacto</span><span class="store-soon">Koton</span><span>Mavi</span><span class="store-soon">LTB</span><span class="store-soon">Colin's</span><span>Boyner</span><span class="store-soon">Özdilek</span><span class="store-soon">Beymen</span><span>Vakko</span><span>Altınyıldız</span><span class="store-soon">Kiğılı</span><span>Sarar</span><span class="store-soon">Süvari</span><span class="store-soon">Hatemoğlu</span><span class="store-soon">Tudors</span><span class="store-soon">İpekyol</span><span>Twist</span><span class="store-soon">Machka</span><span>Penti</span><span>Zara</span><span>Bershka</span><span class="store-soon">Pull&amp;Bear</span><span class="store-soon">Stradivarius</span><span class="store-soon">Massimo Dutti</span><span>H&amp;M</span><span>Mango</span><span>FLO</span><span class="store-soon">In Street</span><span class="store-soon">Deichmann</span><span class="store-soon">Ayakkabı Dünyası</span><span class="store-soon">SuperStep</span><span>Sportive</span><span>Decathlon</span>
+                    <span>LC Waikiki</span><span>Mavi</span><span>Boyner</span><span>Vakko</span><span>Altınyıldız</span><span>Sarar</span><span>Twist</span><span>Penti</span><span>Zara</span><span>Bershka</span><span>H&amp;M</span><span>FLO</span><span>Sportive</span><span>Decathlon</span>
                   </div>
                 </div>
                 <div class="supported-stores-cat">
                   <h2>Sağlık &amp; Anne-Bebek</h2>
                   <div class="supported-stores-list">
-                    <span class="store-soon">Atasun Optik</span><span class="store-soon">Opmar Optik</span><span class="store-soon">Elegance Optik</span><span class="store-soon">Mert Optik</span><span>Ebebek</span><span class="store-soon">Babymall</span><span class="store-soon">Joker</span><span class="store-soon">GNC</span>
+                    <span>Ebebek</span>
                   </div>
                 </div>
                 <div class="supported-stores-cat">
                   <h2>Züccaciye, Ev &amp; Yapı Market</h2>
                   <div class="supported-stores-list">
-                    <span>Karaca</span><span class="store-soon">Paşabahçe</span><span class="store-soon">Bernardo</span><span class="store-soon">Jumbo</span><span>Korkmaz</span><span>Schafer</span><span class="store-soon">Porland</span><span class="store-soon">Hisar</span><span>English Home</span><span>Madame Coco</span><span class="store-soon">Linens</span><span class="store-soon">Bella Maison</span><span class="store-soon">Karaca Home</span><span class="store-soon">IKEA</span><span>Koçtaş</span><span class="store-soon">Koçtaş Fix</span><span>Bauhaus</span><span class="store-soon">Tekzen</span>
+                    <span>Karaca</span><span>Korkmaz</span><span>Schafer</span><span>English Home</span><span>Madame Coco</span><span>Koçtaş</span><span>Bauhaus</span>
                   </div>
                 </div>
                 <div class="supported-stores-cat">
@@ -436,12 +428,20 @@
         </div>
       </section>
 <section class="content-section" id="discoverView">
-        <div class="feature-strip-grid">
+        <div class="discover-module-tabs" id="discoverModuleTabs" role="tablist" aria-label="Keşfet Bölümleri">
+          <button type="button" role="tab" aria-selected="true" class="discover-mod-tab active" data-discover-tab="all" onclick="switchDiscoverTab('all', this)">Genel Bakış</button>
+          <button type="button" role="tab" aria-selected="false" class="discover-mod-tab" data-discover-tab="radar" onclick="switchDiscoverTab('radar', this)">Fiyat Radarım</button>
+          <button type="button" role="tab" aria-selected="false" class="discover-mod-tab" data-discover-tab="campaigns" onclick="switchDiscoverTab('campaigns', this)">Aktif Kampanyalar</button>
+          <button type="button" role="tab" aria-selected="false" class="discover-mod-tab" data-discover-tab="history" onclick="switchDiscoverTab('history', this)">Geçmiş &amp; Öneriler</button>
+          <a href="/rehber" class="discover-mod-tab" style="text-decoration:none;">Alışveriş Rehberleri →</a>
+        </div>
+        <p id="discoverTabEmpty" class="discover-tab-empty" role="status" hidden></p>
+        <div class="feature-strip-grid" data-discover-panel="all">
           <button type="button" class="feature-strip-card" onclick="document.getElementById('productUrl')?.focus()">
             <div class="feature-strip-icon"><i data-lucide="search-check"></i></div>
             <div>
               <strong>Çoklu Mağaza &amp; Birim Fiyat</strong>
-              <p>Aynı ürünü 100+ mağazada lt/kg/adet maliyetiyle kıyasla.</p>
+              <p>Aynı ürünü farklı mağazalarda lt/kg/adet maliyetiyle kıyasla.</p>
             </div>
           </button>
           <button type="button" class="feature-strip-card" onclick="document.querySelector('[data-view=\'cart\']')?.click()">
@@ -504,7 +504,7 @@
         <div id="recommendationsSection" class="hidden" style="margin-top:24px;margin-bottom:12px;">
           <div class="section-heading" style="margin-bottom:12px;">
             <div>
-              <p class="eyebrow" style="color:var(--green);">KİŞİYE ÖZEL</p>
+              <p class="eyebrow" style="color:var(--green-ink);">KİŞİYE ÖZEL</p>
               <h2>İlginizi Çekebilecekler</h2>
             </div>
           </div>
@@ -533,7 +533,7 @@
             </div>
             <div>
               <p style="margin:0 0 3px;font-size:13px;font-weight:700;color:#e8ede8;">BİM aktüel çıktı mı? Trendyol flaş indirimi mi?</p>
-              <p style="margin:0;font-size:12px;color:rgba(232,237,232,.55);">100+ mağazayı takibe al — kampanya başlar başlamaz bildirim al.</p>
+              <p style="margin:0;font-size:12px;color:rgba(232,237,232,.55);">Mağazaları takibe al — yeni kampanya yayınlandığında bildirim al.</p>
             </div>
           </div>
           <button onclick="document.querySelector('[data-view=\'bulletins\']').click()" style="background:#287a50;color:#fff;border:none;padding:9px 18px;border-radius:8px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer;white-space:nowrap;flex-shrink:0;transition:background .15s;" onmouseover="this.style.background='#1f6040'" onmouseout="this.style.background='#287a50'">Mağazaları Takip Et →</button>
@@ -541,9 +541,13 @@
       </section>
 
       <section class="content-section hidden" id="trackingView">
+        <div class="account-sync-banner" data-sync-banner="tracking">
+          <span>Misafir modundasın: Takip listen yalnızca bu cihazda saklanır. Tüm cihazlarda eşitlemek için giriş yap.</span>
+          <button type="button" class="text-button" onclick="openAccountDialog && openAccountDialog()">Giriş Yap</button>
+        </div>
         <div class="page-guide">
           <i data-lucide="bell"></i>
-          <span>Fiyatını takip etmek istediğiniz ürünleri buraya ekleyin. Fiyat düştüğünde bildirim alırsınız.</span>
+          <span>Fiyatını takip etmek istediğin ürünleri buraya ekle. Fiyat düştüğünde bildirim alırsın.</span>
         </div>
         <div class="section-heading">
           <div>
@@ -579,6 +583,9 @@
             <strong id="totalSavings">0 TL</strong>
             <p>Takip ettiğin ürünlerin ilk görülen fiyatına göre hesaplandı.</p>
             <div id="savingsBadge" class="savings-badge hidden" aria-live="polite"></div>
+            <button type="button" class="secondary-button" data-feature-flag="deal_share_card" style="margin-top:10px;font-size:12px;padding:6px 12px;" onclick="shareSavingsAsPngCard()">
+              <i data-lucide="share-2" style="width:13px;height:13px;margin-right:4px;"></i> Tasarruf Kartını Paylaş (PNG)
+            </button>
           </div>
           <div class="savings-stats">
             <div><span>Takip edilen</span><strong id="trackedStat">0</strong></div>
@@ -608,6 +615,17 @@
             <div class="analytics-canvas"><canvas id="spendingCategoryChart"></canvas></div>
           </article>
         </div>
+        </div>
+        <div id="personalInflationCard" class="newsletter-consent-card" data-feature-flag="personal_inflation" style="margin-top:18px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <div>
+              <p class="eyebrow" style="margin:0 0 2px;">KİŞİSEL ENFLASYONUM</p>
+              <h3 style="margin:0;font-size:16px;">Fişlerine Göre Fiyat Değişimi</h3>
+            </div>
+            <strong id="personalInflationBadge" style="font-size:15px;color:var(--green-ink);">—</strong>
+          </div>
+          <p id="personalInflationSummary" style="font-size:12.5px;color:var(--ink-2);margin:8px 0 0;">Fiş geçmişin yüklendiğinde tekrarlı ürünlerdeki değişim burada hesaplanır.</p>
+          <div id="personalInflationItems" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-top:10px;"></div>
         </div>
         <div class="receipt-analytics-section">
           <div class="section-heading compact-heading">
@@ -675,15 +693,49 @@
         <p style="font-size:13px;color:var(--ink-2);margin-bottom:16px;">
           Takip ettiğin mağazalar kampanya başlattığında seni haberdar edelim.
         </p>
+        <form id="newsletterSubscribeForm" class="newsletter-consent-card" onsubmit="submitNewsletterSubscription(event)">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <strong style="font-size:14px;color:var(--ink);">E-posta ile Kampanya Özeti Al</strong>
+            <a href="/abonelikten-cik" style="font-size:12px;color:var(--green-ink);font-weight:600;">Abonelikten çık</a>
+          </div>
+          <div class="newsletter-consent-row">
+            <input id="newsletterEmailInput" type="email" required aria-label="Bülten e-posta adresi" placeholder="ornek@eposta.com">
+            <button type="submit" class="primary-button" style="min-height:40px;padding:0 16px;width:auto;">Abone Ol</button>
+          </div>
+          <label class="consent-checkbox-label">
+            <input id="newsletterConsentCheck" type="checkbox" required>
+            <span>Kampanya ve fiyat düşüşü e-postalarının gönderilmesine açık rıza veriyorum. <a href="/gizlilik" style="color:var(--green-ink);">Gizlilik Politikası</a> kapsamında dilediğim zaman tek tıkla çıkabilirim.</span>
+          </label>
+          <p id="newsletterSubscribeStatus" role="status" aria-live="polite" style="font-size:12px;margin:8px 0 0;color:var(--ink-2);"></p>
+        </form>
         <div id="storeList">
-          <div class="loading-row"><span class="spinner"></span><span>Mağazalar yükleniyor…</span></div>
+          <div class="skeleton-grid" aria-busy="true">
+            <div class="skeleton-card"><div class="skeleton-title"></div><div class="skeleton-price"></div></div>
+            <div class="skeleton-card"><div class="skeleton-title"></div><div class="skeleton-price"></div></div>
+            <div class="skeleton-card"><div class="skeleton-title"></div><div class="skeleton-price"></div></div>
+          </div>
+        </div>
+        <div id="storeRequestBoardCard" class="newsletter-consent-card" data-feature-flag="store_request_board" style="margin-top:24px;">
+          <strong style="font-size:15px;color:var(--ink);">Mağaza İstek Panosu</strong>
+          <p style="font-size:12.5px;color:var(--ink-2);margin:4px 0 10px;">Almadan'da görmek istediğin yeni mağazaları öner veya mevcut isteklere oy ver.</p>
+          <form id="storeRequestForm" onsubmit="submitStoreRequest(event)" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+            <input id="storeReqName" type="text" required minlength="2" maxlength="80" aria-label="Önerilen mağaza adı" placeholder="Mağaza adı (örn: Gratis, IKEA…)" style="flex:1;min-width:160px;min-height:38px;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--ink);font-size:13px;">
+            <input id="storeReqUrl" type="text" maxlength="200" aria-label="Mağaza web adresi (opsiyonel)" placeholder="Web sitesi (opsiyonel)" style="flex:1;min-width:160px;min-height:38px;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--ink);font-size:13px;">
+            <button type="submit" class="primary-button" style="min-height:38px;padding:0 14px;width:auto;font-size:12.5px;">Öner</button>
+          </form>
+          <p id="storeReqStatus" role="status" aria-live="polite" style="font-size:12px;color:var(--ink-2);margin:0 0 8px;"></p>
+          <div id="storeRequestList" style="display:flex;flex-direction:column;gap:8px;"></div>
         </div>
       </section>
 
       <section class="content-section hidden" id="cartView">
+        <div class="account-sync-banner" data-sync-banner="cart">
+          <span>Misafir modundasın: Sepet ve fiş kayıtların bu tarayıcıda tutulur. Bulutta eşitlemek için giriş yap.</span>
+          <button type="button" class="text-button" onclick="openAccountDialog && openAccountDialog()">Giriş Yap</button>
+        </div>
         <div class="page-guide">
           <i data-lucide="shopping-cart"></i>
-          <span>Alışveriş listenizi oluşturun, barkod okutarak ürün ekleyin veya listeyi başkalarıyla paylaşın. Paylaşılan listeler gerçek zamanlı güncellenir.</span>
+          <span>Alışveriş listeni oluştur, barkod okutarak ürün ekle veya listeyi bağlantı ile başkalarıyla paylaş. Paylaşılan listeler kaydedildiğinde senkronize edilir.</span>
         </div>
         <div class="section-heading">
           <div>
@@ -702,13 +754,30 @@
 
         <div id="sharedListStatusContainer"></div>
 
+        <div id="trLocationPickerCard" class="tr-location-card" data-feature-flag="location_selector">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <strong style="font-size:13.5px;color:var(--ink);">Bölge Tercihi (81 İl / İlçe)</strong>
+            <span id="trLocationSummary" style="font-size:12px;color:var(--green-ink);font-weight:700;">Seçilmedi</span>
+          </div>
+          <div class="tr-location-grid">
+            <input id="trLocationSearch" type="search" aria-label="İl veya ilçe ara" placeholder="İl veya ilçe ara… (örn: Kadıköy, İzmir)">
+            <select id="trProvinceSelect" aria-label="İl seçimi">
+              <option value="">İl seç (81 il)</option>
+            </select>
+            <select id="trDistrictSelect" aria-label="İlçe seçimi" disabled>
+              <option value="">İlçe seç</option>
+            </select>
+          </div>
+          <p style="font-size:11.5px;color:var(--ink-2);margin:8px 0 0;">Bölge tercihi yalnızca yerel katalog ve market tercihi içindir; şube mesafesi hesaplanmaz.</p>
+        </div>
+
         <div class="cart-split-layout">
           <!-- Sol Kısım: Ürün Ekleme, Barkod ve Fiş OCR ve Ürün Listesi -->
           <div class="cart-panel-left">
             <div class="quick-add-box glassmorphic-card">
               <h3>Hızlı Ürün Ekle</h3>
               <div class="quick-add-form">
-                <input type="text" id="quickCartInput" placeholder="Örn: Süt, Yumurta, Yağ...">
+                <input type="text" id="quickCartInput" aria-label="Sepete eklenecek ürün" placeholder="Örn: Süt, Yumurta, Yağ...">
                 <button class="primary-button" id="quickCartAddBtn">Ekle</button>
               </div>
               <div class="quick-scan-actions">
@@ -720,37 +789,7 @@
                 </button>
               </div>
               <div id="barcodeOcrInputArea" class="hidden">
-                <div id="barcodeScannerArea" class="hidden">
-                  <div class="barcode-camera-shell">
-                    <div id="html5QrCodeReader" class="barcode-camera-view"></div>
-                    <div class="barcode-viewfinder" aria-hidden="true"></div>
-                  </div>
-                  <div class="barcode-scan-footer">
-                    <span id="barcodeScanStatus" class="barcode-scan-status">Kamera hazirlaniyor...</span>
-                    <button type="button" class="secondary-button" id="stopBarcodeScanBtn">Durdur</button>
-                  </div>
-                  <label class="scanner-upload">
-                    <i data-lucide="camera"></i>
-                    <span>Kamera veya barkod fotoğrafı seç</span>
-                    <input id="barcodeImageInput" type="file" accept="image/*" capture="environment">
-                  </label>
-                  <div id="barcodeFallbackArea">
-                    <p class="scanner-divider"><span>Kamera çalışmıyor mu? Örnek üründen seç</span></p>
-                    <select id="barcodeSelector" class="form-select">
-                      <option value="">-- Barkod Seçin --</option>
-                      <option value="8690632085013">Ülker Çikolatalı Gofret 45 g (8690632085013)</option>
-                      <option value="8690506390074">Yudum Ayçiçek Yağı 5 L (8690506390074)</option>
-                      <option value="8690506390081">Yudum Ayçiçek Yağı 2 L (8690506390081)</option>
-                      <option value="8690105000015">Çaykur Rize Turist Çayı 1 Kg (8690105000015)</option>
-                      <option value="8690506000010">Migros Tam Yağlı Süt 1 L (8690506000010)</option>
-                      <option value="8690632034071">Hardline Whey 3 Matrix 2300 Gr (8690632034071)</option>
-                      <option value="8690605061033">İpana 3D White Diş Macunu 75 ml (8690605061033)</option>
-                      <option value="8696001002003">Samsung T7 Portable SSD 1 TB (8696001002003)</option>
-                      <option value="8697001003004">DeFacto Erkek Çorap 3'lü Paket (8697001003004)</option>
-                    </select>
-                    <button class="primary-button" id="runBarcodeScanBtn">Barkodu Sorgula</button>
-                  </div>
-                </div>
+                <!-- #51: Barkod tarayıcı ana sayfa bileşeni (#mainBarcodeScanArea) ile tek bileşende birleştirildi -->
                 <div id="receiptOcrUploadArea" class="hidden">
                   <p class="ocr-info">Fiş fotoğrafını seç. Ürünleri kontrol edip harcama geçmişine kaydet.</p>
                   <div class="receipt-tip-box">
@@ -769,7 +808,7 @@
                       <input id="receiptGalleryInput" type="file" accept="image/*">
                     </label>
                   </div>
-                  <select id="ocrReceiptCategorySelector" class="form-select" style="margin-bottom: 10px;">
+                  <select id="ocrReceiptCategorySelector" aria-label="Fiş kategorisi" class="form-select" style="margin-bottom: 10px;">
                     <option value="grocery">Genel Market / Fiş</option>
                     <option value="cosmetics">Kozmetik Fişi (Gratis)</option>
                     <option value="electronics">Elektronik Fişi (Vatan Bilgisayar)</option>
@@ -799,37 +838,12 @@
               <h3>Alışveriş Optimizasyonu</h3>
               <div class="optimizer-modes">
                 <button class="mode-tab active" id="optModeSingle">Tek Market</button>
-                <button class="mode-tab" id="optModeSplit">Bölünmüş Market (Split)</button>
-              </div>
-
-              <div class="optimizer-location-settings" style="display: flex; gap: 8px; margin-top: 12px; align-items: center; justify-content: space-between; font-size: 12px; background: rgba(0, 0, 0, 0.02); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line);">
-                <div style="display: flex; align-items: center; gap: 6px; flex: 1;">
-                  <i data-lucide="map-pin" style="width: 15px; height: 15px; color: var(--green);"></i>
-                  <select id="userLocationSelector" class="form-select" title="Listede şehrin yoksa 'GPS Konumu Al' seçeneğini kullan; en yakın mağazalar otomatik bulunur, kapsam dışındaysa açıkça belirtilir." style="font-size: 11px; padding: 2px 4px; border: none; background: transparent; color: var(--ink); font-weight: 700; cursor: pointer;" onchange="updateUserLocation(this.value)">
-                    <option value="default">📍 Konum Belirtilmedi</option>
-                    <option value="besiktas">📍 İstanbul, Beşiktaş</option>
-                    <option value="kadikoy">📍 İstanbul, Kadıköy</option>
-                    <option value="cankaya">📍 Ankara, Çankaya</option>
-                    <option value="karsiyaka">📍 İzmir, Karşıyaka</option>
-                    <option value="bodrum">📍 Muğla, Bodrum</option>
-                    <option value="gps">📍 GPS Konumu Al (önerilir)</option>
-                  </select>
-                </div>
-                <div style="display: flex; align-items: center; gap: 6px;">
-                  <span style="color: var(--muted); font-size: 11px; font-weight: 600;">Mesafe Limit:</span>
-                  <select id="maxDistanceSelector" class="form-select" style="font-size: 11px; padding: 2px 4px; border: 1px solid var(--line); border-radius: 4px; background: white; font-weight: 600; cursor: pointer;" onchange="updateMaxDistance(this.value)">
-                    <option value="99999">Sınırsız</option>
-                    <option value="0.5">500 m</option>
-                    <option value="1">1 km</option>
-                    <option value="2">2 km</option>
-                    <option value="5">5 km</option>
-                  </select>
-                </div>
+                <button class="mode-tab" id="optModeSplit">Bölünmüş Sepet</button>
               </div>
 
               <div id="optimizerResults" class="optimizer-results">
                 <!-- Optimizasyon sonuçları dinamik doldurulacak -->
-                <p class="empty-text">Listeye ürün ekleyerek karşılaştırın.</p>
+                <p class="empty-text">Listeye ürün ekleyerek karşılaştır.</p>
               </div>
             </div>
           </div>
@@ -838,35 +852,37 @@
 
       <footer style="border-top:1px solid var(--border,#dfe3dc); margin-top:40px; padding:20px 16px 90px; text-align:center; font-size:13px; color:var(--ink-2,#687068);">
         <div style="max-width:820px; margin:0 auto 24px; text-align:center;">
-          <p style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.08em; color:var(--green); margin:0 0 14px;">Kategoriye Göre Fiyat Karşılaştırma</p>
+          <p style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.08em; color:var(--green-ink); margin:0 0 14px;">Kategoriye Göre Fiyat Karşılaştırma</p>
           <div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-bottom:12px;">
             <a href="/kategori/market" style="display:inline-flex; align-items:center; gap:6px; background:linear-gradient(135deg, var(--surface,#fff) 0%, rgba(247,248,255,0.7) 100%); border:1.5px solid rgba(40,122,80,0.15); padding:9px 16px; border-radius:30px; font-size:12.5px; font-weight:600; color:var(--ink); text-decoration:none; box-shadow: 0 2px 6px rgba(0,0,0,0.02); transition:all 0.25s cubic-bezier(0.4, 0, 0.2, 1);" onmouseover="this.style.borderColor='var(--green)'; this.style.color='var(--green)'; this.style.transform='translateY(-2px)'; this.style.boxShadow='0 5px 14px rgba(40,122,80,0.12)';" onmouseout="this.style.borderColor='rgba(40,122,80,0.15)'; this.style.color='var(--ink)'; this.style.transform='none'; this.style.boxShadow='0 2px 6px rgba(0,0,0,0.02)';">
-              <i data-lucide="shopping-basket" style="width:14.5px; height:14.5px; stroke-width:2.5; color:var(--green);"></i> Market / Gıda
+              <i data-lucide="shopping-basket" style="width:14.5px; height:14.5px; stroke-width:2.5; color:var(--green-ink);"></i> Market / Gıda
             </a>
             <a href="/kategori/teknoloji" style="display:inline-flex; align-items:center; gap:6px; background:linear-gradient(135deg, var(--surface,#fff) 0%, rgba(247,248,255,0.7) 100%); border:1.5px solid rgba(40,122,80,0.15); padding:9px 16px; border-radius:30px; font-size:12.5px; font-weight:600; color:var(--ink); text-decoration:none; box-shadow: 0 2px 6px rgba(0,0,0,0.02); transition:all 0.25s cubic-bezier(0.4, 0, 0.2, 1);" onmouseover="this.style.borderColor='var(--green)'; this.style.color='var(--green)'; this.style.transform='translateY(-2px)'; this.style.boxShadow='0 5px 14px rgba(40,122,80,0.12)';" onmouseout="this.style.borderColor='rgba(40,122,80,0.15)'; this.style.color='var(--ink)'; this.style.transform='none'; this.style.boxShadow='0 2px 6px rgba(0,0,0,0.02)';">
-              <i data-lucide="smartphone" style="width:14.5px; height:14.5px; stroke-width:2.5; color:var(--green);"></i> Teknoloji
+              <i data-lucide="smartphone" style="width:14.5px; height:14.5px; stroke-width:2.5; color:var(--green-ink);"></i> Teknoloji
             </a>
             <a href="/kategori/kozmetik" style="display:inline-flex; align-items:center; gap:6px; background:linear-gradient(135deg, var(--surface,#fff) 0%, rgba(247,248,255,0.7) 100%); border:1.5px solid rgba(40,122,80,0.15); padding:9px 16px; border-radius:30px; font-size:12.5px; font-weight:600; color:var(--ink); text-decoration:none; box-shadow: 0 2px 6px rgba(0,0,0,0.02); transition:all 0.25s cubic-bezier(0.4, 0, 0.2, 1);" onmouseover="this.style.borderColor='var(--green)'; this.style.color='var(--green)'; this.style.transform='translateY(-2px)'; this.style.boxShadow='0 5px 14px rgba(40,122,80,0.12)';" onmouseout="this.style.borderColor='rgba(40,122,80,0.15)'; this.style.color='var(--ink)'; this.style.transform='none'; this.style.boxShadow='0 2px 6px rgba(0,0,0,0.02)';">
-              <i data-lucide="sparkles" style="width:14.5px; height:14.5px; stroke-width:2.5; color:var(--green);"></i> Kozmetik
+              <i data-lucide="sparkles" style="width:14.5px; height:14.5px; stroke-width:2.5; color:var(--green-ink);"></i> Kozmetik
             </a>
             <a href="/kategori/moda" style="display:inline-flex; align-items:center; gap:6px; background:linear-gradient(135deg, var(--surface,#fff) 0%, rgba(247,248,255,0.7) 100%); border:1.5px solid rgba(40,122,80,0.15); padding:9px 16px; border-radius:30px; font-size:12.5px; font-weight:600; color:var(--ink); text-decoration:none; box-shadow: 0 2px 6px rgba(0,0,0,0.02); transition:all 0.25s cubic-bezier(0.4, 0, 0.2, 1);" onmouseover="this.style.borderColor='var(--green)'; this.style.color='var(--green)'; this.style.transform='translateY(-2px)'; this.style.boxShadow='0 5px 14px rgba(40,122,80,0.12)';" onmouseout="this.style.borderColor='rgba(40,122,80,0.15)'; this.style.color='var(--ink)'; this.style.transform='none'; this.style.boxShadow='0 2px 6px rgba(0,0,0,0.02)';">
-              <i data-lucide="shirt" style="width:14.5px; height:14.5px; stroke-width:2.5; color:var(--green);"></i> Moda
+              <i data-lucide="shirt" style="width:14.5px; height:14.5px; stroke-width:2.5; color:var(--green-ink);"></i> Moda
             </a>
             <a href="/kategori/saglik" style="display:inline-flex; align-items:center; gap:6px; background:linear-gradient(135deg, var(--surface,#fff) 0%, rgba(247,248,255,0.7) 100%); border:1.5px solid rgba(40,122,80,0.15); padding:9px 16px; border-radius:30px; font-size:12.5px; font-weight:600; color:var(--ink); text-decoration:none; box-shadow: 0 2px 6px rgba(0,0,0,0.02); transition:all 0.25s cubic-bezier(0.4, 0, 0.2, 1);" onmouseover="this.style.borderColor='var(--green)'; this.style.color='var(--green)'; this.style.transform='translateY(-2px)'; this.style.boxShadow='0 5px 14px rgba(40,122,80,0.12)';" onmouseout="this.style.borderColor='rgba(40,122,80,0.15)'; this.style.color='var(--ink)'; this.style.transform='none'; this.style.boxShadow='0 2px 6px rgba(0,0,0,0.02)';">
-              <i data-lucide="baby" style="width:14.5px; height:14.5px; stroke-width:2.5; color:var(--green);"></i> Sağlık / Bebek
+              <i data-lucide="baby" style="width:14.5px; height:14.5px; stroke-width:2.5; color:var(--green-ink);"></i> Sağlık / Bebek
             </a>
             <a href="/kategori/ev-yasam" style="display:inline-flex; align-items:center; gap:6px; background:linear-gradient(135deg, var(--surface,#fff) 0%, rgba(247,248,255,0.7) 100%); border:1.5px solid rgba(40,122,80,0.15); padding:9px 16px; border-radius:30px; font-size:12.5px; font-weight:600; color:var(--ink); text-decoration:none; box-shadow: 0 2px 6px rgba(0,0,0,0.02); transition:all 0.25s cubic-bezier(0.4, 0, 0.2, 1);" onmouseover="this.style.borderColor='var(--green)'; this.style.color='var(--green)'; this.style.transform='translateY(-2px)'; this.style.boxShadow='0 5px 14px rgba(40,122,80,0.12)';" onmouseout="this.style.borderColor='rgba(40,122,80,0.15)'; this.style.color='var(--ink)'; this.style.transform='none'; this.style.boxShadow='0 2px 6px rgba(0,0,0,0.02)';">
-              <i data-lucide="home" style="width:14.5px; height:14.5px; stroke-width:2.5; color:var(--green);"></i> Ev / Yaşam
+              <i data-lucide="home" style="width:14.5px; height:14.5px; stroke-width:2.5; color:var(--green-ink);"></i> Ev / Yaşam
             </a>
             <a href="/kategori/pazaryeri" style="display:inline-flex; align-items:center; gap:6px; background:linear-gradient(135deg, var(--surface,#fff) 0%, rgba(247,248,255,0.7) 100%); border:1.5px solid rgba(40,122,80,0.15); padding:9px 16px; border-radius:30px; font-size:12.5px; font-weight:600; color:var(--ink); text-decoration:none; box-shadow: 0 2px 6px rgba(0,0,0,0.02); transition:all 0.25s cubic-bezier(0.4, 0, 0.2, 1);" onmouseover="this.style.borderColor='var(--green)'; this.style.color='var(--green)'; this.style.transform='translateY(-2px)'; this.style.boxShadow='0 5px 14px rgba(40,122,80,0.12)';" onmouseout="this.style.borderColor='rgba(40,122,80,0.15)'; this.style.color='var(--ink)'; this.style.transform='none'; this.style.boxShadow='0 2px 6px rgba(0,0,0,0.02)';">
-              <i data-lucide="shopping-cart" style="width:14.5px; height:14.5px; stroke-width:2.5; color:var(--green);"></i> Pazaryeri
+              <i data-lucide="shopping-cart" style="width:14.5px; height:14.5px; stroke-width:2.5; color:var(--green-ink);"></i> Pazaryeri
             </a>
           </div>
         </div>
         <div style="margin: 20px 0 10px; display: flex; justify-content: center; gap: 16px; flex-wrap: wrap;">
+          <a href="/rehber" style="color: var(--ink-2); text-decoration: none; font-weight: 600; font-size: 12.5px; transition: color 0.15s;" onmouseover="this.style.color='var(--green)'" onmouseout="this.style.color='var(--ink-2)'">Alışveriş Rehberleri</a>
+          <span style="color: var(--border); font-size: 12px;">•</span>
           <a href="/fiyat-rehberi" style="color: var(--ink-2); text-decoration: none; font-weight: 600; font-size: 12.5px; transition: color 0.15s;" onmouseover="this.style.color='var(--green)'" onmouseout="this.style.color='var(--ink-2)'">Fiyat Rehberi</a>
           <span style="color: var(--border); font-size: 12px;">•</span>
-          <a href="/kuponlar" style="color: var(--ink-2); text-decoration: none; font-weight: 600; font-size: 12.5px; transition: color 0.15s;" onmouseover="this.style.color='var(--green)'" onmouseout="this.style.color='var(--ink-2)'">Kuponlar</a>
+          <a href="/kuponlar" style="color: var(--ink-2); text-decoration: none; font-weight: 600; font-size: 12.5px; transition: color 0.15s;" onmouseover="this.style.color='var(--green)'" onmouseout="this.style.color='var(--ink-2)'">Kampanyalar</a>
           <span style="color: var(--border); font-size: 12px;">•</span>
           <a href="/trend" style="color: var(--ink-2); text-decoration: none; font-weight: 600; font-size: 12.5px; transition: color 0.15s;" onmouseover="this.style.color='var(--green)'" onmouseout="this.style.color='var(--ink-2)'">Trend Ürünler</a>
           <span style="color: var(--border); font-size: 12px;">•</span>
@@ -879,7 +895,10 @@
           <a href="/kullanim-kosullari" style="color: var(--ink-2); text-decoration: none; font-weight: 600; font-size: 12.5px; transition: color 0.15s;" onmouseover="this.style.color='var(--green)'" onmouseout="this.style.color='var(--ink-2)'">Kullanım Koşulları</a>
           <span style="color: var(--border); font-size: 12px;">•</span>
           <a href="/iletisim" style="color: var(--ink-2); text-decoration: none; font-weight: 600; font-size: 12.5px; transition: color 0.15s;" onmouseover="this.style.color='var(--green)'" onmouseout="this.style.color='var(--ink-2)'">İletişim</a>
+          <span style="color: var(--border); font-size: 12px;">·</span>
+          <a href="#" data-consent-open style="color: var(--ink-2); text-decoration: none; font-weight: 600; font-size: 12.5px;">Çerez tercihleri</a>
         </div>
+        <p style="max-width:740px; margin:12px auto 6px; font-size:11.5px; line-height:1.55; color:var(--ink-2,#687068);">Fiyat ve stok bilgileri mağazalarda anlık değişebilir; satın almadan önce mağaza sayfasını kontrol et. Mağaza adları ve logoları ilgili sahiplerinin tescilli markalarıdır; Almadan bu mağazaların resmi temsilcisi değildir. Bazı mağaza bağlantıları ortaklık (affiliate) bağlantısı olabilir; bu, gösterilen fiyatı değiştirmez.</p>
         <p style="margin:8px 0 0;">© <span id="copyYear">2026</span> Almadan</p><script>(function(){var y=document.getElementById("copyYear");if(y)y.textContent=new Date().getFullYear();})();</script>
       </footer>
     </main>
@@ -895,7 +914,7 @@
       </button>
       <button class="mobile-nav-item" data-view="cart">
         <i data-lucide="shopping-basket"></i>
-        <span>Sepet</span>
+        <span>Sepet &amp; Fiş</span>
       </button>
       <button class="mobile-nav-item" data-view="savings">
         <i data-lucide="wallet-cards"></i>
@@ -903,7 +922,7 @@
       </button>
       <button class="mobile-nav-item" data-view="bulletins">
         <i data-lucide="newspaper"></i>
-        <span>Bülten</span>
+        <span>Bültenler</span>
       </button>
     </nav>
 
@@ -938,8 +957,8 @@
           <i data-lucide="bell-ring" style="width:26px;height:26px;color:#287a50;"></i>
         </div>
         <h3 style="margin:0 0 12px;font-family:'Manrope',sans-serif;font-size:19px;font-weight:800;color:#121412;">Mağaza Bültenleri Nasıl Çalışır?</h3>
-        <p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#444;">
-          Bir mağazayı takip ettiğinde, o mağaza <strong>yeni bir kampanya, indirim veya aktüel katalog yayınladığında</strong> seni anında haberdar ederiz — uygulama içinden, e-postayla ve WhatsApp'tan.
+        <p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:var(--ink-2,#444);">
+          Bir mağazayı takip ettiğinde, o mağaza <strong>yeni bir kampanya, indirim veya aktüel katalog yayınladığında</strong> seni haberdar ederiz — uygulama içinden ve e-postayla.<span data-feature-flag="whatsapp_notifications" hidden> Hesabında telefon numaran kayıtlıysa WhatsApp'tan da bildirim gelir.</span>
         </p>
         <p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#444;">
           <strong>Neden sadece belirli mağazalar listede?</strong> Her mağazanın kampanya sayfasını düzenli olarak kontrol edip <em>gerçekten yeni bir şey yayınlandığında</em> haber veriyoruz — tahmin yürütmüyoruz. Listede sadece bunu güvenilir şekilde takip edebildiğimiz mağazalar var, böylece "takip ettim ama hiç haber gelmedi" diye bir durum yaşamazsın.
@@ -976,22 +995,22 @@
 
       <div style="text-align: center; max-width: 400px; padding: 0 20px;">
         <h3 style="margin: 0 0 8px 0; font-family: 'Manrope', sans-serif; font-size: 20px; font-weight: 800; color: #fff; letter-spacing: 0.5px; text-shadow: 0 2px 10px rgba(255,255,255,0.15);">Fırsatlar Aranıyor</h3>
-        <p style="margin: 0; font-size: 14px; color: #a0aaa0; font-family: 'DM Sans', sans-serif; line-height: 1.6; min-height: 44px;" id="quantumScanProgress">Sizin için en uygun fiyatlar ve diğer satıcılar inceleniyor...</p>
+        <p style="margin: 0; font-size: 14px; color: #a0aaa0; font-family: 'DM Sans', sans-serif; line-height: 1.6; min-height: 44px;" id="quantumScanProgress">Senin için en uygun fiyatlar ve diğer satıcılar inceleniyor…</p>
       </div>
       
       <!-- Premium loading step indicators -->
       <div style="display: flex; flex-direction: column; gap: 8px; width: 280px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); padding: 16px; border-radius: 12px; font-family: 'DM Sans', sans-serif; font-size: 12px; color: #889888;">
         <div id="step-connect" style="display: flex; align-items: center; gap: 8px; transition: all 0.3s; color: #c8d94a;">
           <span class="dot" style="width: 6px; height: 6px; background: #c8d94a; border-radius: 50%; box-shadow: 0 0 6px #c8d94a; transition: all 0.3s;"></span>
-          <span>Mağaza bağlantıları kuruluyor...</span>
+          <span>Mağaza bağlantıları kuruluyor…</span>
         </div>
         <div id="step-compare" style="display: flex; align-items: center; gap: 8px; transition: all 0.3s; color: #556555;">
           <span class="dot" style="width: 6px; height: 6px; background: #444; border-radius: 50%; transition: all 0.3s;"></span>
-          <span>Fiyat listeleri karşılaştırılıyor...</span>
+          <span>Fiyat listeleri karşılaştırılıyor…</span>
         </div>
         <div id="step-select" style="display: flex; align-items: center; gap: 8px; transition: all 0.3s; color: #556555;">
           <span class="dot" style="width: 6px; height: 6px; background: #444; border-radius: 50%; transition: all 0.3s;"></span>
-          <span>En iyi teklifler filtreleniyor...</span>
+          <span>En iyi teklifler filtreleniyor…</span>
         </div>
       </div>
     </div>
@@ -1028,7 +1047,7 @@
               </div>
               <div>
                 <strong style="font-size: 15px; display: block; margin-bottom: 4px;">Barkod Okuma</strong>
-                <span style="font-size: 13px; color: var(--ink-light, #666);">Elinizdeki ürünün barkodunu kamerayla okutun — anında ürün bilgisi ve fiyat karşılaştırması.</span>
+                <span style="font-size: 13px; color: var(--ink-light, #666);">Elindeki ürünün barkodunu kamerayla okut — anında ürün bilgisi ve fiyat karşılaştırması.</span>
               </div>
             </div>
           </div>
@@ -1072,7 +1091,7 @@
     </dialog>
 
     <script>
-      (()=>{let p;const src="/static/app.min.js?v=20261120-qa5";function load(){if(window.__almadanAppScriptLoaded)return Promise.resolve();if(p)return p;p=new Promise((res,rej)=>{const s=document.createElement("script");s.src=src;s.defer=true;s.onload=()=>res();s.onerror=rej;document.head.appendChild(s)});return p}window.__almadanLoadApp=load;["openMainBarcodeScanner","closeMainBarcodeScanner","showLinkGuide","toggleSupportedStores","updateUserLocation","updateMaxDistance","closeSizeSelectorDialog","goOnboardingStep","onboardingNav","toggleFollow","showParsedProduct","runTextProductSearch","selectHeroCategory","quickTrackShowcaseDeal"].forEach(n=>{if(!window[n]){const stub=function(...a){load().then(()=>{window[n]!==stub&&typeof window[n]=="function"&&window[n](...a)})};window[n]=stub}});function view(v){document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===v));document.querySelectorAll(".content-section").forEach(s=>s.classList.toggle("hidden",s.id!==v+"View"));const i=document.querySelector(".intro-band");if(i)i.style.display=v==="discover"?"":"none"}if(/[?&](q|auto|list)=/.test(location.search))load();document.addEventListener("click",e=>{const b=e.target.closest("[data-view]");if(b&&!window.__almadanAppScriptLoaded){view(b.dataset.view);load()}},{capture:true,passive:true});document.addEventListener("submit",e=>{if(e.target&&e.target.id==="urlForm"&&!window.__almadanAppScriptLoaded){e.preventDefault();load().then(()=>window.parseProduct&&window.parseProduct({preventDefault(){},target:e.target}))}},{capture:true});["pointerdown","keydown","touchstart","scroll"].forEach(e=>addEventListener(e,load,{once:true,passive:true}));addEventListener("load",()=>{setTimeout(()=>{const m=document.createElement("link");m.rel="manifest";m.href="/static/manifest.json";document.head.appendChild(m)},1500);setTimeout(load,30)},{once:true})})();
+      (()=>{let p;const src="/static/app.min.js?v=20261213-release3";function load(){if(window.__almadanAppScriptLoaded)return Promise.resolve();if(p)return p;p=new Promise((res,rej)=>{const s=document.createElement("script");s.src=src;s.defer=true;s.onload=()=>res();s.onerror=rej;document.head.appendChild(s)});return p}window.__almadanLoadApp=load;["openMainBarcodeScanner","closeMainBarcodeScanner","showLinkGuide","toggleSupportedStores","updateUserLocation","updateMaxDistance","closeSizeSelectorDialog","goOnboardingStep","onboardingNav","toggleFollow","showParsedProduct","runTextProductSearch","selectHeroCategory"].forEach(n=>{if(!window[n]){const stub=function(...a){load().then(()=>{window[n]!==stub&&typeof window[n]=="function"&&window[n](...a)})};window[n]=stub}});function view(v){document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===v));document.querySelectorAll(".content-section").forEach(s=>s.classList.toggle("hidden",s.id!==v+"View"));const i=document.querySelector(".intro-band");if(i)i.style.display=v==="discover"?"":"none"}if(/[?&](q|auto|list)=/.test(location.search))load();document.addEventListener("click",e=>{const b=e.target.closest("[data-view]");if(b&&!window.__almadanAppScriptLoaded){view(b.dataset.view);load()}},{capture:true,passive:true});document.addEventListener("submit",e=>{if(e.target&&e.target.id==="urlForm"&&!window.__almadanAppScriptLoaded){e.preventDefault();load().then(()=>window.parseProduct&&window.parseProduct({preventDefault(){},target:e.target}))}},{capture:true});["pointerdown","keydown","touchstart","scroll"].forEach(e=>addEventListener(e,load,{once:true,passive:true}));addEventListener("load",()=>{setTimeout(()=>{const m=document.createElement("link");m.rel="manifest";m.href="/static/manifest.json";document.head.appendChild(m)},1500);setTimeout(load,30)},{once:true})})();
     </script>
     <script>
       window.addEventListener('load', function() {

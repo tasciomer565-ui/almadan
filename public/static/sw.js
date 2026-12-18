@@ -1,4 +1,4 @@
-const CACHE_VERSION = "almadan-v34";
+const CACHE_VERSION = "almadan-v54";
 
 // Uygulama kabuğu (shell) -- offline'da bile sayfanın açılabilmesi için
 // önceden önbelleğe alınır. Sepet/liste tik atma gibi çekirdek işlevler
@@ -66,22 +66,13 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Diğer GET istekleri: ağ öncelikli, offline'da önbellek.
-  event.respondWith(
-    fetch(req)
-      .then((res) => {
-        if (res.ok) {
-          const clone = res.clone();
-          caches.open(CACHE_VERSION).then((cache) => cache.put(req, clone));
-        }
-        return res;
-      })
-      .catch(() => caches.match(req)),
-  );
+  // Diğer GET istekleri (SSR sayfaları, /image-proxy, sitemap...) SW'den
+  // geçmez: kök kapsamda hepsini önbelleğe yazmak sınırsız büyüme ve bayat
+  // fiyat sayfası riski demekti.
 });
 
 self.addEventListener("push", (event) => {
-  let data = { title: "Almadan", message: "Yeni bir bildiriminiz var!", url: "/" };
+  let data = { title: "Almadan", message: "Yeni bir bildirimin var!", url: "/" };
   if (event.data) {
     try { data = { ...data, ...event.data.json() }; } catch { data.message = event.data.text(); }
   }

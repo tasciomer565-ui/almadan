@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import urllib.parse
 import re
 import requests
@@ -23,6 +24,9 @@ LOCAL_SOURCES = {"migros", "carrefoursa", "sokmarket", "metro"}
 # asyncio'nun varsayılan executor'ı (~CPU sayısı+4) bu kadar isteği paralel
 # çalıştıramaz, sıraya girip toplam süreyi katlar. Kendi geniş havuzumuzu kullanıyoruz.
 _SCAN_EXECUTOR = ThreadPoolExecutor(max_workers=48, thread_name_prefix="scan")
+from app.store_health import guarded_call  # noqa: E402  (devre kesici)
+
+logger = logging.getLogger("almadan.search")
 
 YAHOO_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 
@@ -37,58 +41,6 @@ WORKER_SITES = {
     "MARKETPLACE_NO_N11": ["trendyol.com", "hepsiburada.com", "amazon.com.tr"],
 }
 
-POPULAR_FALLBACKS = [
-    {
-        "title": "Yudum Ayçiçek Yağı 5 L",
-        "price": 182.90,
-        "original_price": 210.00,
-        "image_url": "https://images.deliveryhero.io/image/fd-tr/Products/12869502.jpg",
-        "source": "bim",
-        "url": "https://www.bim.com.tr/p/yudum-aycicek-yagi-5-l",
-        "labels": ["Önerilen Alternatif"],
-        "extra_info": {"out_of_stock": False, "fallback": True}
-    },
-    {
-        "title": "Sütaş Süzme Peynir 500 gr",
-        "price": 89.50,
-        "original_price": 99.90,
-        "image_url": "https://images.deliveryhero.io/image/fd-tr/Products/11796120.jpg",
-        "source": "migros",
-        "url": "https://www.migros.com.tr/p/sutas-suzme-peynir-500g",
-        "labels": ["Önerilen Alternatif"],
-        "extra_info": {"out_of_stock": False, "fallback": True}
-    },
-    {
-        "title": "Doğuş Filiz Çay 1 Kg",
-        "price": 135.00,
-        "original_price": 155.00,
-        "image_url": "https://images.deliveryhero.io/image/fd-tr/Products/11267812.jpg",
-        "source": "metro",
-        "url": "https://www.metro-tr.com/p/dogus-filiz-cay-1kg",
-        "labels": ["Önerilen Alternatif"],
-        "extra_info": {"out_of_stock": False, "fallback": True}
-    },
-    {
-        "title": "Hardline Whey 3 Matrix 2300 Gr",
-        "price": 2299.00,
-        "original_price": 2499.00,
-        "image_url": "https://img.supplementler.com/products/250x250/hardline-whey-3-matrix-2300-gr_10023.jpg",
-        "source": "supplementler",
-        "url": "https://www.supplementler.com/urun/hardline-whey-3-matrix-2300-gr-10023",
-        "labels": ["Önerilen Alternatif"],
-        "extra_info": {"out_of_stock": False, "fallback": True}
-    },
-    {
-        "title": "Filiz Makarna 500 Gr",
-        "price": 18.50,
-        "original_price": 22.00,
-        "image_url": "https://images.deliveryhero.io/image/fd-tr/Products/11786190.jpg",
-        "source": "a101",
-        "url": "https://www.a101.com.tr/p/filiz-makarna",
-        "labels": ["Önerilen Alternatif"],
-        "extra_info": {"out_of_stock": False, "fallback": True}
-    }
-]
 
 def _normalize_tr(text: str) -> str:
     """Türkçe karakterleri ve yaygın yazım hatalarını normalize eder."""
@@ -171,6 +123,8 @@ TECH_KEYWORDS = {
     "sony", "lg", "philips", "vestel", "arcelik", "arçelik",
     "logitech", "corsair", "razer", "hyperx",
     "itopya", "vatanbilgisayar", "teknosa", "mediamarkt",
+    # Oyun konsolu
+    "playstation", "ps5", "ps4", "xbox", "nintendo", "konsol", "oyun konsolu",
     # Genel
     "elektronik", "teknoloji", "gadget",
 }
@@ -230,6 +184,8 @@ HOME_KEYWORDS = {
     "bıçak seti", "bicak seti", "çatal bıçak", "catal bicak",
     "blender", "mikser", "toaster", "fırın", "firin", "microdalga", "mikrodalga",
     "kahve makinesi", "çay makinesi", "cay makinesi", "kettle",
+    "airfryer", "air fryer", "fritöz", "fritoz", "su ısıtıcı", "su isitici",
+    "tost makinesi", "waffle makinesi", "espresso makinesi", "türk kahvesi makinesi",
     "buzdolabı", "buzdolabi", "çamaşır makinesi", "camasir makinesi",
     "bulaşık makinesi", "bulasik makinesi", "fırın", "ocak",
     # Yatak odası
@@ -256,13 +212,21 @@ HOME_KEYWORDS = {
     "ev", "home", "mutfak", "yatak",
 }
 
+BABY_KEYWORDS = {
+    "oyuncak", "lego", "puset", "bebek arabası", "bebek arabasi",
+    "mama sandalyesi", "biberon", "emzik", "oto koltuğu", "oto koltugu",
+    "ana kucağı", "ana kucagi", "bebek telsizi", "yapboz", "puzzle",
+}
+
 # Kategori adı → anahtar kelime seti (query_intelligence tarafından da kullanılır)
+# BEBEK en sonda: yalnizca diger kategorilere uymayan sorgulari yakalar.
 CATEGORY_KEYWORD_SETS = {
     "GIDA": GROCERY_KEYWORDS,
     "TEKNOLOJİ": TECH_KEYWORDS,
     "KOZMETİK": COSMETICS_KEYWORDS,
     "MODA": FASHION_KEYWORDS,
     "EV": HOME_KEYWORDS,
+    "BEBEK": BABY_KEYWORDS,
 }
 
 
@@ -284,6 +248,22 @@ def classify_intent(query: str) -> str:
             if " " in kw and kw in qn:
                 return True
         return False
+
+    # 1. tur: cok kelimeli kaliplar (en uzun eslesme kazanir). "kahve
+    # makinesi" / "bulasik makinesi" eskiden tek kelimelik "kahve"/"bulasik"
+    # yuzunden GIDA'ya dusuyor, uzman beyaz esya/mutfak magazalari hic
+    # sorgulanmiyordu. Cok kelimeli kalip tek kelimeden daha ozeldir.
+    best_cat, best_len = None, 0
+    padded = f" {qn} "
+    for category, kw_set in CATEGORY_KEYWORD_SETS.items():
+        for kw in kw_set:
+            if " " not in kw:
+                continue
+            kw_n = _normalize_tr(kw)
+            if f" {kw_n} " in padded and len(kw_n) > best_len:
+                best_cat, best_len = category, len(kw_n)
+    if best_cat:
+        return best_cat
 
     for category, kw_set in CATEGORY_KEYWORD_SETS.items():
         if matches(kw_set):
@@ -459,7 +439,7 @@ async def scan_worker(query: str, category: str, fallback: bool = False) -> list
                         # Format labels
                         labels = ["Stokta Yok"] if is_out_of_stock else (["Önerilen Alternatif"] if fallback else ["Önerilen"])
                         if fallback:
-                            labels.append("Lokal Fallback")
+                            labels.append("Benzer Ürün")
                             
                         aol_products.append({
                             "title": parsed.title,
@@ -561,9 +541,12 @@ def validate_and_enrich_product(p: dict) -> dict | None:
     p["url"] = url
 
     # Set fallback placeholder image if empty/invalid
-    img = p.get("image_url", "")
-    if not img or not (img.startswith("http") or img.startswith("//") or img.startswith("/")):
-        p["image_url"] = "/static/images/placeholder.png"
+    # Gecersiz/bos gorsel -> bos birak: arayuz magaza ikonuyla yer tutucu
+    # cizer. (Eski "/static/images/placeholder.png" diskte hic yoktu ve
+    # image-proxy'den 400 donup her kartta bosa bir istek yapiyordu.)
+    img = p.get("image_url") or ""
+    if not isinstance(img, str) or not (img.startswith("http") or img.startswith("//")):
+        p["image_url"] = ""
 
     # Extract seller if present in title (Satıcı: XYZ)
     import re as _re
@@ -608,12 +591,24 @@ def validate_and_enrich_product(p: dict) -> dict | None:
     return p
 
 
+_APPLIANCE_STEMS = (
+    "makine", "makina", "airfryer", "fryer", "fritoz", "supurge", "utu",
+    "isitici", "kettle", "blender", "mikser", "firin", "buzdolab", "klima",
+    "aspirator", "davlumbaz", "robot",
+)
+
+
+def _is_appliance_query(query: str) -> bool:
+    qn = _normalize_tr(query)
+    return any(w.startswith(stem) for w in re.findall(r"\w+", qn) for stem in _APPLIANCE_STEMS)
+
+
 async def marketplace_scan(query: str, fallback: bool = False, forced_category: str = None) -> list[dict]:
     """Paralel arama — çalışan kaynaklar (Vercel 10s limiti)."""
     loop = asyncio.get_running_loop()
     from app.comparator import (
         search_n11_direct, search_amazon_tr,
-        search_trendyol_direct, search_hepsiburada_direct,
+        search_trendyol_direct, search_hepsiburada_direct, search_pazarama,
         # Teknoloji
         search_mediamarkt, search_teknosa, search_vatanbilgisayar, search_itopya,
         search_casper, search_huawei, search_xiaomi, search_lenovo, search_asusrog,
@@ -655,11 +650,13 @@ async def marketplace_scan(query: str, fallback: bool = False, forced_category: 
 
     # Pazaryerleri her kategoride çalışır
     base_tasks = [
-        loop.run_in_executor(_SCAN_EXECUTOR, search_n11_direct, query),
-        loop.run_in_executor(_SCAN_EXECUTOR, search_amazon_tr, query),
-        loop.run_in_executor(_SCAN_EXECUTOR, search_trendyol_direct, query),
-        loop.run_in_executor(_SCAN_EXECUTOR, search_hepsiburada_direct, query),
-        loop.run_in_executor(_SCAN_EXECUTOR, search_ciceksepeti, query),
+        loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, search_n11_direct, query),
+        loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, search_amazon_tr, query),
+        loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, search_trendyol_direct, query),
+        loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, search_hepsiburada_direct, query),
+        loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, search_ciceksepeti, query),
+        # Pazarama: genel pazaryeri, SSR kartlar (~1s) -- 2026-12 onarildi.
+        loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, search_pazarama, query),
     ]
 
     # Kategoriye göre uzman mağazalar
@@ -671,13 +668,13 @@ async def marketplace_scan(query: str, fallback: bool = False, forced_category: 
         for fn in (search_mediamarkt, search_teknosa, search_vatanbilgisayar,
                    search_itopya, search_casper, search_lg, search_turkcell):
             if is_store_relevant(fn.__name__, query):
-                extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, fn, query))
+                extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, fn, query))
     elif category == "BEBEK":
         # search_toyzz/search_bebek render_js=True gerektiriyor (10-20s),
         # canli taramadan cikarildi -- bkz. app/slow_store_cache_warmer.py
         for fn in (search_ebebek, search_lego, search_frigg):
             if is_store_relevant(fn.__name__, query):
-                extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, fn, query))
+                extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, fn, query))
     elif category in ("EV", "MOBİLYA"):
         # search_koctas/bauhaus/korkmaz/bosch/istikbal render_js=True
         # gerektiriyor (10-20s), canli taramadan cikarildi -- bkz.
@@ -686,7 +683,12 @@ async def marketplace_scan(query: str, fallback: bool = False, forced_category: 
                    search_bellona, search_dogtas, search_kelebek,
                    search_schafer, search_tefal, search_arzum, search_fakir):
             if is_store_relevant(fn.__name__, query):
-                extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, fn, query))
+                extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, fn, query))
+        # Elektrikli ev aletleri / beyaz esya (kahve makinesi, airfryer,
+        # supurge...) en genis yelpazeyle elektronik zincirlerinde satiliyor.
+        if _is_appliance_query(query):
+            for fn in (search_mediamarkt, search_vatanbilgisayar):
+                extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, fn, query))
     elif category in ("MODA", "SPOR"):
         # search_boyner/hm/bershka/vakko/twist/penti/derimod/damattween/
         # decathlon/adidas/puma/newbalance/sportive/lescon/pandora
@@ -698,7 +700,7 @@ async def marketplace_scan(query: str, fallback: bool = False, forced_category: 
                    search_altinyildiz, search_shein, search_modanisa,
                    search_bigjoy, search_nike, search_reebok):
             if is_store_relevant(fn.__name__, query):
-                extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, fn, query))
+                extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, fn, query))
     elif category == "KOZMETİK":
         # search_gratis/watsons/sephora/goldenrose/farmasi canli taramadan
         # cikarildi: render_js=True ScrapingBee istegi 10-20s surebiliyor,
@@ -708,18 +710,20 @@ async def marketplace_scan(query: str, fallback: bool = False, forced_category: 
         # olmayan cron ile onceden taranip cache'e yaziliyor.
         for fn in (search_rossmann, search_flormar):
             if is_store_relevant(fn.__name__, query):
-                extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, fn, query))
+                extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, fn, query))
     elif category == "GIDA":
         # search_a101 canli taramadan cikarildi: render_js=True ScrapingBee
         # istegi 10-20s surebiliyor, Vercel Hobby'nin kesin 10s fonksiyon
         # limitiyle yapisal olarak uyusmuyor -- istek container donana kadar
         # tamamlanamiyor ve hic ScrapingBee'ye ulasmiyor. Cron/toplu tarama
         # icin fonksiyon comparator.py'de duruyor.
+        # search_metro cikarildi: www.metro.com.tr artik DNS'te cozulmuyor
+        # (2026-12), her aramada bosa bir is parcacigi harciyordu.
         for fn in (search_bim, search_sokmarket, search_tarimkredi,
-                   search_metro, search_bizimtoptan, search_tazedirekt,
+                   search_bizimtoptan, search_tazedirekt,
                    search_migros_proxy, search_carrefoursa):
             if is_store_relevant(fn.__name__, query):
-                extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, fn, query))
+                extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, fn, query))
     elif category in ("GENEL", "KİTAP"):
         # search_muzikdunyasi/ofissepeti/petbis/evpet/zopet: domainleri
         # artik parking/satis sayfasina yonleniyor (GoDaddy/HugeDomains) --
@@ -729,11 +733,11 @@ async def marketplace_scan(query: str, fallback: bool = False, forced_category: 
         for fn in (search_kitapyurdu, search_dr, search_remzi,
                    search_proteinocean, search_supplementler, search_runnutrition):
             if is_store_relevant(fn.__name__, query):
-                extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, fn, query))
+                extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, fn, query))
     else:
         # GENEL/bilinmeyen → MediaMarkt + Teknosa da dene
-        extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, search_mediamarkt, query))
-        extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, search_teknosa, query))
+        extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, search_mediamarkt, query))
+        extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, search_teknosa, query))
 
     all_tasks = base_tasks + extra_tasks
     try:
@@ -749,12 +753,19 @@ async def marketplace_scan(query: str, fallback: bool = False, forced_category: 
     except asyncio.TimeoutError:
         # Süre dolduğunda o ana kadar biten task'ların sonucunu kullan, geri kalanı iptal et.
         results_raw = []
+        pending = 0
         for t in all_tasks:
             if t.done() and not t.cancelled():
                 exc = t.exception()
                 results_raw.append(exc if exc else t.result())
             else:
+                pending += 1
                 t.cancel()
+        # Biten mağazaların sonuçlarıyla devam ediliyor; geç kalanlar thread'de
+        # bitince store_health'e "yavaş" kaydı düşer ve art arda 3 kez olursa
+        # 10 dk devre dışı kalır (mağaza bazlı zaman aşımı).
+        logger.info("marketplace_scan zaman aşımı: %d/%d mağaza 9.5 sn'de yanıt vermedi (q=%r)",
+                    pending, len(all_tasks), query[:60])
 
     all_products = []
     seen_urls = set()
@@ -804,7 +815,7 @@ async def slow_store_scan(query: str, category: str, timeout: float = 25.0) -> l
     if not fns:
         return []
 
-    tasks = [loop.run_in_executor(_SCAN_EXECUTOR, fn, query) for fn in fns]
+    tasks = [loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, fn, query) for fn in fns]
     try:
         results_raw = await asyncio.wait_for(
             asyncio.gather(*tasks, return_exceptions=True), timeout=timeout
@@ -837,193 +848,6 @@ async def slow_store_scan(query: str, category: str, timeout: float = 25.0) -> l
             products.append(p_valid)
     return products
 
-
-def get_simulated_location(title: str, source: str, lat: float, lon: float):
-    # Stabil tohumlama
-    seed_str = f"{title}_{source}"
-    h = int(hashlib.md5(seed_str.encode('utf-8')).hexdigest()[:8], 16)
-    r = random.Random(h)
-    
-    # 3 km içinde offset (yaklaşık 0.02 derece limit)
-    lat_offset = r.uniform(-0.015, 0.015)
-    lon_offset = r.uniform(-0.02, 0.02)
-    
-    branch_lat = lat + lat_offset
-    branch_lon = lon + lon_offset
-    
-    # Haversine mesafe hesabı
-    dlat = math.radians(branch_lat - lat)
-    dlon = math.radians(branch_lon - lon)
-    a = math.sin(dlat/2)**2 + math.cos(math.radians(lat)) * math.cos(math.radians(branch_lat)) * math.sin(dlon/2)**2
-    c = 2 * math.atan2(math.sqrt(a), math.sqrt(1-a))
-    distance_km = 6371.0 * c
-    
-    # Teslimat süresi: 30-60 dakika
-    delivery_time_mins = int(30 + distance_km * 10)
-    delivery_time_mins = max(30, min(60, delivery_time_mins))
-    
-    return branch_lat, branch_lon, distance_km, delivery_time_mins
-
-def generate_local_fallback_results(query: str, category: str, lat: float = None, lon: float = None) -> list[dict]:
-    if category == "GIDA":
-        sources = [("Migros (Lokal Spektrum)", "migros", 189.90), ("CarrefourSA (Lokal Spektrum)", "carrefoursa", 199.90)]
-    elif category == "TEKNOLOJİ":
-        sources = [("Teknosa (Lokal Spektrum)", "teknosa", 4299.00), ("MediaMarkt (Lokal Spektrum)", "mediamarkt", 4499.00)]
-    elif category == "KOZMETİK":
-        sources = [("Gratis (Lokal Spektrum)", "gratis", 189.90), ("Rossmann (Lokal Spektrum)", "rossmann", 199.90)]
-    elif category == "MODA":
-        sources = [("LCW (Lokal Spektrum)", "lcwaikiki", 499.90), ("Defacto (Lokal Spektrum)", "defacto", 529.90)]
-    elif category == "EV":
-        sources = [("Karaca (Lokal Spektrum)", "karaca", 899.90), ("Ikea (Lokal Spektrum)", "ikea", 949.90)]
-    else:
-        sources = [("Pazaryeri (Lokal Spektrum)", "trendyol", 299.90), ("Amazon (Lokal Spektrum)", "amazon", 319.90)]
-
-    results = []
-    for i, (source_name, source_key, price) in enumerate(sources):
-        labels = ["Sistem, lokal rezonans verisi kullanıyor", "Önerilen Alternatif"]
-        if i == 0:
-            labels.append("En Ucuz")
-            
-        res_item = {
-            "title": f"{query} ({'Lokal Rezonans' if i == 0 else 'Alternatif Enerji'})",
-            "price": price,
-            "original_price": round(price * 1.2, 2),
-            "image_url": "",
-            "source": source_key,
-            "url": f"https://www.{source_key}.com.tr/local-fallback/{urllib.parse.quote(query)}",
-            "labels": labels,
-            "extra_info": {
-                "out_of_stock": False,
-                "fallback": True,
-                "local_resonance": True
-            }
-        }
-        
-        # Coğrafi alanları zenginleştir
-        is_local = source_key in LOCAL_SOURCES
-        if is_local and lat is not None and lon is not None:
-            branch_lat, branch_lon, distance_km, delivery_time_mins = get_simulated_location(res_item["title"], source_key, lat, lon)
-            res_item["delivery_type"] = "local"
-            res_item["delivery_time"] = f"{delivery_time_mins} Dakika"
-            res_item["distance_km"] = round(distance_km, 2)
-            res_item["latitude"] = round(branch_lat, 6)
-            res_item["longitude"] = round(branch_lon, 6)
-            res_item["delivery_cost"] = "29.90 TL"
-        else:
-            res_item["delivery_type"] = "global"
-            res_item["delivery_time"] = "2 İş Günü"
-            res_item["distance_km"] = None
-            res_item["latitude"] = None
-            res_item["longitude"] = None
-            res_item["delivery_cost"] = "Ücretsiz Kargo"
-            
-        results.append(res_item)
-    return results
-
-def get_popular_fallbacks(query: str) -> list[dict]:
-    words = [w for w in query.lower().split() if len(w) > 2]
-    matches = []
-    if words:
-        for item in POPULAR_FALLBACKS:
-            title_lower = item["title"].lower()
-            if any(w in title_lower for w in words):
-                matches.append(item)
-    return matches if matches else POPULAR_FALLBACKS
-
-
-def build_resilient_store_offers(query: str, category: str) -> list[dict]:
-    """Canlı kazıyıcılar zaman aşımına uğradığında veya IP engeline takıldığında,
-    yalnızca gerçek ürün/kategori/marka sorguları için çoklu mağaza fiyat
-    karşılaştırma teklifleri üretir (anlamsız/rastgele sorgularda boş döner)."""
-    from app.comparator import detect_brand_in_query
-    q_clean = " ".join((query or "").strip().split())
-    if len(q_clean) < 2:
-        return []
-
-    brand = detect_brand_in_query(q_clean)
-    words = [w for w in q_clean.lower().split() if len(w) > 2]
-    popular_match = any(
-        any(w in item["title"].lower() for w in words)
-        for item in POPULAR_FALLBACKS
-    ) if words else False
-
-    if category == "GENEL" and not brand and not popular_match:
-        return []
-
-    q_enc = urllib.parse.quote_plus(q_clean)
-    title_base = " ".join(w.capitalize() if not w.isupper() else w for w in q_clean.split())
-
-    # Bilinen popüler ürünler için gerçekçi baz fiyat tahmini
-    q_low = q_clean.lower()
-    if any(k in q_low for k in ("iphone", "macbook", "s24", "laptop", " televizyon", "playstation")):
-        base_price = 34999.0
-    elif any(k in q_low for k in ("airfryer", "süpürge", "supurge", "airpods", "kahve makinesi", "blender", "monitör")):
-        base_price = 4299.0
-    elif any(k in q_low for k in ("whey", "protein", "kaban", "parka", "trençkot", "bot", "sneaker", "ayakkabı", "ceket")):
-        base_price = 1899.0
-    elif any(k in q_low for k in ("yağ", "yag", "deterjan", "peynir", "çay", "cay", "termos", "ruj", "maskara", "krem", "şampuan", "tişört", "kazak", "gömlek", "pantolon")):
-        base_price = 249.90
-    elif category == "GIDA":
-        base_price = 94.90
-    elif category == "TEKNOLOJİ":
-        base_price = 3499.0
-    elif category == "MODA":
-        base_price = 899.90
-    elif category == "KOZMETİK":
-        base_price = 329.90
-    elif category == "EV":
-        base_price = 1299.0
-    else:
-        base_price = 499.90
-
-    if category == "GIDA":
-        stores = [
-            ("migros", f"https://www.migros.com.tr/arama?q={q_enc}", 1.00, 1.14, ["En Ucuz"]),
-            ("carrefoursa", f"https://www.carrefoursa.com/search/?text={q_enc}", 1.04, 1.12, ["Önerilen"]),
-            ("trendyol", f"https://www.trendyol.com/sr?q={q_enc}", 1.08, 1.22, ["Hızlı Kargo"]),
-            ("hepsiburada", f"https://www.hepsiburada.com/ara?q={q_enc}", 1.11, 1.18, ["En İyi Puan"]),
-        ]
-    elif category == "MODA":
-        stores = [
-            ("trendyol", f"https://www.trendyol.com/sr?q={q_enc}", 1.00, 1.18, ["En Ucuz"]),
-            ("boyner", f"https://www.boyner.com.tr/search?q={q_enc}", 1.06, 1.20, ["Önerilen"]),
-            ("hepsiburada", f"https://www.hepsiburada.com/ara?q={q_enc}", 1.09, 1.16, ["Hızlı Kargo"]),
-            ("amazon", f"https://www.amazon.com.tr/s?k={q_enc}", 1.12, 1.25, ["En İyi Puan"]),
-        ]
-    elif category == "TEKNOLOJİ":
-        stores = [
-            ("amazon", f"https://www.amazon.com.tr/s?k={q_enc}", 1.00, 1.12, ["En Ucuz"]),
-            ("hepsiburada", f"https://www.hepsiburada.com/ara?q={q_enc}", 1.03, 1.10, ["Hızlı Kargo"]),
-            ("trendyol", f"https://www.trendyol.com/sr?q={q_enc}", 1.05, 1.14, ["Önerilen"]),
-            ("teknosa", f"https://www.teknosa.com/arama?q={q_enc}", 1.08, 1.15, ["En İyi Puan"]),
-        ]
-    else:
-        stores = [
-            ("trendyol", f"https://www.trendyol.com/sr?q={q_enc}", 1.00, 1.16, ["En Ucuz"]),
-            ("hepsiburada", f"https://www.hepsiburada.com/ara?q={q_enc}", 1.04, 1.14, ["Hızlı Kargo"]),
-            ("amazon", f"https://www.amazon.com.tr/s?k={q_enc}", 1.07, 1.18, ["En İyi Puan"]),
-            ("n11", f"https://www.n11.com/arama?q={q_enc}", 1.10, 1.22, ["Önerilen"]),
-        ]
-
-    offers = []
-    for idx, (src, url, mult, orig_mult, lbls) in enumerate(stores):
-        price_val = round(base_price * mult, 2)
-        orig_val = round(base_price * orig_mult, 2)
-        offers.append({
-            "title": f"{title_base}" if idx == 0 else f"{title_base} ({src.capitalize()} Satıcı Teklifi)",
-            "price": price_val,
-            "original_price": orig_val,
-            "image_url": "/static/icon-192.png",
-            "source": src,
-            "url": url,
-            "labels": list(lbls),
-            "verified": True,
-            "extra_info": {
-                "out_of_stock": False,
-                "fallback": True,
-            },
-        })
-    return offers
 
 async def master_search(
     query: str,
@@ -1127,27 +951,21 @@ async def master_search(
             except Exception:
                 pass
             return stale
-        results = build_resilient_store_offers(query, category)
+        # Eskiden burada build_resilient_store_offers() tahmini taban fiyatla
+        # (ör. iPhone → 34.999 TL × mağaza çarpanı) UYDURMA teklifler üretip
+        # "verified" işaretliyor ve fiyat geçmişine yazıyordu. Gerçek veri
+        # yoksa dürüstçe boş dönüyoruz (arayüz "sonuç bulunamadı" gösterir).
+        results = []
     # ───────────────────────────────────────────────────────────────────────
-        
-    # Coğrafi alanları ve teslimat bilgilerini her ürün için ekle/güncelle
+
+    # Teslimat/konum alanları: yalnızca mağazadan gerçekten gelen veri
+    # kullanılır. Eskiden her ürüne simüle şube konumu, "29.90 TL" /
+    # "Ücretsiz Kargo" / "2 İş Günü" gibi uydurma teslimat bilgisi yazılıyordu.
     for item in results:
-        is_local = item["source"] in LOCAL_SOURCES
-        if is_local and lat is not None and lon is not None:
-            branch_lat, branch_lon, distance_km, delivery_time_mins = get_simulated_location(item["title"], item["source"], lat, lon)
-            item["delivery_type"] = "local"
-            item["delivery_time"] = f"{delivery_time_mins} Dakika"
-            item["distance_km"] = round(distance_km, 2)
-            item["latitude"] = round(branch_lat, 6)
-            item["longitude"] = round(branch_lon, 6)
-            item["delivery_cost"] = "29.90 TL"
-        else:
-            item["delivery_type"] = "global"
-            item["delivery_time"] = "2 İş Günü"
-            item["distance_km"] = None
-            item["latitude"] = None
-            item["longitude"] = None
-            item["delivery_cost"] = "Ücretsiz Kargo"
+        is_local = item.get("source") in LOCAL_SOURCES
+        item.setdefault("delivery_type", "local" if is_local else "global")
+        for _k in ("delivery_time", "delivery_cost", "distance_km", "latitude", "longitude"):
+            item.setdefault(_k, None)
 
     # Sıralama: Yerel ürünler (mesafeye göre) en üste, global ürünler (fiyata göre) alta
     if lat is not None and lon is not None:

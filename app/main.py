@@ -12,7 +12,7 @@ from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal
-from urllib.parse import urlparse
+from urllib.parse import quote_plus, urlparse
 from uuid import uuid4
 
 import requests
@@ -132,10 +132,9 @@ def require_admin_secret(request: Request) -> None:
         raise HTTPException(status_code=503, detail="Admin paneli yapılandırılmamış (ADMIN_DEBUG_SECRET eksik).")
     from app.security import check_rate_limit
     check_rate_limit(request, "admin_secret_auth", limit=10, window_seconds=60)
-    candidate = (
-        request.headers.get("x-admin-secret", "").strip()
-        or request.query_params.get("secret", "").strip()
-    )
+    # Yalnız başlık: ?secret= sorgu parametresi erişim loglarına, tarayıcı
+    # geçmişine ve Referer'a sızar (panel zaten X-Admin-Secret gönderiyor).
+    candidate = request.headers.get("x-admin-secret", "").strip()
     if not candidate or not hmac.compare_digest(candidate, ADMIN_DEBUG_SECRET):
         raise HTTPException(status_code=401, detail="Geçersiz admin anahtarı")
 
@@ -191,6 +190,41 @@ _sentry_init()
 # Uretimde /docs, /redoc, /openapi.json kapali: tum API yuzeyini (admin/cron uclari
 # dahil) herkese listeliyordu. Gerekirse ENABLE_API_DOCS=1 ile acilir.
 _API_DOCS_ENABLED = (not IS_PRODUCTION) or os.getenv("ENABLE_API_DOCS", "").strip() == "1"
+
+# ── Ortak SSR başlık/altbilgi (audit #40-#42, #53, #88, #90) ─────────────
+# Tüm sunucu tarafı sayfalar (fiyat, kategori, mağaza, marka, trend,
+# rekortmenler, kuponlar, rehber) aynı gezinme + arama kutusunu ve aynı
+# altbilgiyi kullanır. Logo harfi aria-hidden: ekran okuyucu "Aalmadan"
+# yerine "almadan" okur.
+_SITE_HEADER_HTML = """<header class="bp-header">
+      <a href="/" class="bp-logo" aria-label="Almadan ana sayfa"><span class="bp-logo-mark" aria-hidden="true">A</span><span>almadan</span></a>
+      <form class="bp-search" action="/ara" method="get" role="search">
+        <label class="bp-sr" for="bp-q">Ürün ara</label>
+        <input id="bp-q" name="q" type="search" placeholder="Ürün ara: süt, iphone 15…" autocomplete="off" required minlength="2" maxlength="80">
+        <button type="submit" aria-label="Ara">Ara</button>
+      </form>
+      <nav class="bp-nav" aria-label="Site gezinmesi">
+        <a href="/">Karşılaştır</a>
+        <a href="/fiyat-rehberi">Fiyat Rehberi</a>
+        <a href="/trend">Trend</a>
+        <a href="/rekortmenler">Rekortmenler</a>
+        <a href="/marka">Markalar</a>
+        <a href="/kuponlar">Kampanyalar</a>
+      </nav>
+    </header>"""
+
+
+def _site_footer_html() -> str:
+    return f"""<footer class="bp-footer">
+      <nav aria-label="Alt bilgi">
+        <a href="/rehber">Alışveriş Rehberleri</a> · <a href="/fiyat-rehberi">Fiyat Rehberi</a> · <a href="/hakkinda">Hakkında</a> · <a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-kosullari">Kullanım Koşulları</a> · <a href="/iletisim">İletişim</a> · <a href="#" data-consent-open>Çerez tercihleri</a>
+      </nav>
+      <script src="/static/consent.js" defer></script>
+      <p class="bp-disclaimer">Fiyat ve stok bilgileri mağazalarda anlık değişebilir; satın almadan önce mağaza sayfasını kontrol et. Mağaza adları ve logoları ilgili sahiplerinin tescilli markalarıdır; Almadan bu mağazaların resmi temsilcisi değildir. Bazı mağaza bağlantıları ortaklık (affiliate) bağlantısı olabilir; bu, gösterilen fiyatı değiştirmez.</p>
+      <p>© {datetime.now().year} Almadan</p>
+    </footer>"""
+
+
 app = FastAPI(
     title="Fırsat Asistanı API",
     version="0.2.0",
@@ -259,6 +293,13 @@ def sitemap_xml() -> Response:
     raise HTTPException(status_code=404, detail="sitemap.xml bulunamadı")
 
 
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon_ico():
+    # Tarayicilar ve arama motorlari <link rel="icon"> olsa bile /favicon.ico'yu
+    # dogrudan istiyor; her ziyarette 404 log kirliligi yerine ikona yonlendir.
+    return RedirectResponse("/static/icon-192.png", status_code=301)
+
+
 @app.get("/robots.txt", include_in_schema=False)
 def robots_txt() -> Response:
     path = _PUBLIC_ROOT_DIR / "robots.txt"
@@ -294,6 +335,28 @@ def public_image_url(url: str) -> bool:
         if not ip.is_global:
             return False
     return True
+
+
+_CANONICAL_HOST = "www.almadan.app"
+_NO_SLASH_STRIP_PREFIXES = ("/static/", "/api/", "/cron/", "/auth/", "/.well-known/")
+
+
+@app.middleware("http")
+async def canonical_url_middleware(request: Request, call_next):
+    """Kanonik URL kuralları (#48), yalnız GET/HEAD:
+    - çıplak alan adı almadan.app → https://www.almadan.app (301)
+    - sondaki eğik çizgi: /fiyat/nohut/ → /fiyat/nohut (301; Starlette'in
+      varsayılanı 307 idi, arama motoru için kalıcı yönlendirme gerekir)
+    onrender.com alan adına dokunulmaz (alan adı sorununda yedek erişim)."""
+    if request.method in ("GET", "HEAD"):
+        host = (request.headers.get("host") or "").split(":")[0].lower()
+        path = request.url.path
+        query = f"?{request.url.query}" if request.url.query else ""
+        if host == "almadan.app":
+            return RedirectResponse(f"https://{_CANONICAL_HOST}{path}{query}", status_code=301)
+        if len(path) > 1 and path.endswith("/") and not path.startswith(_NO_SLASH_STRIP_PREFIXES):
+            return RedirectResponse(f"{path.rstrip('/') or '/'}{query}", status_code=301)
+    return await call_next(request)
 
 
 @app.middleware("http")
@@ -482,6 +545,47 @@ async def not_found_handler(request: Request, exc: StarletteHTTPException):
     ):
         return HTMLResponse(_NOT_FOUND_HTML, status_code=404)
     return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+
+
+_SERVER_ERROR_HTML = _NOT_FOUND_HTML.replace("<p class=\"code\">404</p>", "<p class=\"code\">Geçici sorun</p>").replace(
+    "<h1>Bu sayfayı bulamadık.</h1>", "<h1>Şu an bu sayfayı hazırlayamadık.</h1>"
+).replace(
+    "Aradığın sayfa taşınmış veya kaldırılmış olabilir. Ana sayfadan fiyat karşılaştırmaya devam edebilirsin.",
+    "Birkaç saniye sonra sayfayı yenilemeyi dene. Sorun sürerse ana sayfadan aramaya devam edebilirsin.",
+).replace("<title>Sayfa Bulunamadı — Almadan</title>", "<title>Geçici Sorun — Almadan</title>")
+
+# Son N beklenmeyen hata (yalnız tip + yol + zaman; kişisel veri/sorgu
+# parametresi tutulmaz). /api/admin/health/errors ile izlenir (#78).
+_RECENT_ERRORS: list[dict] = []
+_RECENT_ERRORS_MAX = 50
+
+
+@app.exception_handler(Exception)
+async def unhandled_error_handler(request: Request, exc: Exception):
+    """Yakalanmamış hatalar kullanıcıya ham 500/stack trace yerine markalı bir
+    sayfa (HTML rotaları) veya kısa JSON (API) olarak döner; hata loglanır
+    (#33, #78). Hata gizlenmez: log + sayaç + 500 durum kodu korunur."""
+    import logging as _logging
+    import traceback as _tb
+
+    _logging.getLogger("almadan.errors").error(
+        "unhandled %s on %s %s\n%s", type(exc).__name__, request.method, request.url.path,
+        "".join(_tb.format_exception(type(exc), exc, exc.__traceback__))[-4000:],
+    )
+    _RECENT_ERRORS.append({
+        "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "path": request.url.path[:200], "method": request.method, "type": type(exc).__name__,
+    })
+    del _RECENT_ERRORS[:-_RECENT_ERRORS_MAX]
+    try:  # SENTRY_DSN tanımlıysa Sentry'ye de gider (yoksa no-op)
+        from app.observability import capture_exception as _capture
+        _capture(exc, extra={"path": request.url.path[:200], "method": request.method})
+    except Exception:  # noqa: BLE001 -- izleme hatası yanıtı bozmasın; ana hata zaten loglandı
+        _logging.getLogger("almadan.errors").warning("sentry iletimi basarisiz", exc_info=True)
+    accepts_html = "text/html" in (request.headers.get("accept") or "")
+    if accepts_html and not any(request.url.path.startswith(p) for p in ("/api/", "/cron/", "/auth/", "/static/")):
+        return HTMLResponse(_SERVER_ERROR_HTML, status_code=500, headers={"Retry-After": "30"})
+    return JSONResponse(status_code=500, content={"detail": "Beklenmeyen bir hata oluştu, lütfen tekrar dene."})
 
 
 proxy_cache = {}
@@ -1505,7 +1609,11 @@ def home(request: Request) -> Response:
     # doğru değil, bu yüzden index.html için de aynı yolu kullanıyoruz.
     index_file = STATIC_DIR / "index.html"
     if index_file.is_file():
-        return FileResponse(index_file, media_type="text/html; charset=utf-8")
+        # no-cache: tarayıcı her seferinde ETag ile doğrular (304 ucuz); aksi
+        # halde sezgisel önbellek eski HTML'i -- ve onun eski ?v= JS/CSS
+        # sürümünü -- günlerce kullanabiliyordu.
+        return FileResponse(index_file, media_type="text/html; charset=utf-8",
+                            headers={"Cache-Control": "no-cache"})
     return HTMLResponse("<h1>Almadan</h1><p>Ana sayfa şu anda yüklenemiyor.</p>", status_code=503)
 
 
@@ -1618,16 +1726,10 @@ def store_suggestion_form() -> HTMLResponse:
     <meta name="description" content="Almadan'a hangi mağazanın eklenmesini istersin? Mağaza adı ve linkini paylaş, topluluğun önerilerini oylayalım.">
     <link rel="canonical" href="https://www.almadan.app/oneri">
     <meta name="robots" content="index, follow">
-    <link rel="stylesheet" href="/static/brand-pages.css?v=2">
+    <link rel="stylesheet" href="/static/brand-pages.css?v=4">
   </head>
   <body>
-    <header class="bp-header">
-      <a href="/" class="bp-logo"><span class="bp-logo-mark">A</span>almadan</a>
-      <nav class="bp-nav">
-        <a href="/hakkinda">Hakkında</a>
-        <a href="/iletisim">İletişim</a>
-      </nav>
-    </header>
+    __SITE_HEADER__
     <section class="bp-hero">
       <div class="bp-hero-inner">
         <p class="bp-eyebrow">TOPLULUK</p>
@@ -1650,10 +1752,7 @@ def store_suggestion_form() -> HTMLResponse:
         <p id="ssMsg" style="font-size:13px; margin:0;"></p>
       </form>
     </main>
-    <footer class="bp-footer">
-      <a href="/hakkinda">Hakkında</a> · <a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-kosullari">Kullanım Koşulları</a> · <a href="/iletisim">İletişim</a>
-      <p>© 2026 Almadan</p>
-    </footer>
+    __SITE_FOOTER__
     <script>
       document.getElementById('storeSuggestForm').addEventListener('submit', async function(e) {
         e.preventDefault();
@@ -1691,7 +1790,7 @@ def store_suggestion_form() -> HTMLResponse:
     </script>
   </body>
 </html>""".replace("© 2026 Almadan", f"© {datetime.now().year} Almadan")
-    return HTMLResponse(page)
+    return HTMLResponse(page.replace("__SITE_HEADER__", _SITE_HEADER_HTML).replace("__SITE_FOOTER__", _site_footer_html()))
 
 
 @app.post("/api/store-suggestions", include_in_schema=False)
@@ -1760,7 +1859,8 @@ def admin_list_store_suggestions(request: Request) -> dict:
 def static_page(request: Request) -> Response:
     page_file = STATIC_DIR / f"{request.url.path.strip('/')}.html"
     if page_file.is_file():
-        return FileResponse(page_file, media_type="text/html; charset=utf-8")
+        return FileResponse(page_file, media_type="text/html; charset=utf-8",
+                            headers={"Cache-Control": "no-cache"})
     target = "/"
     if request.url.query:
         target += f"?{request.url.query}"
@@ -1874,6 +1974,11 @@ def suggest_search_queries(q: str = "", limit: int = 8) -> dict:
         "La Roche Posay Güneş Kremi", "Maybelline Sky High Maskara",
         "Hardline Whey Protein Tozu", "PlayStation 5 Slim", "MacBook Air M3",
         "Stanley Termos 1.18 L", "Karaca Kahve Makinesi", "Tefal Titanium Tava",
+        "Tam Yağlı Süt 1 L", "Laktozsuz Süt 1 L", "Yumurta 30'lu", "Un 5 Kg",
+        "Baldo Pirinç 2,5 Kg", "Makarna 500 g", "Tuvalet Kağıdı 32'li",
+        "Çaykur Tiryaki Çay 1 Kg", "Türk Kahvesi 100 g", "Bebek Bezi 4 Numara",
+        "Kahve Makinesi", "Bulaşık Makinesi", "Çamaşır Makinesi", "Robot Süpürge",
+        "Samsung Galaxy S25", "iPhone 16 Pro 256 GB", "PlayStation 5 Slim",
     ]
     try:
         from app.catalog_crawler import _POPULAR_QUERIES
@@ -1905,7 +2010,25 @@ def suggest_search_queries(q: str = "", limit: int = 8) -> dict:
         if len(prefix_matches) >= cap:
             break
 
-    combined = (prefix_matches + substring_matches)[:cap]
+    # Daha uzun bir onerinin basindaki kisaltmayi tekrar gosterme: "aycicek"
+    # (SEO terimi) zaten "Ayçiçek Yağı 5 L" onerisinde var.
+    ordered = prefix_matches + substring_matches
+    norms = [normalize_turkish(x.lower()) for x in ordered]
+    has_tr_chars = norm_q != raw.lower()
+
+    def _keep(item: str, norm: str) -> bool:
+        ascii_only = item.lower() == norm
+        if norm == norm_q:
+            return False  # kullanicinin zaten yazdigi
+        # Turkce karakterle yazan kullaniciya ASCII'ye katlanmis SEO
+        # slug'larini ("sutlu", "suts") onerme.
+        if has_tr_chars and ascii_only:
+            return False
+        if ascii_only and any(o != norm and (o.startswith(norm + " ") or o.replace(" ", "") == norm) for o in norms):
+            return False
+        return True
+
+    combined = [item for item, norm in zip(ordered, norms) if _keep(item, norm)][:cap]
     return {"suggestions": combined}
 
 
@@ -1971,7 +2094,9 @@ def search_products(
     cache_key = make_cache_key(gendered_query, category)
 
     uid = getattr(request.state, "user_id", None)
-    _log_event(uid, "url_search", {
+    # Test/URL/anlamsız girdiler trend verisini kirletmesin (#12): yine de
+    # loglanır ama ayrı olay tipiyle, popüler aramalara karışmaz.
+    _log_event(uid, "url_search" if is_publishable_search_term(query) else "url_search_unlisted", {
         "query": query,
         "category": category,
         "result_count": len(products),
@@ -2019,6 +2144,9 @@ async def api_warm_slow_stores(payload: WarmSlowStoresRequest, request: Request)
 def parse_url(payload: UrlParseRequest, request: Request) -> dict:
     import hashlib, time
     from functools import lru_cache
+    from app.security import check_rate_limit
+    # Dış siteyi (proxy kredisiyle) çeken uç -- sınırsızdı (#74).
+    check_rate_limit(request, "parse_url", limit=20, window_seconds=60)
 
     raw_url = (payload.url or "").strip()
     url_match = re.search(r"((?:https?|trendyol|hepsiburada|n11)://[^\s\"'<>]+)", raw_url, re.IGNORECASE)
@@ -3227,16 +3355,35 @@ def daily_deals(
 
 
 class SharedListItem(BaseModel):
-    id: str | None = None
-    name: str
+    id: str | None = Field(default=None, max_length=80)
+    name: str = Field(max_length=200)
     checked: bool = False
     quantity: str | int | None = None
-    updated_at: str | None = None
+    updated_at: str | None = Field(default=None, max_length=40)
 
 
 class SharedListPayload(BaseModel):
-    items: list[SharedListItem]
+    # Sınırsız liste depolamayı şişirmeye açıktı (#77).
+    items: list[SharedListItem] = Field(max_length=300)
     base_version: int | None = None
+
+
+_SHARED_LIST_ID_RE = re.compile(r"^[A-Za-z0-9_-]{4,40}$")
+
+
+def _shared_list_guard(request: Request, list_id: str, db: dict) -> dict:
+    """Ortak liste erişimi (#77): biçim kontrolü + hız sınırı. Bulunamayan
+    kimlik denemeleri ayrı ve sıkı sınırlanır -- eski 6 karakterlik
+    kimliklerin taranmasını (enumeration) pratikte imkânsız kılar."""
+    from app.security import check_rate_limit
+    check_rate_limit(request, "shared_list", limit=90, window_seconds=60)
+    if not _SHARED_LIST_ID_RE.match(list_id or ""):
+        raise HTTPException(status_code=404, detail="Paylaşılan liste bulunamadı")
+    shared = db.get("shared_lists", {}).get(list_id)
+    if not shared:
+        check_rate_limit(request, "shared_list_miss", limit=20, window_seconds=600)
+        raise HTTPException(status_code=404, detail="Paylaşılan liste bulunamadı")
+    return shared
 
 
 class WrongMatchFeedback(BaseModel):
@@ -3245,6 +3392,9 @@ class WrongMatchFeedback(BaseModel):
     product_source: str | None = None
     product_url: str | None = None
     note: str | None = None
+    # "match" (alakasız ürün), "price" (fiyat yanlış), "stock" (stok yok) -- #64
+    kind: str | None = None
+    shown_price: float | None = None
 
 
 class BasketItemPayload(BaseModel):
@@ -3263,7 +3413,9 @@ class BasketOptimizePayload(BaseModel):
 
 
 class ReceiptOcrRequest(BaseModel):
-    image_base64: str | None = None
+    # İstemci 1600 px JPEG'e küçültüyor (~1-2 MB); üst sınır bellek/ücretli
+    # OCR kötüye kullanımına karşı (#74).
+    image_base64: str | None = Field(default=None, max_length=12_000_000)
     category_hint: Literal["grocery", "cosmetics", "electronics"] | None = None
 
 
@@ -3783,6 +3935,48 @@ def _clean_barcode_title(raw_title: str, barcode: str) -> str:
     return text
 
 
+_QTY_RE = re.compile(r"(?:\bx\s?\d+\b|\b\d+\s?x\b|\b\d+(?:[.,]\d+)?\s?(?:g|gr|kg|ml|l|lt|cl)\b)", re.IGNORECASE)
+
+
+def _simplify_barcode_query(title: str, brand: str = "", qty: str = "") -> str:
+    """Open Food Facts kaydindan magaza aramasina uygun kisa sorgu.
+
+    Eskiden "Ferrero Technical Services Srl Biscuits NUTELLA Biscuits
+    Noisettes et Cacao x22 - 304g 304 g" gibi (uretici sirket adi + tekrarli
+    kelime + iki kez miktar) bir sorgu uretip hic sonuc alamiyordu."""
+    text = _QTY_RE.sub(" ", title or "")
+    text = re.sub(r"[-–—|,;:/()]+", " ", text)
+    words: list[str] = []
+    seen: set[str] = set()
+    for w in text.split():
+        key = w.casefold()
+        if key in seen or len(w) < 2:
+            continue
+        seen.add(key)
+        words.append(w)
+    words = words[:5]
+    brand = (brand or "").strip()
+    # "Ferrero Technical Services Srl" gibi uzun uretici adlari marka degil.
+    if brand and len(brand.split()) <= 2 and brand.casefold() not in " ".join(words).casefold():
+        words = [brand] + words[:4]
+    m = _QTY_RE.search(qty or "") or _QTY_RE.search(title or "")
+    if m and not m.group(0).lower().startswith("x") and not m.group(0).lower().endswith("x"):
+        words.append(m.group(0).replace(" ", ""))
+    return " ".join(words).strip() or (title or "").strip()
+
+
+def _barcode_fallback_queries(search_query: str) -> list[str]:
+    """Ilk sorgu sonuc vermezse sirayla denenecek daha genel sorgular."""
+    words = [w for w in (search_query or "").split() if not _QTY_RE.fullmatch(w)]
+    out: list[str] = []
+    for n in (3, 2):
+        if len(words) > n:
+            q = " ".join(words[:n])
+            if q not in out and q != search_query:
+                out.append(q)
+    return out
+
+
 def _barcode_from_sources(barcode: str) -> dict | None:
     """
     Türkiye + Global Çok Katmanlı Barkod Çözümleyici (EAN-13 / 868-869 / EAN-8 / UPC).
@@ -3820,8 +4014,7 @@ def _barcode_from_sources(barcode: str) -> dict | None:
                         brand = str(p.get("brands") or "").split(",", 1)[0].strip()
                         qty = str(p.get("quantity") or "").strip()
                         img = str(p.get("image_front_url") or p.get("image_url") or "").strip()
-                        query_parts = [x for x in (brand, title, qty) if x and x.lower() not in title.lower()]
-                        search_q = " ".join([brand, title, qty] if brand and brand.lower() not in title.lower() else [title, qty]).strip()
+                        search_q = _simplify_barcode_query(title, brand, qty)
                         return {
                             "title": title,
                             "brand": brand,
@@ -3865,7 +4058,13 @@ def _barcode_from_sources(barcode: str) -> dict | None:
 
         def _try_store_ean(label: str, fn):
             try:
-                items = [it for it in (fn(barcode) or []) if isinstance(it, dict)]
+                # verified=False: JSON-LD olmayan sayfalarda sezgisel fiyat
+                # tahmini. Rossmann'da bu, menudeki "Rival Loves Me - 3 TL"
+                # kategori linkini HER barkod icin "kesin eslesme" yapiyordu.
+                items = [
+                    it for it in (fn(barcode) or [])
+                    if isinstance(it, dict) and it.get("verified", True)
+                ]
                 valid = []
                 for item in items:
                     cleaned_t = _clean_barcode_title(str(item.get("title") or ""), barcode)
@@ -4028,6 +4227,84 @@ def _barcode_from_sources(barcode: str) -> dict | None:
     return None
 
 
+# 2026-12 oncesi Rossmann sezgisel taramasi her barkodu "Rival Loves Me"
+# olarak cozup barcode_products'a kalici yaziyordu. Bu kaynaktan gelen
+# kayitlar guvenilmez: okunurken yok sayilir ve yeniden cozulur.
+_BAD_BARCODE_CACHE_SOURCES = {"rossmann_ean"}
+_BAD_BARCODE_CACHE_TITLES = {"rival loves me"}
+
+
+def _is_bad_barcode_cache(entry: dict) -> bool:
+    if not isinstance(entry, dict) or not entry.get("search_query"):
+        return True
+    if str(entry.get("source") or "") in _BAD_BARCODE_CACHE_SOURCES:
+        return True
+    if str(entry.get("source") or "") == "local_seed":
+        # Tohum kaydı yalnızca koddaki güncel BARCODE_DATABASE ile aynıysa
+        # geçerli: sözlükteki uydurma/yanlış kayıtlar (ör. 5449000000996
+        # "Coca-Cola 1 L"; gerçekte 330 ml) düzeltilince veritabanına bir kez
+        # yazılmış eski kopyası yanlış ürünü göstermeye devam ediyordu.
+        from app.comparator import BARCODE_DATABASE
+        seed = BARCODE_DATABASE.get(str(entry.get("barcode") or ""))
+        if not seed or seed.get("title") != entry.get("title"):
+            return True
+    return str(entry.get("title") or "").strip().lower() in _BAD_BARCODE_CACHE_TITLES
+
+
+_BARCODE_VARIANT_WORDS = (
+    "vanil", "cherry", "kiraz", "limon", "lemon", "lime", "zero", "light", "diet",
+    "şekersiz", "sekersiz", "laktozsuz", "çilek", "cilek", "muz", "kakao", "portakal",
+    "orange", "mango", "şeftali", "seftali", "elma", "karpuz", "kahve", "nane",
+)
+
+
+def _validate_barcode_results(barcode_title: str, search_query: str, results: list[dict]) -> list[dict]:
+    """Barkodla bulunan urunle gercekten eslesen magaza sonuclarini secer.
+
+    Hem barkod kaynagindaki baslik (OFF'ta yabanci dilde olabilir) hem de
+    sadelestirilmis arama sorgusu ile kelime ortakligina bakilir. Hicbiri
+    eslesmezse eskiden ilk 10 alakasiz sonuc (Nutella Biscuits barkoduna
+    "Ferrero Rocher") "eslesme" diye donuyordu -- artik yalnizca en az bir
+    ayirt edici kelimeyi (marka vb.) paylasanlar, o da yoksa bos liste."""
+    from app.matching_engine import FuzzyMatcher
+
+    fm = FuzzyMatcher()
+
+    def _words(text: str) -> list[str]:
+        return [w for w in re.findall(r"[a-zçğıöşü0-9]+", (text or "").casefold())
+                if len(w) > 2 and not _QTY_RE.fullmatch(w) and not w.isdigit()]
+
+    word_sets = [ws for ws in (_words(barcode_title), _words(search_query)) if ws]
+    # Barkod tek bir ürüne aittir: başlıkta olmayan aroma/varyant kelimesi
+    # taşıyan sonuç başka üründür (Coca-Cola 330 ml barkoduna "Vanilla",
+    # "Cherry", "Zero" geliyordu).
+    ref_text = f"{barcode_title} {search_query}".casefold()
+    validated: list[dict] = []
+    weak: list[tuple[int, dict]] = []
+    for r in results:
+        candidate = r.get("title") or r.get("name") or ""
+        cand_lower = candidate.casefold()
+        if any(re.search(rf"(?<![a-zçğıöşü]){v}", cand_lower) and not re.search(rf"(?<![a-zçğıöşü]){v}", ref_text)
+               for v in _BARCODE_VARIANT_WORDS):
+            continue
+        score = fm.score(barcode_title, candidate)
+        ratios = [sum(1 for w in ws if w in cand_lower) / len(ws) for ws in word_sets]
+        ratio = max(ratios) if ratios else 0.0
+        if score >= 0.40 or ratio >= 0.5:
+            r["_match_score"] = max(score, ratio)
+            validated.append(r)
+        else:
+            strong_hits = sum(1 for ws in word_sets for w in ws if len(w) >= 4 and w in cand_lower)
+            if strong_hits:
+                weak.append((strong_hits, r))
+    if not validated and weak:
+        weak.sort(key=lambda x: -x[0])
+        for _, r in weak[:6]:
+            r["_match_score"] = 0
+            validated.append(r)
+    return validated
+
+
 @app.get("/api/barcode/{code}")
 def api_barcode_lookup(code: str) -> dict:
     from app.comparator import lookup_barcode, search_products_by_name, build_market_analysis, postprocess_search_products
@@ -4036,12 +4313,37 @@ def api_barcode_lookup(code: str) -> dict:
         barcode = barcode[1:]
     if len(barcode) not in (8, 12, 13):
         raise HTTPException(status_code=400, detail="Geçersiz barkod formatı. 8, 12 veya 13 haneli barkod numarası girin.")
+    from app.comparator import is_valid_gtin
+    if not is_valid_gtin(barcode):
+        # Elle yazımda tek hane hatası: hiçbir katalogda bulunamayacak bir kodu
+        # dış kaynaklara sormak yerine kullanıcıya numarayı kontrol ettir.
+        return {
+            "found": False,
+            "barcode": barcode,
+            "invalid_checksum": True,
+            "message": "Barkodun son hanesi (kontrol hanesi) tutmuyor. Numarayı ürün üzerindeki barkoddan tekrar kontrol et.",
+            "allow_manual": False,
+        }
 
     db = load_db()
     cached = db.setdefault("barcode_products", {}).get(barcode)
+    if cached and _is_bad_barcode_cache(cached):
+        # Eski hatali cozumleme (bkz. _BAD_BARCODE_CACHE_SOURCES) -- yok say,
+        # asagida yeniden cozulup dogrusu kaydedilir.
+        cached = None
     if cached:
         suggested_category = cached.get("category", "general")
+        if str(cached.get("source") or "").startswith("open_"):
+            # Eski kayitlar uzun/tekrarli sorguyla yazilmisti -- sadelestir.
+            cached = {**cached, "search_query": _simplify_barcode_query(
+                cached.get("title", ""), cached.get("brand", ""), cached.get("quantity", ""))}
         results = search_products_by_name(cached["search_query"], category=suggested_category)
+        if not results:
+            for fq in _barcode_fallback_queries(cached["search_query"]):
+                results = search_products_by_name(fq, category=suggested_category)
+                if results:
+                    break
+        results = _validate_barcode_results(cached["title"], cached["search_query"], results)
         return {
             "found": True,
             "barcode": barcode,
@@ -4101,6 +4403,11 @@ def api_barcode_lookup(code: str) -> dict:
     save_db(db)
 
     results = search_products_by_name(match["search_query"], category=suggested_category)
+    if not results and not initial_results:
+        for fq in _barcode_fallback_queries(match["search_query"]):
+            results = search_products_by_name(fq, category=suggested_category)
+            if results:
+                break
     if initial_results:
         seen_urls = {r.get("url") for r in results if r.get("url")}
         for ir in initial_results:
@@ -4109,30 +4416,15 @@ def api_barcode_lookup(code: str) -> dict:
                 seen_urls.add(ir.get("url"))
         results = postprocess_search_products(match["search_query"], results)
 
-    # ── Fuzzy Match Kapısı (%40 eşik) ──────────────────────────────────────
-    from app.matching_engine import FuzzyMatcher
-    _fm = FuzzyMatcher()
-    barcode_title = match["title"]
+    validated_results = _validate_barcode_results(match["title"], match["search_query"], results)
 
-    barcode_words = [w.lower() for w in barcode_title.split() if len(w) > 2]
-    validated_results = []
-    for r in results:
-        candidate_title = r.get("title") or r.get("name") or ""
-        match_score = _fm.score(barcode_title, candidate_title)
-        candidate_lower = candidate_title.lower()
-        word_hits = sum(1 for w in barcode_words if w in candidate_lower)
-        word_ratio = word_hits / len(barcode_words) if barcode_words else 0
-        if match_score >= 0.40 or word_ratio >= 0.5:
-            r["_match_score"] = max(match_score, word_ratio)
-            validated_results.append(r)
-
-    if not validated_results:
-        for r in results[:10]:
-            r["_match_score"] = 0
-            validated_results.append(r)
-
-    # En ucuz fiyata göre sıralı tut (kullanıcı en ucuz mağazayı en üstte görsün)
-    validated_results.sort(key=lambda x: float(x.get("price") or 9999999))
+    # En ucuz fiyata göre sıralı tut (kullanıcı en ucuz mağazayı en üstte görsün);
+    # bardak/kupa gibi markali yan urunler en sona.
+    from app.comparator import is_secondary_item
+    validated_results.sort(key=lambda x: (
+        is_secondary_item(match["search_query"], x.get("title") or ""),
+        float(x.get("price") or 9999999),
+    ))
 
     return {
         "found": True,
@@ -4164,6 +4456,9 @@ def api_barcode_register(payload: BarcodeRegisterPayload) -> dict:
         barcode = barcode[1:]
     if len(barcode) not in (8, 12, 13):
         raise HTTPException(status_code=400, detail="Geçersiz barkod numarası.")
+    from app.comparator import is_valid_gtin
+    if not is_valid_gtin(barcode):
+        raise HTTPException(status_code=400, detail="Barkodun kontrol hanesi tutmuyor; numarayı kontrol et.")
     clean_title = sanitize(payload.title.strip(), max_length=200)
     clean_brand = sanitize(payload.brand.strip(), max_length=80)
     if len(clean_title) < 2:
@@ -4654,7 +4949,11 @@ def receipt_summary(receipts: list[dict], month: str | None = None) -> dict:
 
 
 @app.post("/api/ocr/receipt")
-def ocr_receipt(payload: ReceiptOcrRequest) -> dict:
+def ocr_receipt(payload: ReceiptOcrRequest, request: Request) -> dict:
+    from app.security import check_rate_limit
+    # Ücretli OCR (OCR.space/OpenAI) çağıran uç -- sınırsızdı (#74).
+    check_rate_limit(request, "ocr_receipt", limit=10, window_seconds=60)
+    check_rate_limit(request, "ocr_receipt_daily", limit=60, window_seconds=86400)
     img = payload.image_base64 or ""
     default_date = datetime.now(timezone.utc).date().isoformat()
 
@@ -4878,18 +5177,19 @@ def delete_receipt(
 
 
 @app.post("/api/lists")
-def create_shared_list(payload: SharedListPayload) -> dict:
+def create_shared_list(payload: SharedListPayload, request: Request) -> dict:
+    import secrets
+    from app.security import check_rate_limit
+    check_rate_limit(request, "shared_list_create", limit=10, window_seconds=600)
     db = load_db()
-    import string
-    import random
-    chars = string.ascii_lowercase + string.digits
-    for _ in range(10):
-        list_id = "".join(random.choice(chars) for _ in range(6))
-        if list_id not in db["shared_lists"]:
-            break
-    else:
-        list_id = str(uuid4())[:8]
-        
+    db.setdefault("shared_lists", {})
+    # Eskiden random.choice ile 6 karakter (~2 milyar olasılık, kripto
+    # olmayan RNG) -- link bilen herkes okuyup yazabildiği için tahmin
+    # edilemez olmalı. Eski kimlikler okunmaya devam eder.
+    list_id = secrets.token_urlsafe(12)
+    while list_id in db["shared_lists"]:
+        list_id = secrets.token_urlsafe(12)
+
     db["shared_lists"][list_id] = {
         "items": [
             {
@@ -4912,11 +5212,9 @@ def create_shared_list(payload: SharedListPayload) -> dict:
 
 
 @app.get("/api/lists/{id}")
-def get_shared_list(id: str) -> dict:
+def get_shared_list(id: str, request: Request) -> dict:
     db = load_db()
-    shared = db.get("shared_lists", {}).get(id)
-    if not shared:
-        raise HTTPException(status_code=404, detail="Paylaşılan liste bulunamadı")
+    shared = _shared_list_guard(request, id, db)
     return {
         "id": id,
         "items": shared["items"],
@@ -4927,12 +5225,9 @@ def get_shared_list(id: str) -> dict:
 
 
 @app.put("/api/lists/{id}")
-def update_shared_list(id: str, payload: SharedListPayload) -> dict:
+def update_shared_list(id: str, payload: SharedListPayload, request: Request) -> dict:
     db = load_db()
-    if id not in db.get("shared_lists", {}):
-        raise HTTPException(status_code=404, detail="Paylaşılan liste bulunamadı")
-    
-    shared = db["shared_lists"][id]
+    shared = _shared_list_guard(request, id, db)
     current_version = int(shared.get("version", 1))
     incoming = [item.model_dump() for item in payload.items]
 
@@ -4957,7 +5252,7 @@ def update_shared_list(id: str, payload: SharedListPayload) -> dict:
     shared["items"] = [
         {**item, "updated_at": item.get("updated_at") or now}
         for item in incoming
-    ]
+    ][:300]
     shared["updated_at"] = now
     shared["version"] = current_version + 1
     save_db(db)
@@ -4969,12 +5264,78 @@ def update_shared_list(id: str, payload: SharedListPayload) -> dict:
     }
 
 
+class ContactMessage(BaseModel):
+    name: str | None = None
+    email: str
+    topic: str | None = None
+    message: str
+    website: str | None = None  # bal küpü (honeypot): gerçek kullanıcı boş bırakır
+
+
+_CONTACT_TOPICS = {"genel", "hata", "magaza", "kvkk", "is-birligi"}
+_EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,253}\.[a-zA-Z]{2,24}$")
+
+
+@app.post("/api/v1/contact")
+def submit_contact_message(payload: ContactMessage, request: Request) -> dict:
+    """/iletisim formu (#65). Mesaj sunucuda saklanır ve admin panelinden
+    (/api/admin/contact-messages) okunur; KVKK gereği yalnızca formda verilen
+    bilgiler tutulur, IP saklanmaz. Hız sınırı: IP/cihaz başına 3/10 dk."""
+    from app.security import check_rate_limit
+    check_rate_limit(request, "contact_form", limit=3, window_seconds=600)
+    if payload.website:  # bot: sessizce kabul edilmiş gibi yanıt ver, kaydetme
+        return {"status": "ok"}
+    email = (payload.email or "").strip()
+    message = (payload.message or "").strip()
+    if not _EMAIL_RE.match(email):
+        raise HTTPException(status_code=422, detail="Geçerli bir e-posta adresi gir.")
+    if len(message) < 10:
+        raise HTTPException(status_code=422, detail="Mesajın en az 10 karakter olmalı.")
+    topic = (payload.topic or "genel").strip().lower()
+    if topic not in _CONTACT_TOPICS:
+        topic = "genel"
+    db = load_db()
+    msgs = db.setdefault("contact_messages", [])
+    msgs.append({
+        "id": str(uuid4())[:8],
+        "name": (payload.name or "").strip()[:120],
+        "email": email[:254],
+        "topic": topic,
+        "message": message[:4000],
+        "created_at": utc_now(),
+        "status": "new",
+    })
+    if len(msgs) > 2000:
+        db["contact_messages"] = msgs[-2000:]
+    save_db(db)
+    return {"status": "ok"}
+
+
+@app.get("/api/admin/contact-messages")
+def admin_contact_messages(user=Depends(require_admin)) -> dict:
+    msgs = list(load_db().get("contact_messages") or [])
+    return {"total": len(msgs), "messages": list(reversed(msgs))[:500]}
+
+
+_FEEDBACK_KINDS = {"match", "price", "stock"}
+
+
 @app.post("/api/feedback/wrong-match")
-def report_wrong_match(payload: WrongMatchFeedback) -> dict:
+@app.post("/api/v1/feedback/price-report")
+def report_wrong_match(payload: WrongMatchFeedback, request: Request) -> dict:
+    """Kullanıcı bildirimi: yanlış eşleşme / yanlış fiyat / stok yok (#64).
+    Cihaz/IP başına dakikada 10 bildirimle sınırlı (spam koruması)."""
+    from app.security import check_rate_limit
+    check_rate_limit(request, "feedback_report", limit=10, window_seconds=60)
+    kind = (payload.kind or "match").lower()
+    if kind not in _FEEDBACK_KINDS:
+        raise HTTPException(status_code=422, detail="Geçersiz bildirim türü.")
     db = load_db()
     entries = db.setdefault("wrong_match_feedback", [])
     entries.append({
         "id": str(uuid4())[:8],
+        "kind": kind,
+        "shown_price": payload.shown_price if (payload.shown_price or 0) > 0 else None,
         "query": (payload.query or "")[:300],
         "product_title": (payload.product_title or "")[:300],
         "product_source": (payload.product_source or "")[:100],
@@ -4987,6 +5348,24 @@ def report_wrong_match(payload: WrongMatchFeedback) -> dict:
         db["wrong_match_feedback"] = entries[-5000:]
     save_db(db)
     return {"status": "ok"}
+
+
+@app.get("/api/admin/feedback/reports")
+def admin_feedback_reports(kind: str | None = None, limit: int = 200, user=Depends(require_admin)) -> dict:
+    """Kullanıcı bildirimlerinin (eşleşme/fiyat/stok) son kayıtları + mağaza
+    bazında sayım -- hangi scraper'ın yanlış fiyat ürettiğini görmek için."""
+    entries = list(load_db().get("wrong_match_feedback") or [])
+    if kind:
+        entries = [e for e in entries if (e.get("kind") or "match") == kind]
+    by_source: dict[str, int] = {}
+    for e in entries:
+        src = e.get("product_source") or "?"
+        by_source[src] = by_source.get(src, 0) + 1
+    return {
+        "total": len(entries),
+        "by_source": dict(sorted(by_source.items(), key=lambda kv: -kv[1])),
+        "latest": list(reversed(entries))[: max(1, min(limit, 1000))],
+    }
 
 
 # ══════════════════════════════════════════════════════════════
@@ -5034,31 +5413,102 @@ def get_savings(request: Request, user=Depends(require_login)):
 
 
 @app.get("/api/products/price-history", include_in_schema=False)
-def get_public_price_history(product_key: str):
+def get_public_price_history(product_key: str, days: int = 90):
     """
-    Misafir kullanıcılar için ürün fiyat geçmişi.
+    Misafir ve giriş yapmış kullanıcılar için 30/90 günlük ürün fiyat geçmişi (#61, #91).
+    Önce Supabase kalıcı price_history (gün bazında), yoksa yerel db.json okur.
     """
-    db = load_db()
+    days_clamped = max(1, min(int(days or 90), 365))
     product_clean = sanitize(product_key, max_length=200)
-    history = []
+    history: list[dict] = []
 
-    # Yerel db'de ara
-    for p in db.get("products", []):
-        pkey = f"{p.get('source')}::{p.get('title')}"
-        if pkey == product_clean:
-            history = p.get("price_history", [])
-            break
+    # 1. Supabase kalıcı günlük fiyat geçmişi (varsa)
+    if "::" in product_clean:
+        src_part, title_part = product_clean.split("::", 1)
+        try:
+            from app.price_history import get_daily_histories, make_product_key as _mk_pk
+            daily_map = get_daily_histories([{"source": src_part, "title": title_part}], days=days_clamped)
+            pts = daily_map.get(_mk_pk(title_part, src_part)) or []
+            if pts:
+                history = [{"price": p.get("price"), "seen_at": p.get("seen_at") or p.get("date") or ""} for p in pts]
+        except Exception:
+            history = []
+
+    # 2. Yerel db fallback (test ortamı ve Supabase kapalıyken)
+    if not history:
+        db = load_db()
+        for p in db.get("products", []):
+            pkey = f"{p.get('source')}::{p.get('title')}"
+            if pkey == product_clean:
+                raw_hist = p.get("price_history", [])
+                history = [
+                    {
+                        "price": h.get("price"),
+                        "seen_at": h.get("seen_at") or h.get("date") or h.get("timestamp") or "",
+                    }
+                    for h in raw_hist[-days_clamped:]
+                ]
+                break
+
+    prices = [float(h["price"]) for h in history if isinstance(h.get("price"), (int, float)) and h["price"] > 0]
+    summary = None
+    if prices:
+        first_p, last_p = prices[0], prices[-1]
+        change_pct = round(((last_p - first_p) / first_p) * 100, 1) if first_p > 0 else 0.0
+        summary = {
+            "min_price": round(min(prices), 2),
+            "max_price": round(max(prices), 2),
+            "avg_price": round(sum(prices) / len(prices), 2),
+            "change_pct": change_pct,
+            "days": days_clamped,
+            "point_count": len(prices),
+        }
 
     return {
         "product_key": product_clean,
-        "history": [
-            {
-                "price": h.get("price"),
-                "seen_at": h.get("seen_at") or h.get("date") or h.get("timestamp") or "",
-            }
-            for h in history
-        ]
+        "days": days_clamped,
+        "history": history,
+        "summary": summary,
     }
+
+
+class BatchPriceHistoryRequest(BaseModel):
+    items: list[dict] = Field(default_factory=list, max_length=25)
+    days: int = Field(default=30, ge=7, le=365)
+
+
+@app.post("/api/v1/products/price-histories")
+def get_batch_price_histories(payload: BatchPriceHistoryRequest) -> dict:
+    """Ürün kartları sparkline grafikleri için tek istekte 30/90 günlük fiyat geçmişi (#91)."""
+    from app.price_history import get_daily_histories, make_product_key as _mk_pk
+    clean_items = [
+        {"source": str(i.get("source") or ""), "title": str(i.get("title") or "")}
+        for i in payload.items[:20]
+        if i.get("source") and i.get("title")
+    ]
+    out: dict[str, list[dict]] = {}
+    if not clean_items:
+        return {"days": payload.days, "histories": out}
+    try:
+        daily = get_daily_histories(clean_items, days=payload.days)
+    except Exception:
+        daily = {}
+    db_products = load_db().get("products", [])
+    local_map = {
+        f"{p.get('source')}::{p.get('title')}": p.get("price_history") or []
+        for p in db_products
+    }
+    for item in clean_items:
+        raw_key = f"{item['source']}::{item['title']}"
+        pts = daily.get(_mk_pk(item["title"], item["source"]))
+        if pts:
+            out[raw_key] = [{"price": p.get("price"), "seen_at": p.get("seen_at") or ""} for p in pts]
+        elif raw_key in local_map and local_map[raw_key]:
+            out[raw_key] = [
+                {"price": h.get("price"), "seen_at": h.get("seen_at") or h.get("date") or ""}
+                for h in local_map[raw_key][-payload.days:]
+            ]
+    return {"days": payload.days, "histories": out}
 
 
 @app.get("/api/dashboard/price-history")
@@ -5222,9 +5672,23 @@ def admin_system_health(user=Depends(require_admin)):
 
 
 @app.get("/api/admin/health/scrapers")
+@app.get("/api/v1/health/scrapers")
 def admin_scraper_health(user=Depends(require_admin)):
+    """Yetkili scraper sağlık raporu: analitik + devre kesici + proxy kredisi."""
     from app.analytics_engine import analytics_engine
-    return {"scrapers": analytics_engine.get_system_health()}
+    from app.scraping_proxy import proxy_stats
+    from app.store_health import snapshot
+    try:
+        legacy = analytics_engine.get_system_health()
+    except Exception as exc:  # analitik tablosu yoksa rapor yine dönsün
+        legacy = {"error": str(exc)[:200]}
+    return {"scrapers": legacy, "circuit_breaker": snapshot(), "proxy": proxy_stats()}
+
+
+@app.get("/api/admin/health/errors")
+def admin_recent_errors(user=Depends(require_admin)):
+    """Son yakalanmamış hatalar (tip/yol/zaman) — izleme için (#78)."""
+    return {"count": len(_RECENT_ERRORS), "errors": list(reversed(_RECENT_ERRORS))}
 
 
 @app.get("/api/admin/deploy-info")
@@ -5603,6 +6067,15 @@ async def get_price_forecast(
 
 # ── Buzdolabı Analizi (Computer Vision) ──────────────────────
 
+def _vision_quota(request: Request, user: dict, bucket: str) -> None:
+    """Görsel analiz (ücretli vision API) için IP + kullanıcı başına kota (#74)."""
+    from app.security import check_rate_limit, check_rate_limit_key
+    check_rate_limit(request, bucket, limit=10, window_seconds=60)
+    uid = str((user or {}).get("id") or (user or {}).get("sub") or "")
+    if uid:
+        check_rate_limit_key(f"{bucket}:user:{uid}", 30, 86400)
+
+
 class FridgeAnalysisRequest(BaseModel):
     image_url: str = Field(..., max_length=500)
 
@@ -5617,6 +6090,7 @@ async def analyze_fridge(
     Buzdolabı fotoğrafından eksik ürün listesi oluşturur.
     Döndürür: detected_items + shopping_list
     """
+    _vision_quota(request, user, "analyze_fridge")
     from app.vision_analyzer import vision_analyzer
 
     user_id   = user.get("id") or user.get("sub")
@@ -5645,6 +6119,7 @@ async def analyze_receipt(
     user=Depends(require_login),
 ):
     """Fiş/fatura fotoğrafından ürün-fiyat listesi çıkarır."""
+    _vision_quota(request, user, "analyze_receipt")
     from app.vision_analyzer import vision_analyzer
 
     user_id = user.get("id") or user.get("sub")
@@ -6632,48 +7107,9 @@ ALL_STORES_MAP = {
 }
 
 def _format_store_name(slug: str) -> str:
-    known = {
-        "bim": "BİM", "a101": "A101", "sok": "ŞOK", "migros": "Migros", "carrefoursa": "CarrefourSA",
-        "carrefoursagurme": "CarrefourSA Gurme", "lcwaikiki": "LC Waikiki", "boyner": "Boyner",
-        "trendyol": "Trendyol", "trendyolmilla": "Trendyolmilla", "hepsiburada": "Hepsiburada", "amazon": "Amazon", "n11": "n11",
-        "mac": "MAC", "kigili": "Kiğılı", "defacto": "DeFacto", "gratis": "Gratis",
-        "watsons": "Watsons", "vatanbilgisayar": "Vatan Bilgisayar", "mediamarkt": "MediaMarkt",
-        "5mmigros": "5M Migros", "migrosjet": "Migros Jet", "tarimkredi": "Tarım Kredi",
-        "macrocenter": "Macrocenter", "happycenter": "Happy Center", "onurmarket": "Onur Market",
-        "bizimtoptan": "Bizim Toptan", "secmarket": "Seç Market", "hakmarekspres": "Hakmar Ekspres",
-        "pozitifteknoloji": "Pozitif Teknoloji", "mistore": "Mi Store", "ozsanal": "Özşanal",
-        "eveshop": "Eve Shop", "yvesrocher": "Yves Rocher", "kikomilano": "Kiko Milano",
-        "goldenrose": "Golden Rose", "beymen": "Beymen", "pullandbear": "Pull&Bear",
-        "massimodutti": "Massimo Dutti", "hm": "H&M", "ayakkabidunyasi": "Ayakkabı Dünyası",
-        "atasunoptik": "Atasun Optik", "opmaroptik": "Opmar Optik", "eleganceoptik": "Elegance Optik",
-        "mertoptik": "Mert Optik", "ebebek": "e-bebek", "babymall": "BabyMall",
-        "pasabahce": "Paşabahçe", "englishhome": "English Home", "madamecoco": "Madame Coco",
-        "bellamaison": "Bella Maison", "karacahome": "Karaca Home", "koctas": "Koçtaş",
-        "koctasfix": "Koçtaş Fix",
-        # Scraper'larin urune yazdigi "source" degerleri magaza slug'indan
-        # farkli olabiliyor ("sokmarket" vs "sok") -- /fiyat sayfalari,
-        # meta description ve JSON-LD bunlari ham gosteriyordu ("Sokmarket").
-        "sokmarket": "ŞOK", "hakmar": "Hakmar", "file": "File Market", "metro": "Metro",
-        "cagrimarket": "Çağrı Market", "mopas": "Mopaş", "teknosa": "Teknosa",
-        "cetmen": "Çetmen", "gurgencler": "Gürgençler", "gurgencer": "Gürgençler",
-        "yigitavm": "Yiğit AVM", "evkur": "Evkur", "itopya": "İtopya", "huawei": "Huawei",
-        "samsung": "Samsung", "rossmann": "Rossmann", "sephora": "Sephora", "sevil": "Sevil",
-        "flormar": "Flormar", "ozdilek": "Özdilek", "altinyildiz": "Altınyıldız",
-        "hatemoglu": "Hatemoğlu", "ipekyol": "İpekyol", "ltb": "LTB", "colins": "Colin's",
-        "pierrecardin": "Pierre Cardin", "yargici": "Yargıcı", "ciceksepeti": "Çiçeksepeti",
-        "evidea": "Evidea", "istikbal": "İstikbal", "vivense": "Vivense",
-        "kutahyaporselen": "Kütahya Porselen", "dardanel": "Dardanel", "ulker": "Ülker",
-        "kitapyurdu": "Kitapyurdu", "muzikdunyasi": "Müzik Dünyası", "oyundeposu": "Oyun Deposu",
-        "gamegaraj": "Game Garaj", "ofissepeti": "Ofis Sepeti", "tazedirekt": "Tazedirekt",
-        "supplementler": "Supplementler", "proteinocean": "Proteinocean", "gnc": "GNC",
-        "bernardo": "Bernardo", "schafer": "Schafer", "karaca": "Karaca", "korkmaz": "Korkmaz",
-        "ikea": "IKEA", "bauhaus": "Bauhaus", "tekzen": "Tekzen", "linens": "Linens",
-        "shein": "SHEIN", "miniso": "Miniso", "nike": "Nike", "flo": "FLO", "mavi": "Mavi",
-        "dr": "D&R", "fakir": "Fakir", "arnica": "Arnica", "evpet": "Evpet", "zopet": "Zopet",
-        "petbis": "Petbis", "kinetix": "Kinetix", "namet": "Namet", "melodika": "Melodika",
-    }
-    key = (slug or "").strip().casefold()
-    return known.get(key, (slug or "").strip().capitalize())
+    from app.store_names import store_display_name
+    return store_display_name(slug)
+
 
 _STORE_DESCRIPTIONS = {
     "bim": "Haftalık aktüel ürün katalogları ve fırsatlar anında gelsin.",
@@ -7232,7 +7668,7 @@ def store_page(slug: str):
             title = _html.escape(c.get("title") or "Kampanya")
             desc = _html.escape(c.get("description") or "")
             catalog_url = _html.escape(c.get("catalog_url") or "")
-            link_html = f'<a href="{catalog_url}" rel="nofollow noopener" target="_blank">Kataloğu Gör</a>' if catalog_url else ""
+            link_html = f'<a href="{catalog_url}" rel="nofollow noopener noreferrer" target="_blank">Kataloğu Gör</a>' if catalog_url else ""
 
             valid_until_html = ""
             raw_until = c.get("valid_until")
@@ -7260,7 +7696,12 @@ def store_page(slug: str):
             )
         campaigns_html = "".join(items)
     else:
-        campaigns_html = '<p class="bp-body">Şu anda listelenen aktif bir kampanya yok. Ana sayfadan arama yaparak güncel fiyatları karşılaştırabilirsin.</p>'
+        campaigns_html = (
+            f'<p class="bp-body">{name} için şu anda listelenen aktif bir kampanya yok. '
+            f'Yeni kampanya yayınlandığında bu sayfa otomatik güncellenir; o zamana kadar '
+            f'<a href="/ara?q={_html.escape(quote_plus(store["name"]))}">{name} ürünlerini</a> '
+            f'arayarak diğer mağazalarla fiyat karşılaştırabilirsin.</p>'
+        )
 
     # CTR icin: aktif kampanya varsa somut sayiyi ve aciliyeti baslikta
     # goster (orn. "3 Aktif Kampanya") -- "Kampanyalar" gibi jenerik
@@ -7386,7 +7827,7 @@ def store_page(slug: str):
     <title>{seo_title_escaped}</title>
     <meta name="description" content="{seo_desc_escaped}">
     <link rel="canonical" href="https://www.almadan.app/magaza/{slug}">
-    <meta name="robots" content="index, follow">
+    <meta name="robots" content="{"index, follow" if campaigns else "noindex, follow"}">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Almadan">
     <meta property="og:title" content="{seo_title_escaped}">
@@ -7404,29 +7845,22 @@ def store_page(slug: str):
     <script type="application/ld+json">
     {schema_json}
     </script>
-    <link rel="stylesheet" href="/static/brand-pages.css?v=2">
+    <link rel="stylesheet" href="/static/brand-pages.css?v=4">
   </head>
   <body>
-    <header class="bp-header">
-      <a href="/" class="bp-logo"><span class="bp-logo-mark">A</span>almadan</a>
-      <nav class="bp-nav">
-        <a href="/hakkinda">Hakkında</a>
-        <a href="/gizlilik">Gizlilik</a>
-        <a href="/iletisim">İletişim</a>
-      </nav>
-    </header>
+    {_SITE_HEADER_HTML}
 
-    <div class="bp-breadcrumbs" style="padding: 16px 5vw 0; max-width: 820px; margin: 0 auto; font-size: 13.5px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+    <nav aria-label="Sayfa konumu" class="bp-breadcrumbs" style="padding: 16px 5vw 0; max-width: 820px; margin: 0 auto; font-size: 13.5px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
       <a href="/" style="text-decoration: none; color: var(--green); font-weight: 600;">Ana Sayfa</a>
-      <span style="color: var(--border);">/</span>
+       <span aria-hidden="true" style="color: var(--border);">/</span> 
       <a href="/kategori/{category_url_slug}" style="text-decoration: none; color: var(--green); font-weight: 600;">{category_display_name_escaped}</a>
-      <span style="color: var(--border);">/</span>
+       <span aria-hidden="true" style="color: var(--border);">/</span> 
       <span style="color: var(--ink-2); font-weight: 500;">{name}</span>
-    </div>
+    </nav>
 
     <section class="bp-hero">
       <div class="bp-hero-inner">
-        <p class="bp-eyebrow">{category.upper()}</p>
+        <p class="bp-eyebrow">{category_display_name_escaped}</p>
         <h1>{name} Kampanyaları ve Fiyat Karşılaştırma{verified_badge_html}</h1>
         <p class="bp-hero-copy">{description}</p>
         <a class="bp-cta" href="/"><i data-lucide="scan-search"></i> {name} Fiyatlarını Karşılaştır</a>
@@ -7443,18 +7877,39 @@ def store_page(slug: str):
       <a class="bp-cta bp-cta-block" style="margin-top: 24px;" href="/"><i data-lucide="arrow-right"></i> Tüm Mağazalarda Karşılaştır</a>
     </main>
 
-    <footer class="bp-footer">
-      <a href="/hakkinda">Hakkında</a> · <a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-kosullari">Kullanım Koşulları</a> · <a href="/iletisim">İletişim</a>
-      <p>© {datetime.now().year} Almadan</p>
-    </footer>
+    {_site_footer_html()}
     <script>window.addEventListener('load', () => {{ if (window.lucide) lucide.createIcons(); }});</script>
   </body>
 </html>"""
     return HTMLResponse(page)
 
 
+def dedupe_campaigns(campaigns: list[dict]) -> list[dict]:
+    """Aynı mağaza + başlık (+ geçerlilik günü) tekrarlarını tekilleştirir (#15).
+
+    Kampanya botu her taramada "Kampanya Sayfası Güncellendi!" satırı
+    ekliyordu; ayrıca içeriksiz "güncellendi" bildirimleri listelenmez."""
+    seen: set[tuple[str, str, str]] = set()
+    out: list[dict] = []
+    for c in campaigns or []:
+        if not isinstance(c, dict):
+            continue
+        title = " ".join(str(c.get("title") or "").split())
+        tl = title.casefold()
+        if not title or ("güncellendi" in tl and not (c.get("description") or "").strip()):
+            continue
+        if tl in {"kampanya sayfası güncellendi!", "kampanya sayfasi guncellendi!", "kampanya sayfası güncellendi"}:
+            continue
+        key = ((c.get("store_slug") or "").casefold(), tl, str(c.get("valid_until") or "")[:10])
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(c)
+    return out
+
+
 @app.get("/kuponlar", response_class=HTMLResponse)
-def coupons_page():
+def coupons_page():  # noqa: C901
     """
     Kupon/promosyon kodu toplayıcı SEO sayfası. Elimizde gerçek, doğrulanmış
     kupon kodu verisi yok (bu dış API/scraping gerektirir) -- bu yüzden
@@ -7484,31 +7939,45 @@ def coupons_page():
         except Exception:
             campaigns = []
 
+    campaigns = dedupe_campaigns(campaigns)
+    real_codes = any(c.get("code") or c.get("coupon_code") or c.get("discount_code") for c in campaigns)
     if campaigns:
         items = []
         for c in campaigns:
             title = _html.escape(c.get("title") or "Kampanya")
-            store_slug = _html.escape(c.get("store_slug") or "")
+            store_slug_raw = (c.get("store_slug") or "").strip()
+            store_slug = _html.escape(store_slug_raw)
+            store_name = _html.escape(_format_store_name(store_slug_raw)) if store_slug_raw else ""
             desc = _html.escape(c.get("description") or "")
             code = c.get("code") or c.get("coupon_code") or c.get("discount_code")
-            code_html = (
-                f'<div class="bp-coupon-code">{_html.escape(str(code))}</div>'
-                if code else
-                '<div class="bp-coupon-code bp-coupon-soon">Kupon kodu: Yakında</div>'
-            )
-            store_link = f'<a href="/magaza/{store_slug}">{store_slug}</a>' if store_slug else ""
+            # Gerçek kod yoksa sahte "Kupon kodu: Yakında" alanı gösterme (#16).
+            code_html = f'<div class="bp-coupon-code">{_html.escape(str(code))}</div>' if code else ""
+            valid = c.get("valid_until")
+            valid_html = ""
+            if valid:
+                try:
+                    valid_html = f'<p style="font-size:12.5px;opacity:.8;">Son gün: {datetime.fromisoformat(str(valid)[:10]).strftime("%d.%m.%Y")}</p>'
+                except ValueError:
+                    valid_html = ""
+            store_link = f'<a href="/magaza/{store_slug}">{store_name} kampanyaları →</a>' if store_slug else ""
             items.append(
-                f'<div class="bp-feature"><h3>{title}</h3><p>{desc}</p>{code_html}{store_link}</div>'
+                f'<div class="bp-feature"><h3>{title}</h3>'
+                f'{f"<p><strong>{store_name}</strong></p>" if store_name else ""}'
+                f'<p>{desc}</p>{valid_html}{code_html}{store_link}</div>'
             )
         campaigns_html = "".join(items)
     else:
         campaigns_html = (
-            '<p class="bp-body">Şu anda listelenen bir kampanya yok. Gerçek, doğrulanmış '
-            'kupon kodları eklendikçe burada yayınlanacak -- uydurma kod göstermiyoruz.</p>'
+            '<p class="bp-body">Şu anda listelenen aktif bir kampanya yok. Doğrulanmamış kupon kodu '
+            'yayınlamıyoruz; mağazalar yeni kampanya açtıkça burada görünecek.</p>'
         )
+    # Gerçek içerik yoksa (3'ten az kampanya) sayfa arama motorlarında indekslenmesin (#38, #44).
+    from app.seo_rules import is_coupons_page_indexable
+    coupons_robots = "index, follow" if is_coupons_page_indexable(campaigns) else "noindex, follow"
 
-    seo_title = "Kupon Kodları ve Kampanyalar — Almadan"
-    seo_desc = "Türkiye'deki mağazaların güncel kampanyaları burada. Doğrulanmış kupon kodları yakında."
+    seo_title = ("Kupon Kodları ve Aktif Kampanyalar — Almadan" if real_codes
+                 else "Aktif Mağaza Kampanyaları — Almadan")
+    seo_desc = "Türkiye'deki mağazaların şu an geçerli kampanyaları; yalnızca doğrulanmış kayıtlar."
 
     page = f"""<!DOCTYPE html>
 <html lang="tr">
@@ -7518,21 +7987,17 @@ def coupons_page():
     <title>{_html.escape(seo_title)}</title>
     <meta name="description" content="{_html.escape(seo_desc)}" />
     <link rel="canonical" href="https://www.almadan.app/kuponlar" />
-    <link rel="stylesheet" href="/static/bp.css" />
+    <meta name="robots" content="{coupons_robots}" />
+    <link rel="stylesheet" href="/static/brand-pages.css?v=4" />
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
   </head>
   <body class="bp-body-page">
-    <header class="bp-header">
-      <a href="/" class="bp-logo">Almadan</a>
-      <nav>
-        <a href="/hakkinda">Hakkında</a>
-        <a href="/iletisim">İletişim</a>
-      </nav>
-    </header>
+    {_SITE_HEADER_HTML}
     <section class="bp-hero">
       <div class="bp-hero-inner">
-        <p class="bp-eyebrow">KUPONLAR</p>
-        <h1>Kupon Kodları ve Kampanyalar</h1>
-        <p class="bp-hero-copy">Doğrulanmış kupon kodu toplama özelliği yakında burada olacak. Şimdilik gerçek mağaza kampanyalarını listeliyoruz -- uydurma kod yok.</p>
+        <p class="bp-eyebrow">KAMPANYALAR</p>
+        <h1>{"Kupon Kodları ve Aktif Kampanyalar" if real_codes else "Aktif Mağaza Kampanyaları"}</h1>
+        <p class="bp-hero-copy">Mağazaların şu an geçerli kampanyaları. Doğrulanmamış kupon kodu yayınlamıyoruz.</p>
         <a class="bp-cta" href="/"><i data-lucide="scan-search"></i> Fiyat Karşılaştır</a>
       </div>
     </section>
@@ -7542,10 +8007,7 @@ def coupons_page():
         {campaigns_html}
       </div>
     </main>
-    <footer class="bp-footer">
-      <a href="/hakkinda">Hakkında</a> · <a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-kosullari">Kullanım Koşulları</a> · <a href="/iletisim">İletişim</a>
-      <p>© {datetime.now().year} Almadan</p>
-    </footer>
+    {_site_footer_html()}
     <script>window.addEventListener('load', () => {{ if (window.lucide) lucide.createIcons(); }});</script>
   </body>
 </html>"""
@@ -7647,7 +8109,7 @@ def catalog_page(store: str):
 
     if not snapshot:
         return HTMLResponse(
-            _branded_404_page("Bu mağaza için henüz katalog verisi yok", "Yakında eklenecek."),
+            _branded_404_page("Bu mağaza için henüz katalog verisi yok", "Katalog verisi geldiğinde bu sayfa otomatik oluşur."),
             status_code=404,
         )
 
@@ -7760,34 +8222,27 @@ def catalog_page(store: str):
     <script type="application/ld+json">
     {schema_json}
     </script>
-    <link rel="stylesheet" href="/static/brand-pages.css?v=2">
+    <link rel="stylesheet" href="/static/brand-pages.css?v=4">
   </head>
   <body>
-    <header class="bp-header">
-      <a href="/" class="bp-logo"><span class="bp-logo-mark">A</span>almadan</a>
-      <nav class="bp-nav">
-        <a href="/hakkinda">Hakkında</a>
-        <a href="/gizlilik">Gizlilik</a>
-        <a href="/iletisim">İletişim</a>
-      </nav>
-    </header>
+    {_SITE_HEADER_HTML}
 
-    <div class="bp-breadcrumbs" style="padding: 16px 5vw 0; max-width: 820px; margin: 0 auto; font-size: 13.5px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+    <nav aria-label="Sayfa konumu" class="bp-breadcrumbs" style="padding: 16px 5vw 0; max-width: 820px; margin: 0 auto; font-size: 13.5px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
       <a href="/" style="text-decoration: none; color: var(--green); font-weight: 600;">Ana Sayfa</a>
-      <span style="color: var(--border);">/</span>
+       <span aria-hidden="true" style="color: var(--border);">/</span> 
       <a href="/kategori/{category_url_slug}" style="text-decoration: none; color: var(--green); font-weight: 600;">{category_display_name_escaped}</a>
-      <span style="color: var(--border);">/</span>
+       <span aria-hidden="true" style="color: var(--border);">/</span> 
       <a href="/magaza/{store}" style="text-decoration: none; color: var(--green); font-weight: 600;">{store_name_escaped}</a>
-      <span style="color: var(--border);">/</span>
+       <span aria-hidden="true" style="color: var(--border);">/</span> 
       <span style="color: var(--ink-2); font-weight: 500;">Aktüel</span>
-    </div>
+    </nav>
 
     <section class="bp-hero">
       <div class="bp-hero-inner">
         <p class="bp-eyebrow">BU HAFTA AKTÜEL</p>
         <h1>{title}</h1>
         <p class="bp-hero-copy">Son tarama: {checked_at}</p>
-        {f'<a class="bp-cta" href="{source_url}" rel="nofollow noopener" target="_blank"><i data-lucide="external-link"></i> Resmî Kaynağı Gör</a>' if source_url else ""}
+        {f'<a class="bp-cta" href="{source_url}" rel="nofollow noopener noreferrer" target="_blank"><i data-lucide="external-link"></i> Resmî Kaynağı Gör</a>' if source_url else ""}
       </div>
     </section>
 
@@ -7799,46 +8254,578 @@ def catalog_page(store: str):
       <a class="bp-cta bp-cta-block" href="/"><i data-lucide="arrow-right"></i> Tüm Mağazalarda Fiyat Karşılaştır</a>
     </main>
 
-    <footer class="bp-footer">
-      <a href="/hakkinda">Hakkında</a> · <a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-kosullari">Kullanım Koşulları</a> · <a href="/iletisim">İletişim</a>
-      <p>© {datetime.now().year} Almadan</p>
-    </footer>
+    {_site_footer_html()}
     <script>window.addEventListener('load', () => {{ if (window.lucide) lucide.createIcons(); }});</script>
   </body>
 </html>"""
     return HTMLResponse(page)
 
 
-_CATEGORY_DISPLAY = {
-    "market": ("Market / Gıda", "BİM, A101, ŞOK, Migros ve daha fazla marketten güncel kampanyalar ve fiyat karşılaştırması."),
-    "tech": ("Teknoloji", "Teknosa, MediaMarkt, Vatan Bilgisayar ve daha fazla teknoloji mağazasından fiyat karşılaştırması."),
-    "beauty": ("Kozmetik", "Gratis, Watsons, Rossmann ve daha fazla kozmetik mağazasından fiyat karşılaştırması."),
-    "fashion": ("Moda", "LC Waikiki, Mavi, Boyner, Zara ve daha fazla moda mağazasından fiyat karşılaştırması."),
-    "health": ("Sağlık / Bebek", "e-bebek, optik zincirleri ve daha fazla sağlık/bebek mağazasından fiyat karşılaştırması."),
-    "home": ("Ev / Yaşam", "Karaca, English Home, IKEA ve daha fazla ev/yaşam mağazasından fiyat karşılaştırması."),
-    "online": ("Pazaryeri", "Trendyol, Hepsiburada, Amazon, n11 gibi büyük pazaryerlerinden fiyat karşılaştırması."),
-}
+from app.categories import (
+    CATEGORY_DISPLAY as _CATEGORY_DISPLAY,
+    CATEGORY_TR_ALIASES as _CATEGORY_TR_ALIASES,
+    CATEGORY_URL_SLUGS,
+    CATEGORY_URL_SLUGS_REV as _CATEGORY_URL_SLUGS_REV,
+    STORE_CAT_TO_INTENT as _STORE_CAT_TO_INTENT,
+    categories_public_payload,
+)
+from app.feature_flags import feature_flags_payload, is_feature_enabled
+_CATEGORY_TERMS_CACHE: dict[str, list[tuple[str, str]]] = {}
 
 
-# Türkçe kategori isimlerini gecerli (Ingilizce) slug'lara yonlendirir --
-# kullanicilar Turkce sitede dogal olarak Turkce slug tahmin ediyor
-# (canli UX testinde bulundu: /kategori/teknoloji cascade 404 veriyordu).
-_CATEGORY_TR_ALIASES = {
-    "teknoloji": "tech", "kozmetik": "beauty", "guzellik": "beauty", "güzellik": "beauty",
-    "moda": "fashion", "giyim": "fashion", "saglik": "health", "sağlık": "health",
-    "bebek": "health", "ev": "home", "ev-yasam": "home", "ev-yaşam": "home",
-    "yasam": "home", "yaşam": "home", "gida": "market", "gıda": "market",
-    "market": "market", "pazaryeri": "online", "online": "online",
-}
+@app.get("/api/v1/categories")
+def api_v1_categories() -> dict:
+    """Tüm uygulama genelinde tek kaynaklı kategori listesi (#25)."""
+    return {"categories": categories_public_payload()}
 
-# Tek dil standardi: kategori URL'leri Turkce (SEO trafigi TR hedefli).
-# internal key (ALL_STORES_MAP) -> canonical TR slug.
-CATEGORY_URL_SLUGS = {
-    "tech": "teknoloji", "beauty": "kozmetik", "fashion": "moda",
-    "health": "saglik", "home": "ev-yasam", "online": "pazaryeri",
-    "market": "market",
-}
-_CATEGORY_URL_SLUGS_REV = {v: k for k, v in CATEGORY_URL_SLUGS.items()}
+
+@app.get("/api/v1/feature-flags")
+def api_v1_feature_flags() -> dict:
+    """Merkezi özellik bayrakları (#108)."""
+    return feature_flags_payload()
+
+
+class ProductVoteRequest(BaseModel):
+    product_key: str = Field(..., min_length=2, max_length=240)
+    vote_type: str = Field(..., pattern="^(real_deal|out_of_stock|price_changed)$")
+    title: str = Field(default="", max_length=200)
+    source: str = Field(default="", max_length=60)
+
+
+@app.post("/api/v1/products/vote")
+def api_v1_product_vote(
+    payload: ProductVoteRequest,
+    request: Request,
+    x_device_id: str | None = Header(default=None),
+) -> dict:
+    """Ürün kartı kullanıcı oylama endpoint'i (#102: Gerçek Fırsat / Stok Tükendi / Fiyat Değişti)."""
+    from app.security import check_rate_limit_key
+    from app.community_features import record_product_vote
+
+    client_ip = request.client.host if request.client else "unknown"
+    voter_id = request_owner_id(request, x_device_id) or f"ip:{client_ip}"
+    check_rate_limit_key(f"prod_vote:{voter_id}", limit=20, window_seconds=60)
+    return record_product_vote(
+        product_key=payload.product_key,
+        vote_type=payload.vote_type,
+        voter_id=voter_id,
+        title=payload.title,
+        source=payload.source,
+    )
+
+
+@app.get("/api/v1/products/votes")
+def api_v1_product_votes(product_key: str) -> dict:
+    """Ürün kartı topluluk oy dağılımı (#102)."""
+    from app.community_features import get_product_votes
+    return {"product_key": product_key, "counts": get_product_votes(product_key)}
+
+
+@app.get("/api/v1/products/alternatives")
+def api_v1_product_alternatives(
+    query: str,
+    category: str = "general",
+    max_price: float | None = None,
+    limit: int = 3,
+) -> dict:
+    """Pahalı/stoksuz/az sonuçlu aramalarda aynı kategoride en yakın 3 muadil ürün (#103)."""
+    from app.community_features import find_similar_alternatives
+    alts = find_similar_alternatives(
+        query=query,
+        current_products=[],
+        category=category,
+        max_price=max_price,
+        limit=max(1, min(limit, 6)),
+    )
+    return {"query": query, "category": category, "alternatives": alts}
+
+
+class BarcodeLabelOcrRequest(BaseModel):
+    image_base64: str = Field(..., min_length=20)
+
+
+@app.post("/api/v1/barcode/ocr-label")
+def api_v1_barcode_ocr_label(payload: BarcodeLabelOcrRequest, request: Request) -> dict:
+    """Barkod veritabanında ürün bulunamadığında etiket fotoğrafından OCR ile ürün adı okur (#75)."""
+    from app.security import check_rate_limit_key
+    from app.community_features import extract_label_product_query
+
+    client_ip = request.client.host if request.client else "unknown"
+    check_rate_limit_key(f"barcode_ocr:{client_ip}", limit=10, window_seconds=60)
+    img = payload.image_base64.strip()
+    if len(img) > 16_000_000:
+        raise HTTPException(status_code=413, detail="Etiket görseli 12 MB sınırını aşıyor.")
+
+    api_key = os.getenv("OCR_SPACE_API_KEY", "").strip()
+    if not api_key:
+        raise HTTPException(
+            status_code=503,
+            detail="Etiket OCR servisi yapılandırılmamış; ürün adını elle yazarak hemen arayabilirsin.",
+        )
+
+    img_data = img if img.startswith("data:image/") else f"data:image/jpeg;base64,{img}"
+    try:
+        r = requests.post(
+            "https://api.ocr.space/parse/image",
+            headers={"apikey": api_key},
+            data={"base64Image": img_data, "language": "tur", "isOverlayRequired": "false"},
+            timeout=15,
+        )
+        r.raise_for_status()
+        parsed_results = r.json().get("ParsedResults") or []
+        raw_text = "\n".join(
+            str(x.get("ParsedText") or "").strip() for x in parsed_results if str(x.get("ParsedText") or "").strip()
+        ).strip()
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Etiket fotoğrafı şu anda okunamadı.") from exc
+
+    extracted = extract_label_product_query(raw_text)
+    if not extracted:
+        raise HTTPException(status_code=422, detail="Etikette okunabilir ürün adı tespit edilemedi.")
+
+    return {
+        "extracted_query": extracted,
+        "raw_text": raw_text[:400],
+        "search_url": f"/ara?q={quote_plus(extracted)}",
+    }
+
+
+class B2BKeyCreatePayload(BaseModel):
+    label: str = Field(..., min_length=2, max_length=120)
+    daily_quota: int = Field(default=1000, ge=10, le=100000)
+    per_minute_limit: int = Field(default=60, ge=5, le=600)
+    partner: str = Field(default="partner", max_length=60)
+
+
+@app.post("/api/admin/api-keys/b2b")
+def admin_create_b2b_key(body: B2BKeyCreatePayload, user=Depends(require_admin)) -> dict:
+    """Admin: kota tanımlı yeni B2B X-API-Key üretir (#79)."""
+    from app.b2b_keys import create_b2b_key
+    return create_b2b_key(
+        label=body.label,
+        daily_quota=body.daily_quota,
+        per_minute_limit=body.per_minute_limit,
+        partner=body.partner,
+    )
+
+
+@app.post("/api/admin/api-keys/{key_hash}/rotate")
+def admin_rotate_b2b_key(key_hash: str, user=Depends(require_admin)) -> dict:
+    """Admin: mevcut B2B API anahtarını güvenle döndürür, eskisini pasife çeker (#79)."""
+    from app.b2b_keys import rotate_b2b_key
+    try:
+        return rotate_b2b_key(key_hash)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.get("/api/admin/api-keys/usage")
+def admin_b2b_keys_usage(user=Depends(require_admin)) -> dict:
+    """Admin: B2B API anahtarlarının günlük kota ve toplam kullanım özeti (#79)."""
+    from app.b2b_keys import get_b2b_usage_summary
+    return get_b2b_usage_summary()
+
+
+@app.post("/cron/check-dead-links")
+def cron_check_dead_links(request: Request, limit: int = 30) -> dict:
+    """Periyodik ölü / 404 / stoksuz ürün linki temizleyici (#107)."""
+    cron_secret = os.getenv("CRON_SECRET", "").strip()
+    incoming = (request.headers.get("x-cron-secret") or request.query_params.get("secret") or "").strip()
+    if not cron_secret or not incoming or not hmac.compare_digest(incoming, cron_secret):
+        raise HTTPException(status_code=401, detail="Geçersiz cron anahtarı.")
+    from app.link_checker import clean_dead_product_links
+    return clean_dead_product_links(limit=max(1, min(limit, 100)))
+
+
+class FeedImportPayload(BaseModel):
+    format: str = Field(..., pattern="^(json|csv|xml)$")
+    source: str = Field(..., min_length=2, max_length=60)
+    content: str = Field(..., min_length=5)
+    save_barcodes: bool = Field(default=True)
+
+
+@app.post("/api/admin/feeds/import")
+def admin_import_affiliate_feed(payload: FeedImportPayload, user=Depends(require_admin)) -> dict:
+    """Resmi affiliate XML/CSV/JSON beslemesini FeedProvider ile içe aktarır (#89, #98)."""
+    from app.feeds import AffiliateLinkWrapper, get_feed_provider
+    try:
+        provider = get_feed_provider(payload.format, source=payload.source)
+        items = provider.parse(payload.content)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Besleme ayrıştırılamadı: {exc}") from exc
+
+    db = load_db()
+    feed_offers = db.setdefault("feed_offers", [])
+    barcodes = db.setdefault("barcode_products", {})
+    imported = 0
+    for fp in items[:1000]:
+        offer = fp.to_offer_dict()
+        offer["url"] = AffiliateLinkWrapper.wrap(offer["url"], fp.source)
+        feed_offers.append(offer)
+        imported += 1
+        if payload.save_barcodes and fp.gtin and fp.gtin not in barcodes:
+            barcodes[fp.gtin] = {
+                "barcode": fp.gtin,
+                "title": fp.title,
+                "brand": fp.brand,
+                "image_url": fp.image_url,
+                "search_query": fp.title,
+                "category": fp.category,
+                "source": f"feed_{fp.source}",
+                "created_at": utc_now(),
+                "updated_at": utc_now(),
+            }
+    if len(feed_offers) > 5000:
+        db["feed_offers"] = feed_offers[-5000:]
+    save_db(db)
+    return {"imported": imported, "format": payload.format, "source": payload.source}
+
+
+@app.get("/api/v1/affiliate/wrap")
+def api_v1_affiliate_wrap(url: str, source: str = "") -> dict:
+    """Ürün bağlantısını tanımlı resmi ortaklık parametreleriyle sarmalar (#98)."""
+    from app.feeds import AffiliateLinkWrapper
+    if not url or not url.strip().startswith(("http://", "https://")):
+        raise HTTPException(status_code=400, detail="Geçerli bir http/https bağlantısı gir.")
+    wrapped = AffiliateLinkWrapper.wrap(url.strip(), source)
+    return {"original_url": url.strip(), "wrapped_url": wrapped, "source": source}
+
+
+@app.get("/api/v1/receipts/personal-inflation")
+def api_v1_personal_inflation(
+    request: Request,
+    x_device_id: str | None = Header(default=None),
+) -> dict:
+    """Kullanıcının kendi fiş geçmişine göre kişisel enflasyon hesabı (#105)."""
+    from app.community_features import calculate_personal_inflation
+    owner_id = request_owner_id(request, x_device_id)
+    db = load_db()
+    user_receipts = [r for r in db.get("receipts", []) if r.get("owner_id") == owner_id]
+    return calculate_personal_inflation(user_receipts)
+
+
+class StoreRequestCreatePayload(BaseModel):
+    store_name: str = Field(..., min_length=2, max_length=80)
+    store_url: str = Field(default="", max_length=240)
+    category: str = Field(default="general", max_length=30)
+
+
+@app.get("/api/v1/store-requests")
+def api_v1_list_store_requests() -> dict:
+    """Kullanıcıların desteklenmesini istediği mağaza istek panosu (#106)."""
+    from app.community_features import list_store_requests
+    return {"requests": list_store_requests()}
+
+
+@app.post("/api/v1/store-requests")
+def api_v1_create_store_request(
+    payload: StoreRequestCreatePayload,
+    request: Request,
+    x_device_id: str | None = Header(default=None),
+) -> dict:
+    """Yeni mağaza öner veya mevcut öneriye oy ekle (#106)."""
+    from app.security import check_rate_limit_key
+    from app.community_features import create_store_request
+
+    client_ip = request.client.host if request.client else "unknown"
+    voter_id = request_owner_id(request, x_device_id) or f"ip:{client_ip}"
+    check_rate_limit_key(f"store_req:{voter_id}", limit=10, window_seconds=300)
+    try:
+        return create_store_request(payload.store_name, payload.store_url, payload.category, voter_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/store-requests/{req_id}/vote")
+def api_v1_vote_store_request(
+    req_id: str,
+    request: Request,
+    x_device_id: str | None = Header(default=None),
+) -> dict:
+    """Mağaza isteğini oyla (seçmen başına 1 oy, rate-limit'li — #106)."""
+    from app.security import check_rate_limit_key
+    from app.community_features import vote_store_request
+
+    client_ip = request.client.host if request.client else "unknown"
+    voter_id = request_owner_id(request, x_device_id) or f"ip:{client_ip}"
+    check_rate_limit_key(f"store_req_vote:{voter_id}", limit=30, window_seconds=60)
+    try:
+        return vote_store_request(req_id, voter_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/card-campaigns")
+def api_v1_card_campaigns(price: float | None = None, card_id: str = "none") -> dict:
+    """Kart puanı / nakit iadesi net fiyat paneli verisi (#92)."""
+    from app.shopping import CARD_CAMPAIGNS, calculate_card_net_price
+    out: dict = {"campaigns": list(CARD_CAMPAIGNS)}
+    if price is not None and price > 0:
+        out["calculation"] = calculate_card_net_price(price, card_id)
+    return out
+
+
+@app.get("/api/v1/aktuel/search")
+def api_v1_aktuel_search(q: str = "", store: str = "", category: str = "", limit: int = 30) -> dict:
+    """Aranabilir aktüel katalog kartları (#97)."""
+    from app.catalogs import search_aktuel_catalog
+    items = search_aktuel_catalog(load_db(), query=q, store=store, category=category, limit=limit)
+    return {"query": q, "count": len(items), "items": items}
+
+
+@app.get("/api/v1/locations/tr")
+def api_v1_locations_tr(q: str = "") -> dict:
+    """Türkiye 81 il ve ilçeleri — aranabilir hafif veri seti (#56, uydurma mesafe yok)."""
+    from app.locations import search_tr_locations
+    provinces = search_tr_locations(q)
+    return {
+        "count": len(provinces),
+        "provinces": provinces,
+        "note": "Bölge tercihi yalnızca yerel katalog ve market tercihi içindir; şube mesafesi hesaplanmaz.",
+    }
+
+
+def _unsubscribe_secret() -> bytes:
+    from app.security import _CSRF_SECRET
+    return str(_CSRF_SECRET).encode("utf-8")
+
+
+def make_unsubscribe_token(email: str, scope: str = "all") -> str:
+    """Tek tıkla abonelikten çıkma için imzalı HMAC belirteci (#86)."""
+    import base64
+    import hmac as _hmac
+    import hashlib as _hashlib
+    clean = (email or "").strip().lower()
+    payload = f"{clean}|{scope}".encode("utf-8")
+    sig = _hmac.new(_unsubscribe_secret(), payload, _hashlib.sha256).hexdigest()[:24]
+    raw = f"{clean}|{scope}|{sig}".encode("utf-8")
+    return base64.urlsafe_b64encode(raw).decode("ascii")
+
+
+def verify_unsubscribe_token(token: str) -> tuple[str, str] | None:
+    import base64
+    import hmac as _hmac
+    import hashlib as _hashlib
+    try:
+        raw = base64.urlsafe_b64decode(token.encode("ascii")).decode("utf-8")
+        email, scope, sig = raw.rsplit("|", 2)
+        expected = _hmac.new(_unsubscribe_secret(), f"{email}|{scope}".encode("utf-8"), _hashlib.sha256).hexdigest()[:24]
+        if not _hmac.compare_digest(sig, expected):
+            return None
+        return email, scope
+    except Exception:
+        return None
+
+
+class NewsletterSubscribeRequest(BaseModel):
+    email: str = Field(..., min_length=5, max_length=200)
+    consent: bool = Field(default=False)
+    stores: list[str] = Field(default_factory=list)
+
+
+class UnsubscribeRequest(BaseModel):
+    token: str | None = Field(default=None, max_length=400)
+    email: str | None = Field(default=None, max_length=200)
+    scope: str = Field(default="all", max_length=40)
+
+
+def _record_unsubscribe(email: str, scope: str = "all") -> dict:
+    clean = (email or "").strip().lower()
+    db = load_db()
+    unsub = db.setdefault("unsubscribed_contacts", {})
+    unsub[clean] = {"email": clean, "scope": scope, "unsubscribed_at": utc_now()}
+    subs = db.setdefault("newsletter_subscribers", {})
+    if clean in subs:
+        subs[clean]["active"] = False
+        subs[clean]["unsubscribed_at"] = utc_now()
+    save_db(db)
+    if supabase_enabled():
+        try:
+            requests.delete(
+                f"{supabase_base_url()}/rest/v1/followed_stores",
+                headers=supabase_headers(),
+                params={"email": f"eq.{clean}"},
+                timeout=8,
+            )
+        except Exception:
+            pass
+    return {"status": "unsubscribed", "email": clean, "scope": scope}
+
+
+@app.post("/api/v1/newsletter/subscribe")
+def api_newsletter_subscribe(payload: NewsletterSubscribeRequest, request: Request) -> dict:
+    """Açık rıza kutucuğu zorunlu e-posta bülteni kaydı (#86)."""
+    from app.security import check_rate_limit_key
+    client_ip = request.client.host if request.client else "unknown"
+    check_rate_limit_key(f"newsletter_sub:{client_ip}", limit=10, window_seconds=300)
+    if not payload.consent:
+        raise HTTPException(
+            status_code=400,
+            detail="Kampanya ve fiyat bildirimleri için açık rıza kutucuğunu işaretlemelisin.",
+        )
+    email = payload.email.strip().lower()
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[a-zA-Z]{2,}", email):
+        raise HTTPException(status_code=400, detail="Geçerli bir e-posta adresi gir.")
+
+    db = load_db()
+    db.setdefault("unsubscribed_contacts", {}).pop(email, None)
+    subs = db.setdefault("newsletter_subscribers", {})
+    subs[email] = {
+        "email": email,
+        "consent": True,
+        "consent_at": utc_now(),
+        "stores": [s[:40] for s in payload.stores[:30]],
+        "active": True,
+    }
+    save_db(db)
+    token = make_unsubscribe_token(email)
+    return {
+        "status": "subscribed",
+        "email": email,
+        "consent_at": subs[email]["consent_at"],
+        "unsubscribe_url": f"/abonelikten-cik?token={token}",
+    }
+
+
+@app.post("/api/v1/unsubscribe")
+def api_v1_unsubscribe(payload: UnsubscribeRequest, request: Request) -> dict:
+    """Tek tıkla bülten/bildirim aboneliğinden çıkış (#86)."""
+    from app.security import check_rate_limit_key
+    client_ip = request.client.host if request.client else "unknown"
+    check_rate_limit_key(f"unsub:{client_ip}", limit=20, window_seconds=300)
+    if payload.token:
+        verified = verify_unsubscribe_token(payload.token.strip())
+        if not verified:
+            raise HTTPException(status_code=400, detail="Geçersiz veya süresi bozulmuş abonelik iptal bağlantısı.")
+        email, scope = verified
+        return _record_unsubscribe(email, scope)
+    email = (payload.email or "").strip().lower()
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[a-zA-Z]{2,}", email):
+        raise HTTPException(status_code=400, detail="Geçerli bir e-posta adresi veya abonelik bağlantısı gerekli.")
+    return _record_unsubscribe(email, payload.scope or "all")
+
+
+@app.get("/abonelikten-cik", response_class=HTMLResponse)
+def unsubscribe_page(token: str = ""):
+    """Tek tıkla abonelikten çıkma sayfası (#86)."""
+    import html as _html
+    msg_html = ""
+    if token:
+        verified = verify_unsubscribe_token(token.strip())
+        if verified:
+            email, scope = verified
+            _record_unsubscribe(email, scope)
+            msg_html = (
+                f'<div class="bp-card" style="border-left:4px solid #287a50;">'
+                f'<h3>Abonelikten çıkıldı</h3>'
+                f'<p><strong>{_html.escape(email)}</strong> adresi bülten ve kampanya bildirimlerinden tek tıkla çıkarıldı. Artık tanıtım e-postası almayacaksın.</p>'
+                f'</div>'
+            )
+        else:
+            msg_html = (
+                '<div class="bp-card" style="border-left:4px solid #b91c1c;">'
+                '<h3>Bağlantı doğrulanamadı</h3>'
+                '<p>İptal bağlantısı geçersiz görünüyor. Aşağıya e-posta adresini yazarak hemen çıkabilirsin.</p>'
+                '</div>'
+            )
+
+    page = f"""<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, follow">
+    <title>Abonelikten Çık — Almadan</title>
+    <link rel="stylesheet" href="/static/brand-pages.css?v=4">
+  </head>
+  <body>
+    {_SITE_HEADER_HTML}
+    <section class="bp-hero">
+      <div class="bp-hero-inner">
+        <p class="bp-eyebrow">BİLDİRİM TERCİHLERİ</p>
+        <h1>E-posta Aboneliğinden Çık</h1>
+        <p class="bp-hero-copy">Almadan kampanya ve fiyat düşüşü e-postalarını tek tıkla durdurabilirsin.</p>
+      </div>
+    </section>
+    <main class="bp-main">
+      {msg_html}
+      <form id="unsubForm" class="bp-card" style="display:flex;flex-direction:column;gap:12px;max-width:480px;">
+        <label for="unsubEmail" style="font-weight:700;font-size:13px;">E-posta adresin</label>
+        <input id="unsubEmail" name="email" type="email" required placeholder="ornek@eposta.com" style="padding:10px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;">
+        <button type="submit" class="bp-cta" style="border:none;cursor:pointer;justify-content:center;">Abonelikten Çık</button>
+        <p id="unsubStatus" role="status" aria-live="polite" style="font-size:13px;margin:0;"></p>
+      </form>
+    </main>
+    {_site_footer_html()}
+    <script>
+      (function () {{
+        const form = document.getElementById("unsubForm");
+        const st = document.getElementById("unsubStatus");
+        const ck = (n) => (document.cookie.split("; ").find((c) => c.startsWith(n + "=")) || "").split("=")[1] || "";
+        if (!form) return;
+        form.addEventListener("submit", async (e) => {{
+          e.preventDefault();
+          const email = document.getElementById("unsubEmail").value.trim();
+          st.textContent = "İşleniyor…";
+          try {{
+            const r = await fetch("/api/v1/unsubscribe", {{
+              method: "POST",
+              headers: {{ "Content-Type": "application/json", "X-CSRF-Token": decodeURIComponent(ck("csrf_token")) }},
+              credentials: "same-origin",
+              body: JSON.stringify({{ email }}),
+            }});
+            const j = await r.json().catch(() => ({{}}));
+            st.textContent = r.ok ? "Abonelikten başarıyla çıkıldı." : (j.detail || "İşlem tamamlanamadı.");
+          }} catch {{ st.textContent = "Bağlantı hatası. Tekrar dene."; }}
+        }});
+      }})();
+    </script>
+  </body>
+</html>"""
+    return HTMLResponse(page)
+
+
+def _category_popular_terms_html(category: str, display_name: str) -> str:
+    """Kategoriye özgü, indexlenebilir /fiyat sayfalarına link bloğu (#36).
+
+    Her kategori sayfası böylece kendi gerçek ürün aramalarını listeler
+    (Teknoloji: smart tv, e-kitap okuyucu…; Market: beyaz peynir…) --
+    kategori sayfaları arasında şablon tekrarını azaltır ve iç link verir.
+    Sıralama: GSC sayfa-2 önceliği, sonra alfabetik. Eşleşme yoksa boş."""
+    import html as _html
+
+    intent = _STORE_CAT_TO_INTENT.get(category)
+    if not intent:
+        return ""
+    if category not in _CATEGORY_TERMS_CACHE:
+        indexable = _indexable_price_slugs()
+        if not indexable:
+            return ""
+        from app.search_orchestrator import classify_intent
+        boost = _seo_boost_rank()
+        rows = []
+        for slug, term in _seo_price_slug_map().items():
+            if slug not in indexable:
+                continue
+            try:
+                if classify_intent(term) != intent:
+                    continue
+            except Exception:  # noqa: BLE001 -- sınıflandırılamayan terim listelenmez
+                continue
+            rows.append((boost.get(slug, len(boost)), term, slug))
+        rows.sort()
+        _CATEGORY_TERMS_CACHE[category] = [(slug, term) for _, term, slug in rows[:24]]
+    terms = _CATEGORY_TERMS_CACHE[category]
+    if len(terms) < 4:
+        return ""
+    links = "".join(
+        f'<a class="bp-chip" href="/fiyat/{_html.escape(slug)}">{_html.escape(tr_capitalize(_seo_display_term(term)))}</a>'
+        for slug, term in terms
+    )
+    return (
+        f'<h2 style="margin-top:32px;"><i data-lucide="tags"></i> {display_name} Kategorisinde Popüler Fiyat Sayfaları</h2>'
+        f'<div class="bp-chip-row">{links}</div>'
+    )
 
 
 @app.get("/kategori/{category}", response_class=HTMLResponse)
@@ -7881,7 +8868,7 @@ def category_page(category: str):
 
     # Kategori fiyat endeksi: son 30 gündeki ortalama fiyat değişimi.
     # Gerçek price_history verisinden hesaplanır; veri yoksa/Supabase
-    # kapalıysa uydurma sayı göstermek yerine "yakında" yerleşimi kullanılır.
+    # kapalıysa uydurma sayı yerine blok hiç gösterilmez.
     from app.price_history import get_category_price_change
     price_index = get_category_price_change(ALL_STORES_MAP.get(category, []), days=30)
     if price_index:
@@ -7890,15 +8877,12 @@ def category_page(category: str):
         price_index_html = (
             f'<div class="bp-feature" style="grid-column: 1 / -1;">'
             f'<h3><i data-lucide="trending-{"up" if pct > 0 else "down"}"></i> Son 30 Günlük Fiyat Endeksi</h3>'
-            f'<p>Bu kategorideki ürünlerin ortalama fiyatı son 30 günde %{abs(pct)} {direction_word} '
+            f'<p>Bu kategorideki ürünlerin ortalama fiyatı son 30 günde %{_tr_pct(abs(pct))} {direction_word} '
             f'({price_index["sample_size"]} ürün örneklemi üzerinden).</p></div>'
         )
     else:
-        price_index_html = (
-            '<div class="bp-feature" style="grid-column: 1 / -1;">'
-            '<h3><i data-lucide="trending-up"></i> Fiyat Endeksi</h3>'
-            '<p>Bu kategori için fiyat değişim endeksi yakında — yeterli geçmiş veri biriktiğinde burada görünecek.</p></div>'
-        )
+        # Veri yoksa "yakında" yer tutucusu basmıyoruz (#37).
+        price_index_html = ""
 
     seo_title = f"{display_name} Fiyatları: {store_count} Mağaza Karşılaştırması — Almadan"
     seo_desc = f"{display_name} kategorisinde {store_count} mağazanın fiyatlarını tek ekranda karşılaştır, en ucuzu anında bul. Güncel kampanyalar, ücretsiz — Almadan."
@@ -7914,6 +8898,7 @@ def category_page(category: str):
     stores_html = "".join(store_links)
 
     editorial_html = _category_page_editorial_html(display_name, store_count, ALL_STORES_MAP[category])
+    popular_terms_html = _category_popular_terms_html(category, display_name)
 
     schema_json = f"""{{
       "@context": "https://schema.org",
@@ -7982,23 +8967,16 @@ def category_page(category: str):
     <script type="application/ld+json">
     {schema_json}
     </script>
-    <link rel="stylesheet" href="/static/brand-pages.css?v=2">
+    <link rel="stylesheet" href="/static/brand-pages.css?v=4">
   </head>
   <body>
-    <header class="bp-header">
-      <a href="/" class="bp-logo"><span class="bp-logo-mark">A</span>almadan</a>
-      <nav class="bp-nav">
-        <a href="/hakkinda">Hakkında</a>
-        <a href="/gizlilik">Gizlilik</a>
-        <a href="/iletisim">İletişim</a>
-      </nav>
-    </header>
+    {_SITE_HEADER_HTML}
 
-    <div class="bp-breadcrumbs" style="padding: 16px 5vw 0; max-width: 820px; margin: 0 auto; font-size: 13.5px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+    <nav aria-label="Sayfa konumu" class="bp-breadcrumbs" style="padding: 16px 5vw 0; max-width: 820px; margin: 0 auto; font-size: 13.5px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
       <a href="/" style="text-decoration: none; color: var(--green); font-weight: 600;">Ana Sayfa</a>
-      <span style="color: var(--border);">/</span>
+       <span aria-hidden="true" style="color: var(--border);">/</span> 
       <span style="color: var(--ink-2); font-weight: 500;">{display_name}</span>
-    </div>
+    </nav>
 
     <section class="bp-hero">
       <div class="bp-hero-inner">
@@ -8015,14 +8993,12 @@ def category_page(category: str):
         {price_index_html}
         {stores_html}
       </div>
+      {popular_terms_html}
       {editorial_html}
       <a class="bp-cta bp-cta-block" style="margin-top: 24px;" href="/"><i data-lucide="arrow-right"></i> Tüm Mağazalarda Karşılaştır</a>
     </main>
 
-    <footer class="bp-footer">
-      <a href="/hakkinda">Hakkında</a> · <a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-kosullari">Kullanım Koşulları</a> · <a href="/iletisim">İletişim</a>
-      <p>© {datetime.now().year} Almadan</p>
-    </footer>
+    {_site_footer_html()}
     <script>window.addEventListener('load', () => {{ if (window.lucide) lucide.createIcons(); }});</script>
   </body>
 </html>"""
@@ -8052,18 +9028,12 @@ def _brand_page_shell(title: str, desc: str, canonical_path: str, body: str) -> 
     <meta property="og:url" content="{url}">
     <meta property="og:locale" content="tr_TR">
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
-    <link rel="stylesheet" href="/static/brand-pages.css?v=2">
+    <link rel="stylesheet" href="/static/brand-pages.css?v=4">
   </head>
   <body>
-    <header class="bp-header">
-      <a href="/" class="bp-logo"><span class="bp-logo-mark">A</span>almadan</a>
-      <nav class="bp-nav"><a href="/marka">Markalar</a><a href="/hakkinda">Hakkında</a><a href="/iletisim">İletişim</a></nav>
-    </header>
+    {_SITE_HEADER_HTML}
     {body}
-    <footer class="bp-footer">
-      <a href="/hakkinda">Hakkında</a> · <a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-kosullari">Kullanım Koşulları</a> · <a href="/iletisim">İletişim</a>
-      <p>© {datetime.now().year} Almadan</p>
-    </footer>
+    {_site_footer_html()}
     <script>window.addEventListener('load', () => {{ if (window.lucide) lucide.createIcons(); }});</script>
   </body>
 </html>"""
@@ -8182,7 +9152,7 @@ def brand_page(slug: str):
       <p class="bp-eyebrow">MARKA</p>
       <h1>{name} Fiyat Karşılaştırma</h1>
       <p class="bp-hero-copy">{_html.escape(desc)}</p>
-      <a class="bp-cta" href="/?q={quote(brand['name'])}"><i data-lucide="scan-search"></i> {name} Ürünlerini Ara</a>
+      <a class="bp-cta" href="/ara?q={quote(brand['name'])}"><i data-lucide="scan-search"></i> {name} Ürünlerini Ara</a>
     </div></section>
     <main class="bp-main">
       {products_html}
@@ -8193,7 +9163,40 @@ def brand_page(slug: str):
     return HTMLResponse(_brand_page_shell(title, desc, path, body))
 
 
-def _read_search_terms(max_lines: int = 20000) -> list[tuple[str, int]]:
+_JUNK_TERM_RE = re.compile(r"(\.html?\b|https?:|www\.|/|\\|<|>|\{|\}|=|\.(php|aspx?|jsp)\b)", re.I)
+
+
+def normalize_search_term(q: str) -> str:
+    """'8Gb', '8 GB', '8 gb' ve büyük/küçük harf/boşluk farklarını tekilleştirir (#14)."""
+    t = " ".join((q or "").split()).replace("İ", "i").replace("I", "ı").lower()
+    t = re.sub(r"(\d)\s*(gb|tb|mb|ml|lt|l|kg|gr|g|cm|mm|inç|inc|w|mah)\b", r"\1 \2", t)
+    return t
+
+
+def is_publishable_search_term(q: str) -> bool:
+    """Trend/öneri listelerine girebilecek gerçek bir ürün araması mı? (#12)
+
+    Geliştirici test girdileri (1234567, 1234567.htm), URL parçaları, tek
+    karakter, rakam ağırlıklı ve kesik/bozuk metinler elenir."""
+    if not q or not isinstance(q, str):
+        return False
+    t = " ".join(q.split())
+    if not (2 < len(t) <= 60):
+        return False
+    if _JUNK_TERM_RE.search(t):
+        return False
+    letters = sum(ch.isalpha() for ch in t)
+    digits = sum(ch.isdigit() for ch in t)
+    if letters < 3 or digits > letters:
+        return False
+    if re.fullmatch(r"(.)\1{2,}", t.replace(" ", "")):
+        return False  # "aaaa", "xxxx"
+    if re.search(r"(?i)\b(test|deneme|asdf|qwerty|lorem)\b", t):
+        return False
+    return True
+
+
+def _read_search_terms(max_lines: int = 20000, min_distinct: int = 1) -> list[tuple[str, int]]:
     """data/user_activity_logs.jsonl içinden gerçek arama terimlerini sayar.
 
     event_type == "url_search" olaylarının payload.query alanını kullanır
@@ -8208,6 +9211,8 @@ def _read_search_terms(max_lines: int = 20000) -> list[tuple[str, int]]:
         return []
 
     counter: Counter[str] = Counter()
+    buckets: dict[str, set[str]] = {}
+    display: dict[str, str] = {}
     try:
         with log_file.open("r", encoding="utf-8") as f:
             lines = f.readlines()[-max_lines:]
@@ -8222,14 +9227,19 @@ def _read_search_terms(max_lines: int = 20000) -> list[tuple[str, int]]:
             if entry.get("event_type") != "url_search":
                 continue
             query = (entry.get("payload") or {}).get("query")
-            if query and isinstance(query, str):
-                clean = query.strip()
-                if 1 < len(clean) <= 80:
-                    counter[clean] += 1
+            if query and isinstance(query, str) and is_publishable_search_term(query):
+                key = normalize_search_term(query)
+                counter[key] += 1
+                display.setdefault(key, " ".join(query.split()))
+                # Benzersizlik vekili: kullanıcı + saat dilimi (session_id loglanmıyor)
+                ts = str(entry.get("timestamp") or "")[:13]
+                buckets.setdefault(key, set()).add(f"{entry.get('user_id')}|{ts}")
     except OSError:
         return []
 
-    return counter.most_common(50)
+    rows = [(display[k], c) for k, c in counter.most_common(200)
+            if len(buckets.get(k, ())) >= min_distinct]
+    return rows[:50]
 
 
 @app.get("/api/search-suggestions", include_in_schema=False)
@@ -8244,16 +9254,18 @@ async def trend_page():
     """En çok aranan terimler -- SEO sayfası. Gerçek arama logundan üretilir."""
     import html as _html
 
-    terms = _read_search_terms()
+    terms = _read_search_terms(min_distinct=2)
 
     if terms:
         rows_html = "".join(
-            f'<div class="bp-feature"><h3>{i + 1}. {_html.escape(term)}</h3>'
+            f'<div class="bp-feature"><h3><a href="/ara?q={quote_plus(term)}">{i + 1}. {_html.escape(term)}</a></h3>'
             f'<p>{count} arama</p></div>'
             for i, (term, count) in enumerate(terms[:30])
         )
     else:
-        rows_html = '<p class="bp-body">Henüz yeterli arama verisi birikmedi. Yakında burada en popüler aramalar listelenecek.</p>'
+        rows_html = '<p class="bp-body">Bu liste en az iki farklı ziyaretçinin yaptığı aramalardan oluşur; şu an bu eşiği geçen arama yok.</p>'
+    from app.seo_rules import is_trend_page_indexable
+    _trend_robots = "index, follow" if is_trend_page_indexable(terms) else "noindex, follow"
 
     seo_title = "Popüler Aramalar — En Çok Aranan Ürünler — Almadan"
     seo_desc = "Almadan kullanıcılarının en çok fiyat karşılaştırdığı ürünler ve aramalar."
@@ -8267,20 +9279,13 @@ async def trend_page():
     <title>{_html.escape(seo_title)}</title>
     <meta name="description" content="{_html.escape(seo_desc)}">
     <link rel="canonical" href="https://www.almadan.app/trend">
-    <meta name="robots" content="index, follow">
+    <meta name="robots" content="{_trend_robots}">
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
-    <link rel="stylesheet" href="/static/brand-pages.css?v=2">
+    <link rel="stylesheet" href="/static/brand-pages.css?v=4">
   </head>
   <body>
-    <header class="bp-header">
-      <a href="/" class="bp-logo"><span class="bp-logo-mark">A</span>almadan</a>
-      <nav class="bp-nav">
-        <a href="/hakkinda">Hakkında</a>
-        <a href="/gizlilik">Gizlilik</a>
-        <a href="/iletisim">İletişim</a>
-      </nav>
-    </header>
+    {_SITE_HEADER_HTML}
     <section class="bp-hero">
       <div class="bp-hero-inner">
         <p class="bp-eyebrow">TREND</p>
@@ -8295,10 +9300,7 @@ async def trend_page():
         {rows_html}
       </div>
     </main>
-    <footer class="bp-footer">
-      <a href="/hakkinda">Hakkında</a> · <a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-kosullari">Kullanım Koşulları</a> · <a href="/iletisim">İletişim</a>
-      <p>© {datetime.now().year} Almadan</p>
-    </footer>
+    {_site_footer_html()}
     <script>window.addEventListener('load', () => {{ if (window.lucide) lucide.createIcons(); }});</script>
   </body>
 </html>"""
@@ -8323,18 +9325,38 @@ def price_records_page():
 
     movers = get_biggest_movers(limit=24)
 
+    def _tr_date(iso: str) -> str:
+        try:
+            d = datetime.fromisoformat((iso or "").replace("Z", "+00:00"))
+            return d.strftime("%d.%m.%Y")
+        except ValueError:
+            return ""
+
     if movers:
-        cards_html = "".join(
-            f'<div class="bp-feature"><h3>{_html.escape(_truncate_title(m["title"]) or "Ürün")}</h3>'
-            f'<p>{_html.escape(_format_store_name(m["source"]))} · %{m["change_pct"]} düşüş · '
-            f'En düşük ₺{m["min_price"]:.2f} · Şimdi ₺{m["last_price"]:.2f}</p></div>'
-            for m in movers if m["change_pct"] > 0
-        )
+        cards = []
+        for m in movers:
+            if m.get("change_pct", 0) <= 0 or not m.get("previous_price"):
+                continue
+            prev_date = _tr_date(m.get("previous_at", ""))
+            last_date = _tr_date(m.get("last_at", ""))
+            cards.append(
+                f'<div class="bp-feature"><h3>{_html.escape(_truncate_title(m["title"]) or "Ürün")}</h3>'
+                f'<p><strong>{_tr_price(m["last_price"])} ₺</strong> · '
+                f'{_html.escape(_format_store_name(m["source"]))} · '
+                f'%{_tr_pct(m["change_pct"])} düşüş</p>'
+                f'<p style="font-size:13px;opacity:.8;">Önceki fiyat: <s>{_tr_price(m["previous_price"])} ₺</s>'
+                f'{f" ({prev_date})" if prev_date else ""}'
+                f'{f" · Son kontrol: {last_date}" if last_date else ""}</p></div>'
+            )
+        cards_html = "".join(cards)
     else:
         cards_html = ""
 
     if not cards_html:
-        cards_html = '<p class="bp-body">Henüz yeterli fiyat geçmişi verisi birikmedi. Fiyatlar izlendikçe rekortmenler burada listelenecek.</p>'
+        cards_html = '<p class="bp-body">Şu an kayıtlı en düşük seviyesine inmiş, gerçek bir fiyat düşüşü yaşayan ürün yok. Fiyatlar izlendikçe bu liste kendiliğinden dolacak.</p>'
+    from app.seo_rules import is_records_page_indexable
+    _valid_record_cards = cards if movers else []
+    _records_robots = "index, follow" if is_records_page_indexable(_valid_record_cards) else "noindex, follow"
 
     seo_title = "Fiyat Geçmişi Rekortmenleri — En Büyük Fiyat Düşüşleri — Almadan"
     seo_desc = "Gerçek fiyat geçmişi verisine göre en çok fiyatı düşen ve en stabil ürünler."
@@ -8348,20 +9370,13 @@ def price_records_page():
     <title>{_html.escape(seo_title)}</title>
     <meta name="description" content="{_html.escape(seo_desc)}">
     <link rel="canonical" href="https://www.almadan.app/rekortmenler">
-    <meta name="robots" content="index, follow">
+    <meta name="robots" content="{_records_robots}">
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
-    <link rel="stylesheet" href="/static/brand-pages.css?v=2">
+    <link rel="stylesheet" href="/static/brand-pages.css?v=4">
   </head>
   <body>
-    <header class="bp-header">
-      <a href="/" class="bp-logo"><span class="bp-logo-mark">A</span>almadan</a>
-      <nav class="bp-nav">
-        <a href="/hakkinda">Hakkında</a>
-        <a href="/gizlilik">Gizlilik</a>
-        <a href="/iletisim">İletişim</a>
-      </nav>
-    </header>
+    {_SITE_HEADER_HTML}
     <section class="bp-hero">
       <div class="bp-hero-inner">
         <p class="bp-eyebrow">REKORTMENLER</p>
@@ -8376,10 +9391,7 @@ def price_records_page():
         {cards_html}
       </div>
     </main>
-    <footer class="bp-footer">
-      <a href="/hakkinda">Hakkında</a> · <a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-kosullari">Kullanım Koşulları</a> · <a href="/iletisim">İletişim</a>
-      <p>© {datetime.now().year} Almadan</p>
-    </footer>
+    {_site_footer_html()}
     <script>window.addEventListener('load', () => {{ if (window.lucide) lucide.createIcons(); }});</script>
   </body>
 </html>"""
@@ -8588,6 +9600,51 @@ def _seo_price_slug_map() -> dict[str, str]:
     return mapping
 
 
+def _price_page_toolbar_html(products: list[dict]) -> str:
+    """/fiyat sayfası sıralama + mağaza filtresi (audit #62). Yalnız istemci
+    tarafı: URL parametresi üretmez (yinelenen/ince içerik URL'si yok), JS
+    kapalıyken araç çubuğu gizli kalır ve liste sunucu sırasıyla görünür."""
+    import html as _h
+    stores = sorted({_format_store_name(p.get("source", "")) for p in products if p.get("source")})
+    if len(products) < 3:
+        return ""
+    store_opts = "".join(f'<option value="{_h.escape(st)}">{_h.escape(st)}</option>' for st in stores)
+    store_select = (
+        f'<label style="display:flex;align-items:center;gap:6px;">Mağaza'
+        f'<select id="priceStoreFilter" style="padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--surface,#fff);color:var(--ink);">'
+        f'<option value="">Tümü ({len(products)})</option>{store_opts}</select></label>'
+    ) if len(stores) >= 2 else ""
+    return f'''<div id="priceToolbar" style="display:none;flex-wrap:wrap;gap:12px;align-items:center;margin:0 0 14px;font-size:14px;color:var(--ink-2);">
+        <label style="display:flex;align-items:center;gap:6px;">Sırala
+          <select id="priceSort" style="padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--surface,#fff);color:var(--ink);">
+            <option value="relevance">Önerilen</option>
+            <option value="asc">Fiyat: düşükten yükseğe</option>
+            <option value="desc">Fiyat: yüksekten düşüğe</option>
+          </select>
+        </label>
+        {store_select}
+      </div>
+      <script>document.addEventListener('DOMContentLoaded',function(){{
+        var bar=document.getElementById('priceToolbar'),grid=document.getElementById('priceGrid');
+        if(!bar||!grid)return; bar.style.display='flex';
+        var sortSel=document.getElementById('priceSort'),storeSel=document.getElementById('priceStoreFilter'),
+            empty=document.getElementById('priceGridEmpty');
+        function apply(){{
+          var cards=[].slice.call(grid.querySelectorAll('.bp-feature[data-price]'));
+          var mode=sortSel.value, store=storeSel?storeSel.value:'';
+          cards.sort(function(a,b){{
+            if(mode==='asc')return parseFloat(a.dataset.price)-parseFloat(b.dataset.price);
+            if(mode==='desc')return parseFloat(b.dataset.price)-parseFloat(a.dataset.price);
+            return a.dataset.order-b.dataset.order;
+          }});
+          var shown=0;
+          cards.forEach(function(c){{grid.appendChild(c);var ok=!store||c.dataset.store===store;c.style.display=ok?'':'none';if(ok)shown++;}});
+          if(empty)empty.style.display=shown>0?'none':'block';
+        }}
+        sortSel.addEventListener('change',apply); if(storeSel)storeSel.addEventListener('change',apply);
+      }});</script>'''
+
+
 def _render_price_history_svg(history: list[dict]) -> str:
     """Girissiz/JS'siz de calisan basit bir SVG fiyat gecmisi cizgisi uretir.
 
@@ -8619,8 +9676,18 @@ def _render_price_history_svg(history: list[dict]) -> str:
     last_x, last_y = coords[-1]
 
     import html as _html_esc
-    lo_s = _html_esc.escape(f"{lo:,.2f} ₺".replace(",", "."))
-    hi_s = _html_esc.escape(f"{hi:,.2f} ₺".replace(",", "."))
+    span_txt = ""
+    first_d, last_d = str(points[0][1])[:10], str(points[-1][1])[:10]
+    if len(first_d) == 10 and len(last_d) == 10 and first_d != last_d:
+        try:
+            from datetime import date as _date
+            days = (_date.fromisoformat(last_d) - _date.fromisoformat(first_d)).days
+            if days > 0:
+                span_txt = f" (son {days} gün)"
+        except ValueError:
+            pass
+    lo_s = _html_esc.escape(f"{_tr_price(lo)} ₺")
+    hi_s = _html_esc.escape(f"{_tr_price(hi)} ₺")
 
     return f'''<div class="bp-price-history" aria-label="Fiyat gecmisi grafigi">
       <svg viewBox="0 0 {width} {height}" width="100%" height="{height}" role="img"
@@ -8629,7 +9696,7 @@ def _render_price_history_svg(history: list[dict]) -> str:
                   stroke-linejoin="round" stroke-linecap="round" />
         <circle cx="{last_x}" cy="{last_y}" r="3" fill="#2e7d32" />
       </svg>
-      <p class="bp-price-history-caption">Fiyat geçmişi: en düşük {lo_s}, en yüksek {hi_s} ({n} kayıt)</p>
+      <p class="bp-price-history-caption">Fiyat geçmişi{span_txt}: en düşük {lo_s}, en yüksek {hi_s} ({n} kayıt)</p>
     </div>'''
 
 
@@ -8668,12 +9735,16 @@ def _store_page_editorial_html(store: dict, campaigns: list[dict], category_disp
         )
 
     tips_html = "".join(f"<li>{_html.escape(t)}</li>" for t in _STORE_PAGE_GENERIC_TIPS)
+    if not active_count:
+        # Boş sayfada her mağazada aynı olan şablon ipuçları/SSS basılmaz
+        # (#35 -- ince/şablon içerik sinyali). Sayfa zaten noindex.
+        return ""
 
     faq_items = [
         (f"{name} kampanyaları ne sıklıkla güncelleniyor?",
          f"{name} kampanyalarını düzenli aralıklarla takip ediyoruz; süresi dolan kampanyalar otomatik olarak kaldırılır, yenileri eklendikçe bu sayfaya yansır."),
         (f"{name} en ucuz fiyatı Almadan'da mı bulunur?",
-         f"Almadan {name} dahil 100'den fazla mağazanın fiyatlarını karşılaştırır; en ucuz fiyatı görmek için ana sayfadan ürün linkini veya adını arayabilirsin."),
+         f"Almadan {name} dahil onlarca mağazanın fiyatlarını karşılaştırır; en ucuz fiyatı görmek için ana sayfadan ürün linkini veya adını arayabilirsin."),
         (f"{name} hangi kategoride yer alıyor?",
          f"{name}, Almadan'da {_html.escape(category_display_name)} kategorisinde listelenir."),
     ]
@@ -8754,6 +9825,11 @@ def _tr_price(value: float) -> str:
     return f"{value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
+def _tr_pct(value: float) -> str:
+    """59.2 -> '59,2' (TR ondalık virgül)."""
+    return f"{value:.1f}".rstrip("0").rstrip(".").replace(".", ",")
+
+
 def _nice_price(value: float) -> int:
     """Fiyat araligi sinirlari icin okunur yuvarlama (1.234 -> 1.200, 12.345 -> 12.000)."""
     if value <= 0:
@@ -8777,7 +9853,7 @@ def _price_page_insights(term: str, products: list[dict]) -> dict:
     if not priced:
         return {}
     name = _seo_display_term(term)
-    title = name.capitalize()
+    title = tr_capitalize(name)
     prices = [p["price"] for p in priced]
     n = len(prices)
     median = prices[n // 2] if n % 2 else (prices[n // 2 - 1] + prices[n // 2]) / 2
@@ -8932,6 +10008,19 @@ _SEO_COMPOUND_HEADS = {"makinesi", "seti", "takimi"}
 _SEO_NOUN_ALIASES = {"home": "english home", "coco": "madame coco"}
 
 
+def tr_capitalize(text: str) -> str:
+    """Türkçe uyumlu ilk harf büyütme: 'içecek' → 'İçecek', 'iphone 15' → 'iPhone 15'."""
+    t = (text or "").strip()
+    if not t:
+        return t
+    low = t.lower()
+    for brand, proper in (("iphone", "iPhone"), ("ipad", "iPad"), ("imac", "iMac"), ("airpods", "AirPods"), ("macbook", "MacBook")):
+        if low.startswith(brand):
+            return proper + t[len(brand):]
+    first = "İ" if t[0] == "i" else ("I" if t[0] == "ı" else t[0].upper())
+    return first + t[1:]
+
+
 def _seo_display_term(term: str) -> str:
     """Terim listesinde ayni kelime bazen ASCII ("supurge"), bazen Turkce
     ("süpürge") geciyor. Link metni/baslik icin Turkce karakterli yazimi
@@ -8948,6 +10037,25 @@ def _seo_display_term(term: str) -> str:
             "sapka": "şapka", "sort": "şort", "buzdolabi": "buzdolabı", "kitaplik": "kitaplık",
             "cerceve": "çerçeve", "duduklu": "düdüklü", "carsaf": "çarşaf", "firin": "fırın",
             "kasik": "kaşık", "dus": "duş", "utu": "ütü", "koctas": "koçtaş", "schafer": "schafer",
+            "tisort": "tişört", "gomlek": "gömlek", "esofman": "eşofman", "ayakkabi": "ayakkabı",
+            "kadin": "kadın", "canta": "çanta", "kulaklik": "kulaklık", "supurge": "süpürge",
+            "sut": "süt", "yag": "yağ", "seker": "şeker", "cikolata": "çikolata", "pirinc": "pirinç",
+            "kiz": "kız", "cocuk": "çocuk", "bebek": "bebek", "mutfak": "mutfak", "tencere": "tencere",
+            "ogrenci": "öğrenci", "sac": "saç", "dis": "diş", "macunu": "macunu", "sampuan": "şampuan",
+            "kopek": "köpek", "mamasi": "maması", "kedi": "kedi", "televizyon": "televizyon",
+            "bilgisayar": "bilgisayar", "dizustu": "dizüstü", "akilli": "akıllı", "saat": "saat",
+            "isitici": "ısıtıcı", "isiticisi": "ısıtıcısı", "kahvesi": "kahvesi", "turk": "Türk",
+            "deterjani": "deterjanı", "yumusatici": "yumuşatıcı", "mendil": "mendil", "islak": "ıslak",
+            "tuvalet": "tuvalet", "kagidi": "kağıdı", "pecete": "peçete", "sabun": "sabun",
+            "gunes": "güneş", "gozlugu": "gözlüğü", "kol": "kol", "saati": "saati", "nevresim": "nevresim",
+            "takimi": "takımı", "yatak": "yatak", "yorgan": "yorgan", "havlu": "havlu", "bornoz": "bornoz",
+            "kupe": "küpe", "kolye": "kolye", "yuzuk": "yüzük", "bilezik": "bilezik", "cuzdani": "cüzdanı",
+            "kemer": "kemer", "atki": "atkı", "bere": "bere", "eldiven": "eldiven", "mont": "mont",
+            "ceket": "ceket", "kaban": "kaban", "yelek": "yelek", "sweatshirt": "sweatshirt",
+            "uzun": "uzun", "kisa": "kısa", "kollu": "kollu", "yakali": "yakalı", "orgu": "örgü",
+            "kirmizi": "kırmızı", "sari": "sarı", "yesil": "yeşil", "gumus": "gümüş", "altin": "altın",
+            "bordo": "bordo", "lacivert": "lacivert", "turuncu": "turuncu", "kahverengi": "kahverengi",
+            "beyaz": "beyaz", "siyah": "siyah", "pembe": "pembe", "mor": "mor", "gri": "gri", "bej": "bej",
         }
         for t in _seo_price_slug_map().values():
             for w in t.lower().split():
@@ -9047,9 +10155,9 @@ def _price_cluster_html(term: str, slug: str) -> str:
     parent, children = _price_cluster(term, slug)
     slug_map = _seo_price_slug_map()
     if children:
-        noun_title = _seo_display_term(term).capitalize()
+        noun_title = tr_capitalize(_seo_display_term(term))
         links = " · ".join(
-            f'<a href="/fiyat/{_html.escape(c)}">{_html.escape(_seo_display_term(slug_map[c]).capitalize())}</a>'
+            f'<a href="/fiyat/{_html.escape(c)}">{_html.escape(tr_capitalize(_seo_display_term(slug_map[c])))}</a>'
             for c in children[:80]
         )
         return (
@@ -9058,7 +10166,7 @@ def _price_cluster_html(term: str, slug: str) -> str:
             f'<p style="line-height:2;">{links}</p>'
         )
     if parent:
-        parent_title = _seo_display_term(slug_map[parent]).capitalize()
+        parent_title = tr_capitalize(_seo_display_term(slug_map[parent]))
         return (
             f'<p style="margin-top:24px;"><a class="bp-cta" href="/fiyat/{_html.escape(parent)}">'
             f'<i data-lucide="layers"></i> Tüm {_html.escape(parent_title)} Fiyatları</a></p>'
@@ -9086,18 +10194,25 @@ def _related_price_terms_html(term: str, slug: str) -> str:
 
     slug_map = _seo_price_slug_map()
     indexable = _indexable_price_slugs()
+    # Kalitesi bilinmeyen (sitemap'te olmayan) kombinasyonlara asla link
+    # verme: "Gümüş jeans", "Mor kaşık" gibi üretilmiş ama gerçek ürünü
+    # olmayan aramalar çıkıyordu (#39).
+    if not indexable:
+        return ""
     boost = _seo_boost_rank()
     noun = _seo_noun_key(term)
     modifiers = set(term.lower().translate(_SEO_TR_TO_ASCII).split()) - set(noun.split())
     scored: list[tuple[int, int, str, str, str]] = []
     for other_slug, other_term in slug_map.items():
-        if other_slug == slug or (indexable and other_slug not in indexable):
+        if other_slug == slug or other_slug not in indexable:
             continue
         other_noun = _seo_noun_key(other_term)
         other_mods = set(other_term.lower().translate(_SEO_TR_TO_ASCII).split()) - set(other_noun.split())
-        score = (3 if other_noun == noun else 0) + len(modifiers & other_mods)
-        if not score:
+        # Yalnızca aynı ürün türü (ör. kaşık ↔ tatlı kaşığı): sadece renk/
+        # cinsiyet paylaşan farklı ürünler (mor elbise → mor kaşık) bağlanmaz.
+        if other_noun != noun:
             continue
+        score = 3 + len(modifiers & other_mods)
         shuffle = _hashlib.md5(f"{slug}:{other_slug}".encode()).hexdigest()
         scored.append((score, boost.get(other_slug, len(boost)), shuffle, other_slug, other_term))
     if not scored:
@@ -9107,7 +10222,7 @@ def _related_price_terms_html(term: str, slug: str) -> str:
     top = [(None, s, t) for _, _, _, s, t in scored[:8]]
     items = "".join(
         f'<a class="bp-feature" href="/fiyat/{_html.escape(s)}">'
-        f'<h3>{_html.escape(_seo_display_term(t).capitalize())}</h3><p>Fiyatları Karşılaştır</p></a>'
+        f'<h3>{_html.escape(tr_capitalize(_seo_display_term(t)))}</h3><p>Fiyatları Karşılaştır</p></a>'
         for _, s, t in top
     )
     return f"""
@@ -9119,7 +10234,9 @@ def _related_price_terms_html(term: str, slug: str) -> str:
 _PRICE_PAGE_HTML_CACHE: dict[str, tuple[float, str]] = {}
 _PRICE_PAGE_HTML_TTL = 3600  # fiyatlar saatlik degisse de sayfa icin yeterince taze
 _PRICE_PAGE_HTML_CACHE_MAX = 2000  # ~50KB/sayfa -> en fazla ~100MB
-_PRICE_PAGE_CACHE_HEADERS = {"Cache-Control": "public, max-age=600"}
+# stale-while-revalidate: CDN/tarayıcı 10 dk sonra eski sayfayı hemen
+# gösterip arka planda tazeleyebilir (sunucu tarafı SWR'nin HTTP karşılığı, #73).
+_PRICE_PAGE_CACHE_HEADERS = {"Cache-Control": "public, max-age=600, stale-while-revalidate=3600"}
 # price_landing_page duz "def" (threadpool'da calisir): "async def" iken
 # icindeki senkron canli tarama (3-10s) event loop'u, yani TUM sunucuyu
 # kilitliyordu -- o sirada Googlebot'un robots.txt/sitemap istegi dahil
@@ -9255,10 +10372,7 @@ def price_landing_page(slug: str):
     slug_map = _seo_price_slug_map()
     term = slug_map.get(slug.lower())
     if not term:
-        return HTMLResponse(
-            "<h1>Sayfa bulunamadı</h1><p><a href=\"/\">Ana sayfaya dön</a></p>",
-            status_code=404,
-        )
+        return HTMLResponse(_NOT_FOUND_HTML, status_code=404)
 
     # Her istek uzak scraper'a canli tarama atiyordu (TTFB 3-10s, Googlebot
     # tarama butcesi + Core Web Vitals icin kotu). Render uzun omurlu surec
@@ -9312,12 +10426,9 @@ def price_landing_page(slug: str):
     # Kendi kendini temizleyen bir sistem: sadece gercekten envanteri olan
     # kombinasyonlar canli kalir.
     if len(products) < 2:
-        return HTMLResponse(
-            "<h1>Sayfa bulunamadı</h1><p><a href=\"/\">Ana sayfaya dön</a></p>",
-            status_code=404,
-        )
+        return HTMLResponse(_NOT_FOUND_HTML, status_code=404)
 
-    title_term = _html.escape(_seo_display_term(term).capitalize())
+    title_term = _html.escape(tr_capitalize(_seo_display_term(term)))
 
     # Fiyat gecmisi (varsa) icin yerel db'den once tek seferde bak --
     # her urun icin ayri sorgu yerine source::title -> history sozlugu.
@@ -9329,6 +10440,18 @@ def price_landing_page(slug: str):
         }
     except Exception:
         _hist_map = {}
+    # Kalıcı geçmiş Supabase price_history'de (yerel JSON Render'da her
+    # deploy'da sıfırlanıyor): 15 ürün için tek istekte gün bazında 90 gün.
+    try:
+        from app.price_history import get_daily_histories, make_product_key as _pk
+        _daily = get_daily_histories(products[:15], days=90)
+        for p in products[:15]:
+            pts = _daily.get(_pk(p.get("title", ""), p.get("source", "")))
+            if pts and len(pts) >= 2:
+                _hist_map[f"{p.get('source')}::{p.get('title')}"] = pts
+    except Exception:
+        import logging as _hlog
+        _hlog.getLogger(__name__).warning("fiyat gecmisi alinamadi", exc_info=True)
 
     rows = []
     for p in products[:15]:
@@ -9339,10 +10462,10 @@ def price_landing_page(slug: str):
         hist_key = f"{p.get('source')}::{p.get('title')}"
         history_svg = _render_price_history_svg(_hist_map.get(hist_key, []))
         rows.append(
-            f'<div class="bp-feature"><h3>{p_title}</h3>'
+            f'<div class="bp-feature" data-price="{float(price):.2f}" data-store="{source}" data-order="{len(rows)}"><h3>{p_title}</h3>'
             f'<p>{_tr_price(price)} ₺ — {source}</p>'
             f'{history_svg}'
-            f'<a href="{url}" rel="nofollow noopener" target="_blank">Ürüne Git</a></div>'
+            f'<a href="{url}" rel="nofollow noopener noreferrer" target="_blank">Ürüne Git</a></div>'
         )
     products_html = "".join(rows)
     editorial_html = _price_page_editorial_html(term, products)
@@ -9350,7 +10473,7 @@ def price_landing_page(slug: str):
     cluster_html = _price_cluster_html(term, slug)
     cluster_parent, _cluster_children = _price_cluster(term, slug)
     cluster_parent_title = (
-        _html.escape(_seo_display_term(_seo_price_slug_map()[cluster_parent]).capitalize())
+        _html.escape(tr_capitalize(_seo_display_term(_seo_price_slug_map()[cluster_parent])))
         if cluster_parent else ""
     )
     cheapest = min((p.get("price") or 0 for p in products if p.get("price")), default=0)
@@ -9393,12 +10516,35 @@ def price_landing_page(slug: str):
     intro_escaped = _html.escape(intro)
     # Fiyatlarin ne zaman guncellendigini durustce goster (cache 48 saate
     # kadar taze sayilabiliyor). Sure dolmussa arka planda tazeleniyor.
-    freshness_html = (
-        f'<p class="bp-hero-copy" style="font-size:13px;opacity:.75;margin-top:-6px;">'
-        f'Fiyatlar {_html.escape(updated_age)} önce güncellendi'
-        f'{", yenileniyor" if stale_age else ""}.</p>'
-        if updated_age else ""
-    )
+    def _age_is_old(age: str | None) -> bool:
+        if not age:
+            return False
+        if "gün" in age:
+            return True
+        try:
+            return int(age.split()[0]) >= 24
+        except (ValueError, IndexError):
+            return False
+
+    if updated_age and _age_is_old(updated_age):
+        # 24 saatten eski veri belirgin uyarıyla gösterilir (#20, #90).
+        freshness_html = (
+            f'<p class="bp-hero-copy bp-stale-warning" role="status" style="font-size:13px;margin-top:-6px;'
+            f'background:rgba(255,196,0,.14);border:1px solid rgba(255,196,0,.45);border-radius:10px;padding:8px 12px;">'
+            f'⚠️ Bu fiyatlar {_html.escape(updated_age)} önce kontrol edildi{", şu an yenileniyor" if stale_age else ""}. '
+            f'Mağazadaki güncel fiyat farklı olabilir.</p>'
+        )
+    elif updated_age:
+        freshness_html = (
+            f'<p class="bp-hero-copy" style="font-size:13px;opacity:.75;margin-top:-6px;">'
+            f'Fiyatlar {_html.escape(updated_age)} önce güncellendi'
+            f'{", yenileniyor" if stale_age else ""}. Fiyat ve stok mağazada anlık değişebilir.</p>'
+        )
+    else:
+        freshness_html = (
+            '<p class="bp-hero-copy" style="font-size:13px;opacity:.75;margin-top:-6px;">'
+            'Fiyatlar az önce mağazalardan kontrol edildi. Fiyat ve stok mağazada anlık değişebilir.</p>'
+        )
 
     # Baslikta somut sayi + fiyat CTR'yi artiriyor. Ama "1 Magaza" bir
     # karsilastirma sitesi icin ters sinyal (GSC: sony-hoparlor, vestel-
@@ -9439,7 +10585,11 @@ def price_landing_page(slug: str):
                 "price": round(float(price), 2),
                 "priceCurrency": "TRY",
                 "priceValidUntil": _price_valid_until,
-                "availability": "https://schema.org/InStock",
+                "availability": (
+                    "https://schema.org/OutOfStock"
+                    if (p.get("extra_info") or {}).get("out_of_stock")
+                    else "https://schema.org/InStock"
+                ),
                 "url": url,
             },
         }
@@ -9463,7 +10613,10 @@ def price_landing_page(slug: str):
             "itemListElement": item_list_elements,
         },
     ]
-    priced = [p for p in products[:15] if p.get("price")]
+    # JSON-LD'ye giden aralık da aykırı değerlerden arındırılır (#43); ürün
+    # listesi postprocess'ten geçse de eski/elle eklenen kayıtlara karşı.
+    from app.comparator import reject_price_outliers as _reject_outliers
+    priced = _reject_outliers([p for p in products[:15] if p.get("price")])
     if len(priced) >= 2:
         agg_low = round(float(min(p["price"] for p in priced)), 2)
         agg_high = round(float(max(p["price"] for p in priced)), 2)
@@ -9514,6 +10667,15 @@ def price_landing_page(slug: str):
             },
         ],
     }, ensure_ascii=False)
+    # Dinamik OG görseli (#45): sayfadaki en ucuz ürünün görseli (https),
+    # yoksa marka ikonu. Paylaşımlarda her terim kendi ürününü gösterir.
+    _og_img = next(
+        (p.get("image_url") for p in sorted(products, key=lambda x: x.get("price") or 1e12)
+         if str(p.get("image_url") or "").startswith("https://")),
+        "",
+    )
+    og_image_is_product = bool(_og_img)
+    og_image_escaped = _html.escape(_og_img or "https://www.almadan.app/static/icon-512.png")
     page = f"""<!doctype html>
 <html lang="tr">
   <head>
@@ -9539,9 +10701,11 @@ def price_landing_page(slug: str):
     <meta property="og:title" content="{seo_title_escaped}">
     <meta property="og:description" content="{intro_escaped}">
     <meta property="og:url" content="https://www.almadan.app/fiyat/{slug}">
-    <meta property="og:image" content="https://www.almadan.app/static/icon-512.png">
+    <meta property="og:image" content="{og_image_escaped}">
+    <meta property="og:image:alt" content="{seo_title_escaped}">
     <meta property="og:locale" content="tr_TR">
-    <meta name="twitter:card" content="summary">
+    <meta name="twitter:card" content="{"summary_large_image" if og_image_is_product else "summary"}">
+    <meta name="twitter:image" content="{og_image_escaped}">
     <meta name="twitter:title" content="{seo_title_escaped}">
     <meta name="twitter:description" content="{intro_escaped}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -9551,26 +10715,19 @@ def price_landing_page(slug: str):
     <script type="application/ld+json">
     {combined_schema}
     </script>
-    <link rel="stylesheet" href="/static/brand-pages.css?v=2">
+    <link rel="stylesheet" href="/static/brand-pages.css?v=4">
   </head>
   <body>
-    <header class="bp-header">
-      <a href="/" class="bp-logo"><span class="bp-logo-mark">A</span>almadan</a>
-      <nav class="bp-nav">
-        <a href="/hakkinda">Hakkında</a>
-        <a href="/gizlilik">Gizlilik</a>
-        <a href="/iletisim">İletişim</a>
-      </nav>
-    </header>
+    {_SITE_HEADER_HTML}
 
-    <div class="bp-breadcrumbs" style="padding: 16px 5vw 0; max-width: 820px; margin: 0 auto; font-size: 13.5px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+    <nav aria-label="Sayfa konumu" class="bp-breadcrumbs" style="padding: 16px 5vw 0; max-width: 820px; margin: 0 auto; font-size: 13.5px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
       <a href="/" style="text-decoration: none; color: var(--green); font-weight: 600;">Ana Sayfa</a>
-      <span style="color: var(--border);">/</span>
+       <span aria-hidden="true" style="color: var(--border);">/</span> 
       <a href="/fiyat-rehberi" style="text-decoration: none; color: var(--green); font-weight: 600;">Fiyat Rehberi</a>
-      <span style="color: var(--border);">/</span>
-      {f'<a href="/fiyat/{cluster_parent}" style="text-decoration: none; color: var(--green); font-weight: 600;">{cluster_parent_title} Fiyatları</a><span style="color: var(--border);">/</span>' if cluster_parent else ''}
+       <span aria-hidden="true" style="color: var(--border);">/</span> 
+      {f'<a href="/fiyat/{cluster_parent}" style="text-decoration: none; color: var(--green); font-weight: 600;">{cluster_parent_title} Fiyatları</a> <span aria-hidden="true" style="color: var(--border);">/</span> ' if cluster_parent else ''}
       <span style="color: var(--ink-2); font-weight: 500;">{title_term} Fiyatları</span>
-    </div>
+    </nav>
 
     <section class="bp-hero">
       <div class="bp-hero-inner">
@@ -9578,26 +10735,77 @@ def price_landing_page(slug: str):
         <h1>{title_term} Fiyatları</h1>
         <p class="bp-hero-copy">{intro_escaped}</p>
         {freshness_html}
-        <a class="bp-cta" href="/"><i data-lucide="scan-search"></i> Tüm Sonuçları Gör</a>
+        <a class="bp-cta" href="/ara?q={_html.escape(quote_plus(_seo_display_term(term)))}"><i data-lucide="scan-search"></i> Tüm Sonuçları Gör</a>
       </div>
     </section>
 
     <main class="bp-main">
       <h2><i data-lucide="tag"></i> Güncel Fiyatlar</h2>
-      <div class="bp-feature-grid">
+      <form id="fiyatLiveSearchForm" style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px;" aria-label="Sayfa içi canlı fiyat araması">
+        <input id="fiyatLiveQuery" type="search" value="{title_term}" aria-label="Ürün veya model ara" placeholder="Model, gramaj veya marka ekle…" style="flex:1;min-width:210px;min-height:40px;padding:0 12px;border:1px solid var(--border,#dfe3dc);border-radius:8px;font-size:13.5px;background:var(--surface,#fff);color:var(--ink,#121412);">
+        <button type="submit" id="fiyatLiveSubmit" class="bp-cta" style="margin:0;border:none;cursor:pointer;padding:8px 16px;font-size:13px;">Canlı Ara / Yenile</button>
+      </form>
+      <p id="fiyatLiveStatus" role="status" aria-live="polite" style="font-size:12.5px;color:var(--ink-2);margin:0 0 10px;"></p>
+      {_price_page_toolbar_html(products[:15])}
+      <div class="bp-feature-grid" id="priceGrid">
         {products_html}
       </div>
+      <p id="priceGridEmpty" style="display:none; color: var(--ink-2);">Bu mağazada sonuç yok.</p>
       {editorial_html}
       {cluster_html}
       {related_terms_html}
       <a class="bp-cta bp-cta-block" href="/"><i data-lucide="arrow-right"></i> Başka Ürün Ara</a>
     </main>
 
-    <footer class="bp-footer">
-      <a href="/hakkinda">Hakkında</a> · <a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-kosullari">Kullanım Koşulları</a> · <a href="/iletisim">İletişim</a>
-      <p>© {datetime.now().year} Almadan</p>
-    </footer>
-    <script>window.addEventListener('load', () => {{ if (window.lucide) lucide.createIcons(); }});</script>
+    {_site_footer_html()}
+    <script>
+      window.addEventListener('load', () => {{
+        if (window.lucide) lucide.createIcons();
+        const form = document.getElementById('fiyatLiveSearchForm');
+        const input = document.getElementById('fiyatLiveQuery');
+        const statusEl = document.getElementById('fiyatLiveStatus');
+        const grid = document.getElementById('priceGrid');
+        const btn = document.getElementById('fiyatLiveSubmit');
+        if (!form || !input || !grid) return;
+        const esc = (s) => String(s || '').replace(/[&<>"']/g, (m) => ({{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}}[m]));
+        const fmt = (n) => new Intl.NumberFormat('tr-TR', {{ minimumFractionDigits: 2, maximumFractionDigits: 2 }}).format(Number(n) || 0);
+        form.addEventListener('submit', async (ev) => {{
+          ev.preventDefault();
+          const q = input.value.trim();
+          if (q.length < 2) return;
+          if (btn) btn.disabled = true;
+          if (statusEl) statusEl.textContent = '"' + q + '" için mağazalar taranıyor…';
+          try {{
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 30000);
+            const r = await fetch('/api/search?query=' + encodeURIComponent(q) + '&category=general', {{ signal: ctrl.signal }});
+            clearTimeout(timer);
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            const data = await r.json();
+            const items = (data.products || []).filter((p) => (p.price || 0) > 0).slice(0, 15);
+            if (!items.length) {{
+              if (statusEl) statusEl.textContent = '"' + q + '" için yeni sonuç bulunamadı; mevcut liste korunuyor.';
+              return;
+            }}
+            grid.innerHTML = items.map((p, idx) => {{
+              const st = esc(p.source || 'Mağaza');
+              const url = esc(p.url || '#');
+              const unit = p.extra_info && p.extra_info.unit_price && p.extra_info.unit
+                ? ' · ' + fmt(p.extra_info.unit_price) + ' ₺/' + esc(p.extra_info.unit) : '';
+              return '<div class="bp-feature" data-price="' + Number(p.price).toFixed(2) + '" data-store="' + st + '" data-order="' + idx + '">'
+                + '<h3>' + esc(p.title || 'Ürün') + '</h3>'
+                + '<p>' + fmt(p.price) + ' ₺ — ' + st + unit + '</p>'
+                + '<a href="' + url + '" rel="nofollow noopener noreferrer sponsored" target="_blank">Ürüne Git</a></div>';
+            }}).join('');
+            if (statusEl) statusEl.textContent = '"' + q + '" için ' + items.length + ' güncel sonuç listelendi.';
+          }} catch (e) {{
+            if (statusEl) statusEl.textContent = 'Canlı arama şu anda yanıt vermedi. Tekrar deneyebilirsin.';
+          }} finally {{
+            if (btn) btn.disabled = false;
+          }}
+        }});
+      }});
+    </script>
   </body>
 </html>"""
     # Eski (stale) veriden cizilen sayfa HTML cache'e girmez: arka plan
@@ -9753,7 +10961,7 @@ def _price_directory_html() -> str:
         return ""
 
     def _link(s: str) -> str:
-        return f'<a href="/fiyat/{_html.escape(s)}">{_html.escape(_seo_display_term(slug_map[s]).capitalize())}</a>'
+        return f'<a href="/fiyat/{_html.escape(s)}">{_html.escape(tr_capitalize(_seo_display_term(slug_map[s])))}</a>'
 
     boost = _seo_boost_rank()
     popular = sorted((s for s in slugs if s in boost), key=boost.get)[:30]
@@ -9761,7 +10969,7 @@ def _price_directory_html() -> str:
         '<h2 style="margin-top:32px;"><i data-lucide="trending-up"></i> Popüler Karşılaştırmalar</h2>'
         '<div class="bp-feature-grid">'
         + "".join(
-            f'<a class="bp-feature" href="/fiyat/{_html.escape(s)}"><h3>{_html.escape(_seo_display_term(slug_map[s]).capitalize())}</h3>'
+            f'<a class="bp-feature" href="/fiyat/{_html.escape(s)}"><h3>{_html.escape(tr_capitalize(_seo_display_term(slug_map[s])))}</h3>'
             f'<p>Fiyatları Karşılaştır</p></a>'
             for s in popular[:12]
         )
@@ -9775,7 +10983,7 @@ def _price_directory_html() -> str:
     multi = sorted(((n, ss) for n, ss in groups.items() if len(ss) >= 2), key=lambda x: (-len(x[1]), x[0]))
     singles = sorted(s for ss in groups.values() if len(ss) == 1 for s in ss)
     sections = "".join(
-        f'<h3 style="margin:20px 0 6px;">{_html.escape(_seo_display_term(noun).capitalize())} fiyatları ({len(ss)})</h3>'
+        f'<h3 style="margin:20px 0 6px;">{_html.escape(tr_capitalize(_seo_display_term(noun)))} fiyatları ({len(ss)})</h3>'
         f'<p style="line-height:2;margin:0;">{" · ".join(_link(s) for s in sorted(ss))}</p>'
         for noun, ss in multi
     )
@@ -9816,6 +11024,26 @@ def _seo_query_chips(terms: list[str]) -> str:
     return "".join(chips)
 
 
+@app.get("/rehber", response_class=HTMLResponse)
+def shopping_guides_index():
+    """Özgün Türkçe alışveriş rehberleri dizini (#46)."""
+    from app.guides import render_guides_index_html
+    return HTMLResponse(render_guides_index_html(_SITE_HEADER_HTML, _site_footer_html()))
+
+
+@app.get("/rehber/{slug}", response_class=HTMLResponse)
+def shopping_guide_detail(slug: str):
+    """Özgün Türkçe alışveriş rehberi detay sayfası (#46)."""
+    from app.guides import GUIDES_BY_SLUG, render_guide_detail_html
+    guide = GUIDES_BY_SLUG.get((slug or "").strip().lower())
+    if not guide:
+        return HTMLResponse(
+            _branded_404_page("Rehber bulunamadı", "Aradığın alışveriş rehberi bulunamadı."),
+            status_code=404,
+        )
+    return HTMLResponse(render_guide_detail_html(guide, _SITE_HEADER_HTML, _site_footer_html()))
+
+
 @app.get("/fiyat-rehberi", response_class=HTMLResponse)
 async def price_guide_index():
     cards = _seo_topic_cards()
@@ -9849,17 +11077,10 @@ async def price_guide_index():
     <meta name="twitter:card" content="summary">
     <meta name="twitter:title" content="Fiyat Karşılaştırma Rehberi: {len(_GSC_TOPIC_PAGES)} Kategori — Almadan">
     <meta name="twitter:description" content="Popüler ürün ve kategori aramalarında en ucuz fiyatı bulmak için {len(_GSC_TOPIC_PAGES)} rehber.">
-    <link rel="stylesheet" href="/static/brand-pages.css?v=2">
+    <link rel="stylesheet" href="/static/brand-pages.css?v=4">
   </head>
   <body>
-    <header class="bp-header">
-      <a href="/" class="bp-logo"><span class="bp-logo-mark">A</span>almadan</a>
-      <nav class="bp-nav">
-        <a href="/fiyat-rehberi" class="active">Fiyat Rehberi</a>
-        <a href="/hakkinda">Hakkında</a>
-        <a href="/iletisim">İletişim</a>
-      </nav>
-    </header>
+    {_SITE_HEADER_HTML}
     <section class="bp-hero">
       <div class="bp-hero-inner">
         <p class="bp-eyebrow">FİYAT REHBERİ</p>
@@ -9873,10 +11094,7 @@ async def price_guide_index():
       <div class="bp-feature-grid">{cards}</div>
       {_price_directory_html()}
     </main>
-    <footer class="bp-footer">
-      <a href="/fiyat-rehberi">Fiyat Rehberi</a> · <a href="/hakkinda">Hakkında</a> · <a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-kosullari">Kullanım Koşulları</a> · <a href="/iletisim">İletişim</a>
-      <p>© {datetime.now().year} Almadan</p>
-    </footer>
+    {_site_footer_html()}
   </body>
 </html>"""
     return HTMLResponse(page)
@@ -9943,17 +11161,10 @@ async def price_guide_topic(topic: str):
       "isPartOf": {{ "@type": "WebSite", "name": "Almadan", "url": "https://www.almadan.app" }}
     }}
     </script>
-    <link rel="stylesheet" href="/static/brand-pages.css?v=2">
+    <link rel="stylesheet" href="/static/brand-pages.css?v=4">
   </head>
   <body>
-    <header class="bp-header">
-      <a href="/" class="bp-logo"><span class="bp-logo-mark">A</span>almadan</a>
-      <nav class="bp-nav">
-        <a href="/fiyat-rehberi" class="active">Fiyat Rehberi</a>
-        <a href="/hakkinda">Hakkında</a>
-        <a href="/iletisim">İletişim</a>
-      </nav>
-    </header>
+    {_SITE_HEADER_HTML}
     <section class="bp-hero">
       <div class="bp-hero-inner">
         <p class="bp-eyebrow">{eyebrow}</p>
@@ -9970,10 +11181,7 @@ async def price_guide_topic(topic: str):
       {tips}
       <a class="bp-cta bp-cta-block" href="/fiyat-rehberi"><i data-lucide="arrow-left"></i> Tüm Rehberler</a>
     </main>
-    <footer class="bp-footer">
-      <a href="/fiyat-rehberi">Fiyat Rehberi</a> · <a href="/hakkinda">Hakkında</a> · <a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-kosullari">Kullanım Koşulları</a> · <a href="/iletisim">İletişim</a>
-      <p>© {datetime.now().year} Almadan</p>
-    </footer>
+    {_site_footer_html()}
   </body>
 </html>"""
     return HTMLResponse(page)
@@ -10114,73 +11322,24 @@ def editorial_picks(limit: int = 8):
         except Exception:
             rows = []
     if not rows:
-        curated_picks = [
-            {
-                "title": "iPhone 15 128 GB",
-                "source": "amazon",
-                "url": "/ara?q=iPhone+15+128+GB",
-                "search_query": "iPhone 15 128 GB",
-                "price": 51499.0,
-                "note": "4 pazaryerinde anlık fiyat ve resmi distribütör kıyaslaması",
-            },
-            {
-                "title": "Philips Airfryer XXL",
-                "source": "hepsiburada",
-                "url": "/ara?q=Philips+Airfryer+XXL",
-                "search_query": "Philips Airfryer XXL",
-                "price": 4699.0,
-                "note": "Sahte indirim denetimiyle en düşük gerçek satıcı fiyatı",
-            },
-            {
-                "title": "Yudum Ayçiçek Yağı 5 L",
-                "source": "migros",
-                "url": "/ara?q=Yudum+Ay%C3%A7i%C3%A7ek+Ya%C4%9F%C4%B1+5+L",
-                "search_query": "Yudum Ayçiçek Yağı 5 L",
-                "price": 249.90,
-                "note": "Litre başına birim fiyat analiziyle market karşılaştırması",
-            },
-            {
-                "title": "Bej Su İtici Klasik Trençkot",
-                "source": "boyner",
-                "url": "/ara?q=Bej+Tren%C3%A7kot",
-                "search_query": "Bej Trençkot",
-                "price": 1799.0,
-                "note": "Mevsim geçişi kapsül gardırop kilit parçası · 6 mağaza kıyaslandı",
-            },
-            {
-                "title": "Stanley Quencher Termos 1.18 L",
-                "source": "trendyol",
-                "url": "/ara?q=Stanley+Termos+1.18+L",
-                "search_query": "Stanley Termos 1.18 L",
-                "price": 1849.0,
-                "note": "Orijinal satıcı kontrolü ve son 30 günün fiyat eğrisi",
-            },
-            {
-                "title": "La Roche-Posay Anthelios SPF50+",
-                "source": "gratis",
-                "url": "/ara?q=La+Roche+Posay+G%C3%BCne%C5%9F+Kremi",
-                "search_query": "La Roche Posay Güneş Kremi",
-                "price": 549.0,
-                "note": "ml başına birim fiyat avantajı ve kozmetik zinciri kıyası",
-            },
-            {
-                "title": "Beyaz Deri Günlük Sneaker",
-                "source": "trendyol",
-                "url": "/ara?q=Beyaz+Deri+Sneaker",
-                "search_query": "Beyaz Deri Sneaker",
-                "price": 1249.0,
-                "note": "Her kombine uyumlu temel parça · En ucuz mağaza radarı",
-            },
-            {
-                "title": "Çaykur Rize Turist Çayı 1 Kg",
-                "source": "carrefoursa",
-                "url": "/ara?q=%C3%87aykur+Rize+Turist+%C3%87ay%C4%B1+1+Kg",
-                "search_query": "Çaykur Rize Turist Çayı 1 Kg",
-                "price": 169.90,
-                "note": "Kg birim fiyatı ile zincir marketlerde en hesaplı seçenek",
-            },
-        ]
-        rows = curated_picks[:limit]
+        # Editoryal tablo boşsa: son 48 saatte en az 2 mağazada gerçekten
+        # karşılaştırılmış aramalar (product_cache). Eskiden burada SABİT
+        # fiyatlı uydurma liste vardı ("iPhone 15 — 51.499 ₺"); o da yoksa
+        # boş liste döner ve ön yüz "Almadan Seçti" bloğunu gizler.
+        from app.cache import recent_verified_offers
+        for item in recent_verified_offers(limit=limit):
+            if not is_publishable_search_term(item["query"]):
+                continue
+            cheapest = item["cheapest"]
+            rows.append({
+                "title": tr_capitalize(item["query"]),
+                "search_query": item["query"],
+                "source": cheapest.get("source"),
+                "url": f"/ara?q={quote_plus(item['query'])}",
+                "price": float(cheapest["price"]),
+                "note": f"{item['store_count']} mağazada karşılaştırıldı",
+                "created_at": item["refreshed_at"],
+            })
     return {"picks": rows}
 
 
@@ -10255,9 +11414,12 @@ def _notify_store_followers(
     except Exception:
         return 0
 
+    local_unsub = load_db().get("unsubscribed_contacts", {})
     for follower in followers:
         uid = follower.get("user_id")
-        email = follower.get("email") or ""
+        email = (follower.get("email") or "").strip()
+        if email and email.lower() in local_unsub:
+            email = ""
 
         if uid:
             try:
@@ -10290,16 +11452,19 @@ def _notify_store_followers(
                         f'background:#287a50;color:#fff;border-radius:8px;text-decoration:none;font-weight:700;">'
                         f'İncele →</a>' if catalog_url else ""
                     )
+                    unsub_url = f"{APP_URL}/abonelikten-cik?token={make_unsubscribe_token(email)}"
                     html = f"""<div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px;">
   <h2 style="color:#287a50;margin:0 0 8px;">🏪 {store_name} — {title}</h2>
   <p style="color:#444;margin:0 0 4px;">{body}</p>
   {catalog_btn}
   <hr style="margin:24px 0;border:none;border-top:1px solid #eee;">
-  <p style="font-size:11px;color:#888;">Bu bildirim, <a href="https://www.almadan.app">Almadan</a>'dan {store_name} mağazasını takip ettiğin için gönderildi.</p>
+  <p style="font-size:11px;color:#888;">Bu bildirim, <a href="https://www.almadan.app">Almadan</a>'dan {store_name} mağazasını takip ettiğin için gönderildi. <a href="{unsub_url}">Tek tıkla abonelikten çık</a>.</p>
 </div>"""
                     msg = MIMEMultipart("alternative")
                     msg["Subject"] = f"[Almadan] {store_name} — {title}"
                     msg["From"] = f"Almadan <{from_addr}>"
+                    msg["List-Unsubscribe"] = f"<{unsub_url}>"
+                    msg["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
                     msg["To"] = email
                     msg.attach(MIMEText(body, "plain", "utf-8"))
                     msg.attach(MIMEText(html, "html", "utf-8"))

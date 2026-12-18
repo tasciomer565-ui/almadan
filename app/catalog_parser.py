@@ -189,6 +189,11 @@ class CatalogParser:
             time.sleep(3)
             status = orchestrator.get_status(job_id)
             if status.status == "done":
+                # REPLICATE_API_TOKEN yokken orchestrator "MOCK OCR ÇIKTISI /
+                # Fiyat: 24,90 TL" döner -- bunu katalog ürünü gibi işlemek
+                # uydurma fiyat üretirdi.
+                if (status.output_data or {}).get("mock"):
+                    return []
                 ocr_text = (status.output_data or {}).get("text", "")
                 lines = [l.strip() for l in ocr_text.split("\n") if l.strip()]
                 return self._parse_line_groups(lines)

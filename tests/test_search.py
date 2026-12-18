@@ -10,9 +10,13 @@ class TestSearchByName(unittest.TestCase):
         print(f"Running test search for query: '{query}'...")
         results = search_products_by_name(query)
         
-        # Verify result is a list and has at most 5 results
+        # Model/ölçü içeren sorguda postprocess sınırı 16 sonuç (comparator
+        # "limit = 16 if has_model"); eski 5 sınırı kaldırılmış bir tasarımdan
+        # kalmaydı ve "Whey3" yazımlı aynı ürün de bulununca kırılıyordu.
         self.assertIsInstance(results, list)
-        self.assertTrue(len(results) <= 5)
+        self.assertTrue(0 < len(results) <= 16)
+        for item in results:
+            self.assertIn("2300", item["title"])
         
         # Verify schema of each result item
         for item in results:

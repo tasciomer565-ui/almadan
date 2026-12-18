@@ -24,12 +24,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from app.main import ALL_STORES_MAP, CATEGORY_URL_SLUGS, get_seo_price_terms, _seo_price_slug_map  # noqa: E402
+from app.categories import CATEGORY_URL_SLUGS  # noqa: E402
+from app.main import ALL_STORES_MAP, get_seo_price_terms, _seo_price_slug_map  # noqa: E402
 from app.comparator import normalize_turkish_search_query  # noqa: E402
 from app.cache import make_cache_key, cache_get_stale  # noqa: E402
 
 STATIC_PAGES = [
     ("index.html", "daily", "1.0"),
+    ("rehber", "weekly", "0.7"),
     ("hakkinda", "monthly", "0.6"),
     ("gizlilik", "monthly", "0.3"),
     ("kullanim-kosullari", "monthly", "0.3"),
@@ -89,6 +91,28 @@ def _term_has_live_inventory(term: str) -> bool:
         return False
 
 
+def _stores_with_active_campaigns() -> set[str] | None:
+    """Supabase store_campaigns'ta süresi dolmamış kampanyası olan mağaza
+    slug'ları. Supabase yapılandırılmamışsa/erişilemezse None."""
+    try:
+        import requests
+        from app.main import supabase_base_url, supabase_enabled, supabase_headers
+        if not supabase_enabled():
+            return None
+        today = date.today().isoformat()
+        r = requests.get(
+            f"{supabase_base_url()}/rest/v1/store_campaigns",
+            headers=supabase_headers(),
+            params={"select": "store_slug", "or": f"(valid_until.is.null,valid_until.gte.{today})", "limit": "5000"},
+            timeout=15,
+        )
+        if not r.ok:
+            return None
+        return {row.get("store_slug") for row in r.json() if row.get("store_slug")}
+    except Exception:  # noqa: BLE001 -- sitemap üretimi durmasın, eski davranış
+        return None
+
+
 def build_sitemap() -> str:
     lines = ['<?xml version="1.0" encoding="UTF-8"?>',
              '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
@@ -103,6 +127,10 @@ def build_sitemap() -> str:
     for path, freq, prio in STATIC_PAGES:
         add(path, freq, prio)
 
+    from app.guides import SHOPPING_GUIDES
+    for guide in SHOPPING_GUIDES:
+        add(f"rehber/{guide.slug}", "monthly", "0.7")
+
     for category in ALL_STORES_MAP:
         add(f"kategori/{CATEGORY_URL_SLUGS.get(category, category)}", "weekly", "0.6")
 
@@ -112,13 +140,23 @@ def build_sitemap() -> str:
     for brand_slug in BRANDS:
         add(f"marka/{brand_slug}", "weekly", "0.5")
 
+    # Aktif kampanyası olmayan mağaza sayfaları noindex (bkz. store_page);
+    # sitemap'e de yalnızca dolu olanlar girer (#44). Supabase'e ulaşılamazsa
+    # (yerel çalıştırma) None döner ve eski davranış korunur.
+    active = _stores_with_active_campaigns()
     seen_slugs: set[str] = set()
+    skipped_empty = 0
     for slugs in ALL_STORES_MAP.values():
         for slug in slugs:
             if slug in seen_slugs:
                 continue
             seen_slugs.add(slug)
+            if active is not None and slug not in active:
+                skipped_empty += 1
+                continue
             add(f"magaza/{slug}", "weekly", "0.5")
+    if active is not None:
+        print(f"magaza/: {len(seen_slugs) - skipped_empty} dolu, {skipped_empty} bos (atlandi).", file=sys.stderr)
 
     try:
         slug_map = _seo_price_slug_map()

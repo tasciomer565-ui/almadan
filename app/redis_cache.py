@@ -77,3 +77,38 @@ def rdel(key: str) -> None:
         _req.get(f"{_URL}/del/{urllib.parse.quote(k, safe='')}", headers=_headers(), timeout=2)
     except Exception:
         pass
+
+
+def rincrby(key: str, amount: int, ttl_seconds: int = 0) -> int | None:
+    """Atomik sayaç artır (INCRBY). Yeni değeri döndürür; Redis yoksa None.
+
+    Süreçler/yeniden başlatmalar arasında paylaşılan sayaçlar için (ör. günlük
+    proxy kredi bütçesi): bellek içi sayaç Render her uyandığında sıfırlanıyordu."""
+    if not _enabled():
+        return None
+    try:
+        k = urllib.parse.quote(_safe_key(key), safe="")
+        r = _req.get(f"{_URL}/incrby/{k}/{int(amount)}", headers=_headers(), timeout=2)
+        if not r.ok:
+            return None
+        val = int(r.json().get("result"))
+        if ttl_seconds and val == int(amount):
+            _req.get(f"{_URL}/expire/{k}/{int(ttl_seconds)}", headers=_headers(), timeout=2)
+        return val
+    except Exception as exc:
+        logger.warning("Redis INCRBY hata: %s", exc)
+        return None
+
+
+def rget_int(key: str) -> int | None:
+    if not _enabled():
+        return None
+    try:
+        k = urllib.parse.quote(_safe_key(key), safe="")
+        r = _req.get(f"{_URL}/get/{k}", headers=_headers(), timeout=2)
+        if r.ok:
+            val = r.json().get("result")
+            return int(val) if val is not None else 0
+    except Exception as exc:
+        logger.warning("Redis GET(int) hata: %s", exc)
+    return None

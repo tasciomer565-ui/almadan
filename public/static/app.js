@@ -104,9 +104,10 @@ function scheduleAdsense() {
   ["pointerdown", "keydown", "touchstart", "scroll"].forEach((eventName) => {
     window.addEventListener(eventName, trigger, { once: true, passive: true });
   });
-  window.addEventListener("load", () => {
-    window.setTimeout(() => scheduleIdleTask(trigger, 5000), 30000);
-  }, { once: true });
+  const later = () => window.setTimeout(() => scheduleIdleTask(trigger, 5000), 30000);
+  // Script load'dan sonra yüklenebiliyor; o durumda "load" bir daha gelmez.
+  if (document.readyState === "complete") later();
+  else window.addEventListener("load", later, { once: true });
 }
 
 function _loadScriptOnce(src) {
@@ -149,7 +150,7 @@ const STORE_BRANDS = {
   sok:           { name: "ŞOK",           color: "#e74c3c", bg: "rgba(231,76,60,0.08)",   emoji: "🏪" },
   teknosa:       { name: "Teknosa",       color: "#0066cc", bg: "rgba(0,102,204,0.08)",   emoji: "💻" },
   mediamarkt:    { name: "MediaMarkt",    color: "#cc0000", bg: "rgba(204,0,0,0.08)",     emoji: "📺" },
-  vatanbilgisayar: { name: "Vatan",       color: "#e52a2a", bg: "rgba(229,42,42,0.08)",   emoji: "💻" },
+  vatanbilgisayar: { name: "Vatan Bilgisayar",       color: "#e52a2a", bg: "rgba(229,42,42,0.08)",   emoji: "💻" },
   gratis:        { name: "Gratis",        color: "#e91e8c", bg: "rgba(233,30,140,0.08)",  emoji: "💄" },
   rossmann:      { name: "Rossmann",      color: "#c8002d", bg: "rgba(200,0,45,0.08)",    emoji: "💊" },
   supplementler: { name: "Supplementler", color: "#1a9c3e", bg: "rgba(26,156,62,0.08)",  emoji: "💪" },
@@ -194,7 +195,7 @@ const STORE_BRANDS = {
   dr:            { name: "D&R",           color: "#e30613", bg: "rgba(227,6,19,0.08)",     emoji: "📖", logo: "DR" },
   idefix:        { name: "İdefix",        color: "#f47920", bg: "rgba(244,121,32,0.08)",   emoji: "📚", logo: "IF" },
   bebek:          { name: "Bebek.com",      color: "#ff69b4", bg: "rgba(255,105,180,0.08)", logo: "BK" },
-  ebebek:         { name: "ebebek",         color: "#ff6600", bg: "rgba(255,102,0,0.08)",   logo: "EB" },
+  ebebek:         { name: "e-bebek",         color: "#ff6600", bg: "rgba(255,102,0,0.08)",   logo: "EB" },
   toyzz:          { name: "Toyzz Shop",     color: "#e91e63", bg: "rgba(233,30,99,0.08)",   logo: "TZ" },
   tefal:          { name: "Tefal",          color: "#e30613", bg: "rgba(227,6,19,0.08)",    logo: "TF" },
   arnica:         { name: "Arnica",         color: "#004b87", bg: "rgba(0,75,135,0.08)",    logo: "AR" },
@@ -214,7 +215,7 @@ const STORE_BRANDS = {
   itopya:         { name: "İtopya",         color: "#ff6600", bg: "rgba(255,102,0,0.08)",   logo: "IT" },
   casper:         { name: "Casper",         color: "#004b87", bg: "rgba(0,75,135,0.08)",    logo: "CP" },
   remzi:          { name: "Remzi Kitabevi", color: "#e65100", bg: "rgba(230,81,0,0.08)",    logo: "RK" },
-  tazedirekt:     { name: "Taze Direkt",    color: "#2e7d32", bg: "rgba(46,125,50,0.08)",   logo: "TD" },
+  tazedirekt:     { name: "TazeDirekt",    color: "#2e7d32", bg: "rgba(46,125,50,0.08)",   logo: "TD" },
   bizimtoptan:    { name: "Bizim Toptan",   color: "#1565c0", bg: "rgba(21,101,192,0.08)",  logo: "BT" },
   tarimkredi:     { name: "Tarım Kredi",    color: "#388e3c", bg: "rgba(56,142,60,0.08)",   logo: "TK" },
   kutahyaporselen: { name: "Kütahya Porselen", color: "#8b0000", bg: "rgba(139,0,0,0.08)", logo: "KP" },
@@ -235,12 +236,12 @@ const STORE_BRANDS = {
   kinetix:         { name: "Kinetix",        color: "#0066cc", bg: "rgba(0,102,204,0.08)",  logo: "KX" },
   namet:           { name: "Namet",          color: "#c62828", bg: "rgba(198,40,40,0.08)",  logo: "NM" },
   dardanel:        { name: "Dardanel",       color: "#0d47a1", bg: "rgba(13,71,161,0.08)",  logo: "DD" },
-  shein:           { name: "Shein",          color: "#222222", bg: "rgba(34,34,34,0.06)",   logo: "SH" },
+  shein:           { name: "SHEIN",          color: "#222222", bg: "rgba(34,34,34,0.06)",   logo: "SH" },
   aliexpress:      { name: "AliExpress",     color: "#ff6000", bg: "rgba(255,96,0,0.08)",   logo: "AE" },
   hm:              { name: "H&M",            color: "#e50010", bg: "rgba(229,0,16,0.08)",   logo: "HM" },
   sephora:         { name: "Sephora",        color: "#1a1a1a", bg: "rgba(26,26,26,0.06)",   logo: "SP" },
   koctas:          { name: "Koçtaş",         color: "#e30613", bg: "rgba(227,6,19,0.08)",   logo: "KT" },
-  adidas:          { name: "Adidas",         color: "#000000", bg: "rgba(0,0,0,0.06)",       logo: "AD" },
+  adidas:          { name: "adidas",         color: "#000000", bg: "rgba(0,0,0,0.06)",       logo: "AD" },
   metro:           { name: "Metro",          color: "#003087", bg: "rgba(0,48,135,0.08)",   logo: "MT" },
   gamegaraj:       { name: "GameGaraj",      color: "#1a1a2e", bg: "rgba(26,26,46,0.08)",   logo: "GG" },
   ofissepeti:      { name: "Ofis Sepeti",    color: "#e65100", bg: "rgba(230,81,0,0.08)",   logo: "OS" },
@@ -248,7 +249,7 @@ const STORE_BRANDS = {
   reebok:          { name: "Reebok",         color: "#cc0000", bg: "rgba(204,0,0,0.08)",    logo: "RB" },
   bershka:         { name: "Bershka",        color: "#1a1a1a", bg: "rgba(26,26,26,0.06)",   logo: "BK" },
   ulker:           { name: "Ülker",          color: "#e53935", bg: "rgba(229,57,53,0.08)",  logo: "UK" },
-  lego:            { name: "Lego",           color: "#e3000b", bg: "rgba(227,0,11,0.08)",   logo: "LG" },
+  lego:            { name: "LEGO",           color: "#e3000b", bg: "rgba(227,0,11,0.08)",   logo: "LG" },
   epson:           { name: "Epson",          color: "#003087", bg: "rgba(0,48,135,0.08)",   logo: "EP" },
   sarar:           { name: "Sarar",          color: "#1a1a1a", bg: "rgba(26,26,26,0.06)",   logo: "SR" },
   damattween:      { name: "Damat Tween",    color: "#1a237e", bg: "rgba(26,35,126,0.08)",  logo: "DT" },
@@ -260,7 +261,7 @@ const STORE_BRANDS = {
   frigg:           { name: "Frigg",          color: "#7b1fa2", bg: "rgba(123,31,162,0.08)", logo: "FG" },
   asusrog:         { name: "Asus ROG",       color: "#cc0000", bg: "rgba(204,0,0,0.08)",    logo: "RG" },
   melodika:        { name: "Melodika",       color: "#00695c", bg: "rgba(0,105,92,0.08)",   logo: "ML" },
-  ufukkirtasiye:   { name: "Ufuk Kirtasiye", color: "#1565c0", bg: "rgba(21,101,192,0.08)", logo: "UK" },
+  ufukkirtasiye:   { name: "Ufuk Kırtasiye", color: "#1565c0", bg: "rgba(21,101,192,0.08)", logo: "UK" },
   evpet:           { name: "Evpet",          color: "#2e7d32", bg: "rgba(46,125,50,0.08)",  logo: "EP" },
   zopet:           { name: "Zopet",          color: "#e65100", bg: "rgba(230,81,0,0.08)",   logo: "ZP" },
   petbis:          { name: "Petbis",         color: "#6a1b9a", bg: "rgba(106,27,154,0.08)", logo: "PB" },
@@ -576,12 +577,10 @@ function optimizeForMobile() {
 function persistQuantumState() {
   const globalCheckbox = document.getElementById("globalModeCheckbox");
   const data = {
-    userCoords: state.userCoords,
-    userLocation: state.userLocation,
     isGlobalActive: globalCheckbox ? globalCheckbox.checked : false
   };
   localStorage.setItem("almadan_state", JSON.stringify(data));
-  console.log("Kuantum Hafıza: Durum kaydedildi.", data);
+  console.debug("Durum kaydedildi.", data);
 }
 
 async function initializeAlmadanApp() {
@@ -594,9 +593,16 @@ async function initializeAlmadanApp() {
   window.__almadanLoadLucide(true);
 
   bindEvents();
-  window.addEventListener("load", () => {
+  // app.min.js window "load"'dan SONRA tembel yükleniyor (index.html); bu
+  // durumda "load" dinleyicisi hiç tetiklenmiyor ve SW (offline + push)
+  // hiç kaydolmuyordu.
+  if (document.readyState === "complete") {
     scheduleIdleTask(registerServiceWorker, 2000);
-  }, { once: true });
+  } else {
+    window.addEventListener("load", () => {
+      scheduleIdleTask(registerServiceWorker, 2000);
+    }, { once: true });
+  }
   updateNetworkStatus();
   updateGpsStatusUI();
   const recoverySession = readRecoverySession();
@@ -649,9 +655,60 @@ window.selectHeroCategory = function(category, btnElement) {
   }
 };
 
+/* ── Merkezi Özellik Bayrakları (audit #108) ─────────────────────────────── */
+window.__ALMADAN_FLAGS = {
+  whatsapp_notifications: false,
+  shipping_badges: false,
+  demo_receipt_save: false,
+  shopping_guides: true,
+  location_selector: true,
+  price_voting: true,
+  product_alternatives: true,
+  ocr_barcode_fallback: true,
+  deal_share_card: true,
+  personal_inflation: true,
+  store_request_board: true,
+  card_net_price: true,
+  unit_price_default_sort: true,
+  price_sparkline: true,
+};
+
+function isFeatureEnabled(name) {
+  return Boolean(window.__ALMADAN_FLAGS && window.__ALMADAN_FLAGS[name]);
+}
+
+function applyFeatureFlags() {
+  document.querySelectorAll("[data-feature-flag]").forEach((el) => {
+    const key = el.getAttribute("data-feature-flag");
+    if (!key) return;
+    const enabled = isFeatureEnabled(key);
+    el.hidden = !enabled;
+    el.classList.toggle("hidden", !enabled);
+  });
+}
+
+async function loadFeatureFlags() {
+  applyFeatureFlags();
+  try {
+    const res = await fetch("/api/v1/feature-flags", { credentials: "same-origin" });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data && data.flags && typeof data.flags === "object") {
+      window.__ALMADAN_FLAGS = { ...window.__ALMADAN_FLAGS, ...data.flags };
+      applyFeatureFlags();
+    }
+  } catch (e) {
+    // Varsayılan güvenli bayraklarla devam et
+  }
+}
+
 if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", initializeAlmadanApp, { once: true });
+  document.addEventListener("DOMContentLoaded", () => {
+    loadFeatureFlags();
+    initializeAlmadanApp();
+  }, { once: true });
 } else {
+  loadFeatureFlags();
   initializeAlmadanApp();
 }
 
@@ -717,17 +774,17 @@ async function loadLatestCampaigns() {
         const url = c.catalog_url ? escapeHtml(addAffiliateTag(c.catalog_url, c.store_slug)) : "";
         const brand = getStoreBrand(c.store_slug);
         return `
-          <a href="${url || "#"}" target="_blank" rel="noopener" class="campaign-vitrin-card">
+          <a href="${url || "#"}" target="_blank" rel="nofollow noopener noreferrer" class="campaign-vitrin-card">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
               <div style="display:flex;align-items:center;gap:9px;">
                 <div style="width:32px;height:32px;border-radius:9px;background:${brand.bg};color:${brand.color};display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;flex-shrink:0;box-shadow:0 2px 6px rgba(0,0,0,0.08);">${storeName.charAt(0).toUpperCase()}</div>
                 <span style="font-size:13px;font-weight:800;color:var(--ink);">${storeName}</span>
               </div>
-              <span style="font-size:10px;font-weight:800;color:var(--green);background:var(--green-bg);padding:3px 8px;border-radius:999px;">AKTİF</span>
+              <span style="font-size:10px;font-weight:800;color:var(--green-ink);background:var(--green-bg);padding:3px 8px;border-radius:999px;">AKTİF</span>
             </div>
             <div style="font-size:13.5px;font-weight:800;color:var(--ink);line-height:1.35;">🔥 ${title}</div>
             ${desc ? `<div style="font-size:12px;color:var(--ink-2);line-height:1.45;">${desc}</div>` : ""}
-            <div style="margin-top:auto;padding-top:4px;font-size:11.5px;font-weight:700;color:var(--green);display:flex;align-items:center;gap:4px;">
+            <div style="margin-top:auto;padding-top:4px;font-size:11.5px;font-weight:700;color:var(--green-ink);display:flex;align-items:center;gap:4px;">
               Kampanyayı İncele <span>→</span>
             </div>
           </a>`;
@@ -760,19 +817,19 @@ async function loadEditorialPicks() {
         const searchQuery = p.search_query || p.title || "";
         const brand = getStoreBrand(p.source);
         return `
-          <a href="${url}" ${p.search_query ? `onclick="event.preventDefault(); triggerSuggestionSearch(${inlineJsArg(searchQuery)});"` : `target="_blank" rel="noopener sponsored"`}
+          <a href="${url}" ${p.search_query ? `onclick="event.preventDefault(); triggerSuggestionSearch(${inlineJsArg(searchQuery)});"` : `target="_blank" rel="sponsored nofollow noopener noreferrer"`}
              class="editorial-pick-card">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
               <div style="display:flex;align-items:center;gap:8px;">
                 <div style="width:28px;height:28px;border-radius:8px;background:${brand.bg};color:${brand.color};display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;flex-shrink:0;">${(p.source || "?").charAt(0).toUpperCase()}</div>
                 <span style="font-size:12px;font-weight:700;color:var(--ink-2);">${escapeHtml(brand.name || storeDisplayName(p.source) || "")}</span>
               </div>
-              <span style="font-size:10px;font-weight:800;color:#b45309;background:rgba(245,158,11,0.14);padding:2px 7px;border-radius:999px;">⭐ SEÇKİ</span>
+              <span class="picked-badge">⭐ SEÇKİ</span>
             </div>
             <div style="font-size:13.5px;font-weight:800;color:var(--ink);line-height:1.35;">${title}</div>
-            ${priceStr ? `<div style="font-size:16px;font-weight:800;color:var(--green);">${priceStr} <span style="font-size:11px;font-weight:600;color:var(--ink-2);">başlayan</span></div>` : ""}
+            ${priceStr ? `<div style="font-size:16px;font-weight:800;color:var(--green-ink);">${priceStr} <span style="font-size:11px;font-weight:600;color:var(--ink-2);">başlayan</span></div>` : ""}
             ${note ? `<div style="font-size:11.5px;color:var(--ink-2);line-height:1.4;">${note}</div>` : ""}
-            <div style="margin-top:auto;padding-top:4px;font-size:11.5px;font-weight:800;color:var(--green);display:flex;align-items:center;gap:4px;">
+            <div style="margin-top:auto;padding-top:4px;font-size:11.5px;font-weight:800;color:var(--green-ink);display:flex;align-items:center;gap:4px;">
               Mağazaları Kıyasla <span>→</span>
             </div>
           </a>`;
@@ -807,6 +864,8 @@ function bindEvents() {
   // Onboarding modal — backdrop tıklamasında kapat
   const onboardingModal = document.getElementById("onboardingModal");
   if (onboardingModal) {
+    // Esc ile kapatma da "görüldü" sayılsın (yoksa her ziyarette yeniden açılır).
+    onboardingModal.addEventListener("close", () => localStorage.setItem(_ONBOARDING_KEY, "1"));
     onboardingModal.addEventListener("click", (e) => {
       if (e.target === onboardingModal) closeOnboarding();
     });
@@ -818,13 +877,6 @@ function bindEvents() {
   document.getElementById("dialogClose").addEventListener("click", closeDialog);
   document.getElementById("notificationButton").addEventListener("click", showNotifications);
   document.getElementById("accountButton").addEventListener("click", showAccount);
-
-  const gpsPill = document.getElementById("gpsStatusIndicator");
-  if (gpsPill) {
-    gpsPill.addEventListener("click", () => {
-      window.triggerGpsActivation();
-    });
-  }
 
   const globalCheckbox = document.getElementById("globalModeCheckbox");
   if (globalCheckbox) {
@@ -838,12 +890,16 @@ function bindEvents() {
   });
   document.getElementById("clearCartBtn").addEventListener("click", clearCart);
   document.getElementById("shareListBtn").addEventListener("click", shareCartList);
-  document.getElementById("simulateBarcodeBtn").addEventListener("click", () => toggleScannerArea("barcode"));
-  document.getElementById("simulateOcrBtn").addEventListener("click", () => toggleScannerArea("ocr"));
-  document.getElementById("runBarcodeScanBtn").addEventListener("click", runBarcodeScan);
+  document.getElementById("simulateBarcodeBtn")?.addEventListener("click", () => toggleScannerArea("barcode"));
+  document.getElementById("simulateOcrBtn")?.addEventListener("click", () => toggleScannerArea("ocr"));
+  document.getElementById("runBarcodeScanBtn")?.addEventListener("click", runBarcodeScan);
+  document.getElementById("barcodeSelector")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); runBarcodeScan(); }
+  });
   document.getElementById("stopBarcodeScanBtn")?.addEventListener("click", stopLiveBarcodeScanner);
-  document.getElementById("runOcrScanBtn").addEventListener("click", runOcrScan);
-  document.getElementById("barcodeImageInput").addEventListener("change", scanBarcodeImage);
+  document.getElementById("runOcrScanBtn")?.addEventListener("click", runOcrScan);
+  document.getElementById("barcodeImageInput")?.addEventListener("change", scanBarcodeImage);
+  initTrLocationPicker();
   document.getElementById("receiptImageInput").addEventListener("change", previewReceiptFile);
   document.getElementById("receiptGalleryInput")?.addEventListener("change", previewReceiptFile);
   document.getElementById("receiptMonthFilter")?.addEventListener("change", (event) => {
@@ -889,16 +945,49 @@ function requestHeaders(extra = {}, method = "GET") {
 
 async function api(path, options = {}) {
   const method = String(options.method || "GET").toUpperCase();
-  const response = await fetch(path, {
-    ...options,
-    credentials: "same-origin",
-    headers: requestHeaders(options.headers || {}, method),
-  });
+  const { timeoutMs, _csrfRetried, ...fetchOptions } = options;
+  // timeoutMs: sunucu takılırsa yükleme ekranı sonsuza dek açık kalmasın.
+  let timer = null;
+  if (timeoutMs && !fetchOptions.signal) {
+    const controller = new AbortController();
+    fetchOptions.signal = controller.signal;
+    timer = setTimeout(() => controller.abort(), timeoutMs);
+  }
+  let response;
+  try {
+    response = await fetch(path, {
+      ...fetchOptions,
+      credentials: "same-origin",
+      headers: requestHeaders(fetchOptions.headers || {}, method),
+    });
+  } catch (error) {
+    if (error?.name === "AbortError" && timer) {
+      const err = new Error("Sunucu zamanında yanıt vermedi.");
+      err.timeout = true;
+      throw err;
+    }
+    const err = new Error(navigator.onLine === false ? "İnternet bağlantın yok gibi görünüyor." : "Sunucuya ulaşılamadı.");
+    err.network = true;
+    throw err;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 
   const contentType = response.headers.get("content-type") || "";
   const data = contentType.includes("application/json")
     ? await response.json()
     : { detail: await response.text() || `Sunucu hatası (${response.status})` };
+
+  // CSRF çerezi/token'ı 2 saatte doluyor: sekme uzun açık kaldıysa ilk POST
+  // 403 alıyor ve sunucu bayat çerezi siliyor. Yeni çerezi almak için ucuz bir
+  // GET yapıp isteği BİR KEZ tekrarla (kullanıcının ilk işlemi sessizce
+  // kaybolmasın). Body'si akış (FormData/Blob değil) olmayan isteklerde güvenli.
+  if (response.status === 403 && !options._csrfRetried
+      && /CSRF/i.test(String(data?.detail || ""))
+      && ["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
+    try { await fetch("/health", { credentials: "same-origin", cache: "no-store" }); } catch (_) {}
+    return api(path, { ...options, _csrfRetried: true });
+  }
 
   if (!response.ok) {
     const err = new Error(apiErrorMessage(data, response.status));
@@ -1060,7 +1149,7 @@ async function sendPhoneVerificationCode(phone) {
 async function confirmPhoneVerification(phone) {
   const code = document.getElementById("phoneVerifyCode")?.value.trim();
   if (!code || code.length !== 6) {
-    showToast("Lütfen 6 haneli kodu girin.");
+    showToast("6 haneli kodu gir.");
     return;
   }
   try {
@@ -1077,6 +1166,18 @@ async function confirmPhoneVerification(phone) {
   }
 }
 
+function updateAccountSyncBanners() {
+  const authed = Boolean(state.auth && state.auth.authenticated);
+  const email = state.auth?.user?.email || "";
+  document.querySelectorAll("[data-sync-banner]").forEach((el) => {
+    if (authed) {
+      el.innerHTML = `<span><strong>Bulut Eşitleme Açık</strong> (${escapeHtml(email || "Hesabın")}): Takip, sepet ve fiş verilerin tüm cihazlarında eşitleniyor.</span>`;
+    } else {
+      el.innerHTML = `<span><strong>Misafir Modu:</strong> Verilerin yalnızca bu cihazda tutulur. Bulutta eşitlemek ve e-posta bildirimi almak için giriş yap.</span><button type="button" class="text-button" onclick="showAccount()">Giriş Yap</button>`;
+    }
+  });
+}
+
 function renderAccountButton() {
   const label = document.getElementById("accountButtonLabel");
   const button = document.getElementById("accountButton");
@@ -1089,7 +1190,59 @@ function renderAccountButton() {
     label.textContent = "Giriş";
     button.title = "Giriş yap veya hesap oluştur";
   }
+  updateAccountSyncBanners();
 }
+
+window.openAccountDialog = () => showAccount();
+
+/* ── Keşfet Modüler Sekme Geçişi (audit #49) ─────────────────────────────── */
+window.switchDiscoverTab = function(tab, btn) {
+  document.querySelectorAll("#discoverModuleTabs .discover-mod-tab[data-discover-tab]").forEach((b) => {
+    const on = b === btn || b.getAttribute("data-discover-tab") === tab;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-selected", on ? "true" : "false");
+  });
+  const strip = document.querySelector("#discoverView .feature-strip-grid");
+  const camps = document.getElementById("latestCampaignsSection");
+  const picks = document.getElementById("editorialPicksSection");
+  const radarHeading = document.getElementById("dealGrid")?.previousElementSibling;
+  const dealGrid = document.getElementById("dealGrid");
+  const recs = document.getElementById("recommendationsSection");
+  const recent = document.getElementById("recentlyViewedSection");
+
+  const setShow = (el, visible) => {
+    if (!el) return;
+    el.style.display = visible ? "" : "none";
+  };
+  if (tab === "all") {
+    [strip, camps, picks, radarHeading, dealGrid, recs, recent].forEach(el => setShow(el, true));
+  } else if (tab === "radar") {
+    setShow(strip, false); setShow(camps, false); setShow(picks, false);
+    setShow(radarHeading, true); setShow(dealGrid, true);
+    setShow(recs, false); setShow(recent, false);
+  } else if (tab === "campaigns") {
+    setShow(strip, false); setShow(camps, true); setShow(picks, true);
+    setShow(radarHeading, false); setShow(dealGrid, false);
+    setShow(recs, false); setShow(recent, false);
+  } else if (tab === "history") {
+    setShow(strip, false); setShow(camps, false); setShow(picks, false);
+    setShow(radarHeading, false); setShow(dealGrid, false);
+    setShow(recs, true); setShow(recent, true);
+  }
+  // İçeriği olmayan sekme boş ekran göstermesin (yeni kullanıcıda "Geçmiş"
+  // bölümleri henüz gizli; kampanya yoksa "Aktif Kampanyalar" da boş).
+  const empty = document.getElementById("discoverTabEmpty");
+  if (empty) {
+    const shown = [strip, camps, picks, dealGrid, recs, recent].some((el) => el && el.offsetHeight > 0);
+    const messages = {
+      history: "Henüz geçmişin yok. Bir ürün arayıp incelediğinde son baktıkların ve sana özel öneriler burada görünür.",
+      campaigns: "Şu an listelenecek aktif kampanya yok. Mağaza kampanyaları güncellendikçe burada görünür.",
+      radar: "Fiyat radarın boş. Bir ürünü takibe aldığında fiyat değişimleri burada görünür.",
+    };
+    empty.textContent = messages[tab] || "";
+    empty.hidden = shown || !messages[tab];
+  }
+};
 
 let activeAuthMethod = "email"; // "email" or "sms"
 let authFormMode = "login"; // "login" or "signup" -- sadece "email" sekmesi için
@@ -1115,7 +1268,7 @@ function renderUnauthenticatedAuth(content) {
         </div>
 
         <p class="auth-copy" style="margin-bottom: 16px; font-size: 13px; color: var(--ink-light);">
-          ${isSignup ? "Sadece e-posta ve şifre yeterli -- telefon, ad soyad gibi bilgileri girdikten sonra tamamlarsın." : "E-posta ile giriş yap. Bu cihazdaki ürünlerin hesabına otomatik taşınsın."}
+          ${isSignup ? "Sadece e-posta ve şifre yeterli — telefon, ad soyad gibi bilgileri girdikten sonra tamamlarsın." : "E-posta ile giriş yap. Bu cihazdaki ürünlerin hesabına otomatik taşınsın."}
         </p>
 
         <div class="manual-fields">
@@ -1240,7 +1393,7 @@ function normalizePhoneNumber(raw) {
 async function sendSmsCode() {
   const rawPhone = document.getElementById("authSmsPhone")?.value.trim();
   if (!rawPhone || rawPhone.replace(/\D/g, "").length < 10) {
-    showAuthError("Lütfen geçerli bir telefon numarası girin.");
+    showAuthError("Geçerli bir telefon numarası gir.");
     return;
   }
   const phone = normalizePhoneNumber(rawPhone);
@@ -1270,7 +1423,7 @@ async function verifySmsCode() {
   const code = document.getElementById("authSmsCode")?.value.trim();
 
   if (!rawPhone || !code || code.length !== 6) {
-    showAuthError("Lütfen 6 haneli doğrulama kodunu girin.");
+    showAuthError("6 haneli doğrulama kodunu gir.");
     return;
   }
   const phone = normalizePhoneNumber(rawPhone);
@@ -1657,6 +1810,9 @@ function apiErrorMessage(data, status) {
 }
 
 function proxiedImageUrl(url) {
+  // Kendi sunucumuzdaki gorseller (/static/...) proxy'ye gerek duymaz;
+  // image-proxy yalnizca harici http(s) adreslerini kabul ediyor (400).
+  if (typeof url === "string" && url.startsWith("/") && !url.startsWith("//")) return url;
   return `/image-proxy?url=${encodeURIComponent(url)}`;
 }
 
@@ -1668,14 +1824,32 @@ function imageFallback(element, icon = "package-search") {
   lucide.createIcons();
 }
 
+/* ── Ortak Skeleton Loader & Asenkron Hata/Tekrar Dene (audit #54) ────────── */
+function renderSkeletonCards(container, count = 4) {
+  if (!container) return;
+  const items = Array.from({ length: count }, () =>
+    `<div class="skeleton-card" aria-hidden="true"><div class="skeleton-title"></div><div class="skeleton-price"></div><div class="skeleton-row" style="height:12px;margin-top:8px;"></div></div>`
+  ).join("");
+  container.innerHTML = `<div class="skeleton-grid" aria-busy="true">${items}</div>`;
+}
+
+function renderAsyncErrorBox(container, message, retryFnExpr) {
+  if (!container) return;
+  container.innerHTML = `
+    <div class="async-error-box" role="alert">
+      <p>${escapeHtml(message || "Veriler şu anda yüklenemedi.")}</p>
+      <button type="button" class="secondary-button" onclick="${retryFnExpr}">Tekrar Dene</button>
+    </div>`;
+}
+
 async function loadProducts(signal = null) {
   const grid = document.getElementById("dealGrid");
   if (grid) {
-    grid.innerHTML = `<div class="loading-state"><span class="spinner"></span>Fırsatlar hazırlanıyor</div>`;
+    renderSkeletonCards(grid, 4);
   }
 
   try {
-    state.products = await api("/api/opportunities", { signal: null });
+    state.products = await api("/api/opportunities", { signal: null, timeoutMs: 15000 });
     try {
       localStorage.setItem("almadan_products_cache", JSON.stringify(state.products));
     } catch (e) { /* depolama dolu olabilir, sessiz geç */ }
@@ -1683,6 +1857,9 @@ async function loadProducts(signal = null) {
   } catch (error) {
     console.error("loadProducts hatası:", error);
     if (!navigator.onLine && renderOfflineCachedProducts()) return;
+    if (grid) {
+      renderAsyncErrorBox(grid, "Takip edilen ürünler yüklenemedi veya zaman aşımına uğradı.", "loadProducts()");
+    }
     renderFallbackOpportunities();
   }
 }
@@ -1713,174 +1890,78 @@ function renderOfflineCachedProducts() {
   return true;
 }
 
+// Radar boşken gösterilen popüler aramalar. Eskiden burada sabit kodlu
+// fiyat/indirim/puan ("51.499 ₺", "-%10", "⚡ 94/100", "Son 30 günün en
+// düşüğü", "GERÇEK FIRSAT") vardı: canlı veri değildi ve "Radara Ekle" bu
+// uydurma fiyatı takip listesine yazıyordu. Artık yalnız canlı karşılaştırma
+// başlatan kısayollar; fiyatlar arama sonucunda mağazalardan gelir.
 const ALMADAN_SHOWCASE_DEALS = [
   {
     title: "iPhone 15 128 GB (Resmi Distribütör)",
     query: "iPhone 15 128 GB",
-    source: "amazon",
     storeSummary: "Amazon · Hepsiburada · Trendyol",
     categoryLabel: "TEKNOLOJİ",
     icon: "smartphone",
-    current_price: 51499.0,
-    original_price: 56999.0,
-    deal_score: 94,
-    discount_percent: 10,
-    verdict: "al",
-    note: "✓ Sahte indirim yok · Son 30 günün en düşüğü",
-    url: "https://www.amazon.com.tr/s?k=iPhone+15+128+GB"
   },
   {
     title: "Philips Airfryer XXL HD9650/90 Fritöz",
     query: "Philips Airfryer XXL",
-    source: "hepsiburada",
     storeSummary: "Hepsiburada · Trendyol · Teknosa",
     categoryLabel: "EV & MUTFAK",
     icon: "flame",
-    current_price: 4699.0,
-    original_price: 5799.0,
-    deal_score: 92,
-    discount_percent: 19,
-    verdict: "al",
-    note: "✓ Piyasa medyanının %16 altında gerçek fırsat",
-    url: "https://www.hepsiburada.com/ara?q=Philips+Airfryer+XXL"
   },
   {
     title: "Yudum Ayçiçek Yağı 5 L Pet/Teneke",
     query: "Yudum Ayçiçek Yağı 5 L",
-    source: "migros",
     storeSummary: "Migros · CarrefourSA · BİM · ŞOK",
     categoryLabel: "MARKET & GIDA",
     icon: "shopping-basket",
-    current_price: 249.90,
-    original_price: 289.90,
-    deal_score: 91,
-    discount_percent: 14,
-    verdict: "al",
-    note: "✓ Litre birim fiyatı: ₺49,98/L (En avantajlı)",
-    url: "https://www.migros.com.tr/arama?q=Yudum+Ay%C3%A7i%C3%A7ek+Ya%C4%9F%C4%B1+5+L"
   },
   {
     title: "Bej Su İtici Klasik Trençkot & Dış Giyim",
     query: "Bej Trençkot",
-    source: "boyner",
     storeSummary: "Boyner · Zara · Mavi · Trendyol",
     categoryLabel: "MODA & KAPSÜL",
     icon: "shirt",
-    current_price: 1799.0,
-    original_price: 2299.0,
-    deal_score: 89,
-    discount_percent: 22,
-    verdict: "al",
-    note: "✓ Mevsim geçişi kilit parçası · 6 mağaza kıyaslandı",
-    url: "https://www.boyner.com.tr/search?q=Bej+Tren%C3%A7kot"
   },
   {
     title: "Stanley Quencher Pipetli Termos 1.18 L",
     query: "Stanley Termos 1.18 L",
-    source: "trendyol",
     storeSummary: "Trendyol · Amazon · Hepsiburada",
     categoryLabel: "OUTDOOR & YAŞAM",
     icon: "cup-soda",
-    current_price: 1849.0,
-    original_price: 2199.0,
-    deal_score: 88,
-    discount_percent: 16,
-    verdict: "al",
-    note: "✓ Yetkili satıcı garantili · Fiyat eğrisi dengeli",
-    url: "https://www.trendyol.com/sr?q=Stanley+Termos+1.18+L"
   },
   {
     title: "La Roche-Posay Anthelios UVmune 400 SPF50+",
     query: "La Roche Posay Güneş Kremi",
-    source: "gratis",
     storeSummary: "Gratis · Rossmann · Watsons · Amazon",
     categoryLabel: "KOZMETİK & BAKIM",
     icon: "sparkles",
-    current_price: 549.0,
-    original_price: 679.0,
-    deal_score: 90,
-    discount_percent: 19,
-    verdict: "al",
-    note: "✓ ml başına en düşük birim fiyat · Orijinal ürün",
-    url: "https://www.gratis.com/search?q=La+Roche+Posay+G%C3%BCne%C5%9F+Kremi"
   }
 ];
 
-window.quickTrackShowcaseDeal = async function(idx, btn) {
-  const item = ALMADAN_SHOWCASE_DEALS[idx];
-  if (!item) return;
-  if (btn) {
-    btn.disabled = true;
-    btn.innerHTML = `<span class="spinner" style="width:12px;height:12px;border-width:2px;"></span> Ekleniyor`;
-  }
-  try {
-    await api("/products", {
-      method: "POST",
-      body: JSON.stringify({
-        title: item.title,
-        url: item.url,
-        price: item.current_price,
-        source: item.source,
-        image_url: "",
-        original_price: item.original_price,
-        extra_info: {}
-      }),
-    });
-    showToast("Ürün fiyat radarına eklendi!");
-    await loadProducts();
-  } catch (error) {
-    if (isLoginRequiredError(error)) {
-      promptLoginForTracking("Bir ürünü fiyat radarına eklemek için ücretsiz giriş yapabilirsin.");
-    } else {
-      showToast(`Ürün kaydedilemedi: ${escapeHtml(error.message)}`);
-    }
-    if (btn) {
-      btn.disabled = false;
-      btn.innerHTML = `<i data-lucide="radar" style="width:13px;height:13px;"></i> Radara Ekle`;
-      lucide.createIcons();
-    }
-  }
-};
-
 function renderShowcaseDealsGrid(grid) {
   if (!grid) return;
-  grid.innerHTML = ALMADAN_SHOWCASE_DEALS.map((item, idx) => {
-    const brand = getStoreBrand(item.source);
-    return `
+  grid.innerHTML = `
+    <p class="showcase-intro" style="grid-column:1/-1;margin:0 0 4px;font-size:13px;color:var(--ink-2);">
+      Takip listen boş. Popüler ürünlerin güncel fiyatlarını tek tıkla mağazalar arasında karşılaştır; beğendiğini sonuç ekranından radara ekleyebilirsin.
+    </p>` + ALMADAN_SHOWCASE_DEALS.map((item) => `
       <article class="deal-card showcase-deal-card">
         <div class="deal-image showcase-deal-visual">
-          <div class="showcase-icon-orb" style="background:${brand.bg};color:${brand.color};">
+          <div class="showcase-icon-orb" style="background:var(--green-bg);color:var(--green-ink);">
             <i data-lucide="${item.icon}"></i>
           </div>
-          <span class="score-badge">⚡ ${item.deal_score}/100</span>
-          <span class="discount-badge">-%${item.discount_percent}</span>
           <span class="showcase-cat-tag">${escapeHtml(item.categoryLabel)}</span>
         </div>
         <div class="deal-body">
-          <p class="source-name" style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-            <span>🏪 ${escapeHtml(item.storeSummary)}</span>
-          </p>
+          <p class="source-name"><span>🏪 ${escapeHtml(item.storeSummary)}</span></p>
           <h3>${escapeHtml(item.title)}</h3>
-          <span class="forecast-chip">${escapeHtml(item.note)}</span>
-          <div class="price-row" style="margin-top:12px;">
-            <div>
-              <span style="display:block;font-size:11.5px;color:var(--ink-2);text-decoration:line-through;font-weight:600;">${currency.format(item.original_price)}</span>
-              <span class="price">${currency.format(item.current_price)}</span>
-            </div>
-            <span class="verdict">GERÇEK FIRSAT</span>
-          </div>
-          <div style="display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:14px;">
-            <button type="button" class="card-button" style="margin-top:0;background:var(--green);color:#fff;border-color:var(--green);" onclick="triggerSuggestionSearch(${inlineJsArg(item.query)})">
-              <i data-lucide="scan-search" style="width:14px;height:14px;margin-right:4px;"></i> Fiyatları Kıyasla
-            </button>
-            <button type="button" class="card-button" style="margin-top:0;width:auto;padding:0 12px;" onclick="quickTrackShowcaseDeal(${idx}, this)" title="Fiyat Radarına Ekle">
-              <i data-lucide="radar" style="width:14px;height:14px;"></i>
-            </button>
-          </div>
+          <button type="button" class="card-button" style="margin-top:14px;background:var(--green);color:var(--paper,#fff);border-color:var(--green);" onclick="triggerSuggestionSearch(${inlineJsArg(item.query)})">
+            <i data-lucide="scan-search" style="width:14px;height:14px;margin-right:4px;"></i> Güncel Fiyatları Kıyasla
+          </button>
         </div>
       </article>
-    `;
-  }).join("");
+    `).join("");
   lucide.createIcons();
 }
 
@@ -1978,6 +2059,7 @@ function renderTracking() {
         </span>
         <span class="tracking-price">
           <strong>${currency.format(product.current_price)}</strong>
+          ${isFeatureEnabled("price_sparkline") ? renderInlineSparklineSvg(product.price_history) : ""}
           <span>${difference > 0 ? currency.format(difference) + " düştü" : "Takipte"}</span>
           ${discountPercent > 0 ? `<span class="discount-badge" style="position: static; display: inline-block; margin-top: 4px; padding: 2px 5px; font-size: 10px;">-%${discountPercent}</span>` : ""}
         </span>
@@ -2132,16 +2214,22 @@ async function loadReceipts(month = "", signal = null) {
     monthFilter.value = new Date().toISOString().slice(0, 7);
   }
   const selectedMonth = month || monthFilter?.value || "";
+  const historyEl = document.getElementById("receiptHistoryList");
+  if (historyEl) renderSkeletonCards(historyEl, 3);
   try {
     const result = await api(
       `/api/receipts${selectedMonth ? `?month=${encodeURIComponent(selectedMonth)}` : ""}`,
-      { signal: null }
+      { signal: null, timeoutMs: 15000 }
     );
     state.receipts = result.receipts || [];
     state.receiptSummary = result.summary || null;
     renderReceiptAnalytics();
+    loadPersonalInflation();
   } catch (error) {
     console.error("loadReceipts hatası:", error);
+    if (historyEl) {
+      renderAsyncErrorBox(historyEl, "Fiş geçmişi yüklenemedi veya zaman aşımına uğradı.", `loadReceipts(${inlineJsArg(selectedMonth)})`);
+    }
   }
 }
 
@@ -2347,14 +2435,14 @@ async function parseProduct(event) {
 
   if (overlay) overlay.style.display = "flex";
   if (progressText) {
-    progressText.innerText = "Ürün bilgilerini getiriyoruz...";
+    progressText.innerText = "Ürün bilgilerini getiriyoruz…";
   }
 
   // 2. Arama işlemini asenkron olarak bir sonraki frame'de başlat
   requestAnimationFrame(() => {
     setTimeout(async () => {
       var t1 = setTimeout(() => {
-        if (progressText) progressText.innerText = "Mağaza fiyatları karşılaştırılıyor...";
+        if (progressText) progressText.innerText = "Mağaza fiyatları karşılaştırılıyor…";
         if (sConnect) {
           sConnect.style.color = "#889888";
           sConnect.querySelector(".dot").style.background = "#287a50";
@@ -2367,7 +2455,7 @@ async function parseProduct(event) {
         }
       }, 600);
       var t2 = setTimeout(() => {
-        if (progressText) progressText.innerText = "En iyi teklifler seçiliyor...";
+        if (progressText) progressText.innerText = "En iyi teklifler seçiliyor…";
         if (sCompare) {
           sCompare.style.color = "#889888";
           sCompare.querySelector(".dot").style.background = "#287a50";
@@ -2420,17 +2508,9 @@ async function parseProduct(event) {
       } catch (error) {
         console.error("parseProduct hatası:", error);
 
-        if (overlay && progressText) {
-          const header = overlay.querySelector("h3");
-          if (header) {
-            header.innerText = "Alternatif Sonuçlar Yükleniyor";
-          }
-          progressText.innerText = "Bağlantı yavaş, yakın alternatifler getiriliyor...";
-          await new Promise(resolve => setTimeout(resolve, 600));
-          showSearchResults({ products: [], query: val });
-        } else {
-          showToast("Bağlantı hatası. Lütfen tekrar deneyin.");
-        }
+        // Önceden "yakın alternatifler getiriliyor" deyip boş sonuç
+        // gösteriliyordu -- ağ hatası "ürün yok" gibi görünüyordu.
+        showSearchError(val, error);
       } finally {
         clearTimeout(t1);
         clearTimeout(t2);
@@ -2444,6 +2524,30 @@ async function parseProduct(event) {
 }
 
 // ── Admin Dashboard ─────────────────────────────────────────────────────────
+const SEARCH_TIMEOUT_MS = 45000;
+
+function showSearchError(query, error) {
+  const dialog = document.getElementById("productDialog");
+  const content = document.getElementById("dialogContent");
+  const reason = error?.timeout
+    ? "Mağazalar bu sefer geç yanıt verdi."
+    : (error?.network ? error.message : "Arama tamamlanamadı.");
+  if (!dialog || !content) { showToast(`${reason} Lütfen tekrar dene.`); return; }
+  content.innerHTML = `
+    <div class="dialog-body" style="text-align:center; padding:32px 20px; max-width:420px;" role="alert">
+      <i data-lucide="wifi-off" style="width:40px; height:40px; color:var(--muted); margin-bottom:12px;"></i>
+      <h2 style="margin-bottom:6px;">Sonuçlar getirilemedi</h2>
+      <p style="color:var(--muted); font-size:14px; margin-bottom:18px;">${escapeHtml(reason)} Bu, ürünün bulunamadığı anlamına gelmiyor.</p>
+      <button type="button" class="primary-button" id="searchRetryButton">Tekrar dene</button>
+    </div>`;
+  if (!dialog.open) dialog.showModal();
+  document.getElementById("searchRetryButton")?.addEventListener("click", () => {
+    closeDialog();
+    runTextProductSearch(query).catch((err) => showSearchError(query, err));
+  });
+  if (window.lucide) lucide.createIcons();
+}
+
 async function runTextProductSearch(query, options = {}) {
   document.getElementById("searchSuggestDropdown")?.classList.add("hidden");
   const q = String(query || "").trim();
@@ -2458,7 +2562,7 @@ async function runTextProductSearch(query, options = {}) {
   const overlay = options.overlay || document.getElementById("quantumScanOverlay");
   const progressText = options.progressText || document.getElementById("quantumScanProgress");
   if (overlay) overlay.style.display = "flex";
-  if (progressText) progressText.innerText = "Mağaza fiyatları karşılaştırılıyor...";
+  if (progressText) progressText.innerText = "Mağaza fiyatları karşılaştırılıyor…";
 
   const category = document.getElementById("searchCategorySelector")?.value || "general";
   const mode = document.getElementById("globalModeCheckbox")?.checked ? "global" : "hybrid";
@@ -2468,7 +2572,7 @@ async function runTextProductSearch(query, options = {}) {
   }
 
   try {
-    const results = await api(searchUrl, { signal: null });
+    const results = await api(searchUrl, { timeoutMs: SEARCH_TIMEOUT_MS });
     switchView("discover");
     showSearchResults(results);
   } finally {
@@ -2481,7 +2585,7 @@ async function showAdminDashboard() {
   const content = document.getElementById("dialogContent");
   if (!dialog || !content) return;
 
-  content.innerHTML = `<div class="dialog-body" style="max-width: 560px;"><p class="eyebrow" style="color:var(--green);">YÖNETİCİ PANELİ</p><h2>Sistem İstatistikleri</h2><div id="adminStatsBody" style="margin-top:16px;"><span class="spinner"></span> Yükleniyor...</div></div>`;
+  content.innerHTML = `<div class="dialog-body" style="max-width: 560px;"><p class="eyebrow" style="color:var(--green-ink);">YÖNETİCİ PANELİ</p><h2>Sistem İstatistikleri</h2><div id="adminStatsBody" style="margin-top:16px;"><span class="spinner"></span> Yükleniyor...</div></div>`;
   if (!dialog.open) dialog.showModal();
   lucide.createIcons();
 
@@ -2513,11 +2617,11 @@ async function showAdminDashboard() {
     document.getElementById("adminStatsBody").innerHTML = `
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:20px;">
         <div style="background:rgba(40,122,80,0.07); border-radius:10px; padding:14px; text-align:center;">
-          <div style="font-size:28px; font-weight:800; color:#287a50;">${cache_hit_rate_pct}%</div>
+          <div style="font-size:28px; font-weight:800; color:var(--green-ink);">${cache_hit_rate_pct}%</div>
           <div style="font-size:11px; color:var(--ink-light); margin-top:4px;">Cache Hit Oranı</div>
         </div>
         <div style="background:rgba(40,122,80,0.07); border-radius:10px; padding:14px; text-align:center;">
-          <div style="font-size:28px; font-weight:800; color:#287a50;">${total_searches}</div>
+          <div style="font-size:28px; font-weight:800; color:var(--green-ink);">${total_searches}</div>
           <div style="font-size:11px; color:var(--ink-light); margin-top:4px;">Toplam Arama (7 gün)</div>
         </div>
       </div>
@@ -2591,7 +2695,7 @@ async function forceRefreshSearch(query, cacheKey) {
     if (state.userCoords && mode !== "global") {
       searchUrl += `&lat=${state.userCoords.lat}&lon=${state.userCoords.lng}`;
     }
-    const results = await api(searchUrl, { signal: null });
+    const results = await api(searchUrl, { timeoutMs: SEARCH_TIMEOUT_MS });
     showSearchResults(results);
     showToast("Fiyatlar güncellendi.");
   } catch (err) {
@@ -2651,17 +2755,21 @@ function renderMarketAnalysisBanner(analysis) {
     BEKLE: { bg: "rgba(217, 119, 6, 0.09)", border: "#d97706", badgeBg: "#d97706", text: "#b45309", icon: "🟡", label: "BEKLE / RADARA EKLE" },
     ALMA:  { bg: "rgba(220, 38, 38, 0.09)", border: "#dc2626", badgeBg: "#dc2626", text: "#b91c1c", icon: "🔴", label: "ALMA (ŞİŞİRİLMİŞ FİYAT)" },
   };
-  const theme = palette[analysis.verdict] || palette.MAKUL;
+  // Genel aramada farkli modeller listeleniyorsa (backend heterogeneous=true)
+  // tek bir firsat puani gostermek yaniltici -- notr "model sec" karti.
+  const theme = analysis.heterogeneous
+    ? { ...palette.MAKUL, icon: "🧭", label: "FARKLI MODELLER" }
+    : (palette[analysis.verdict] || palette.MAKUL);
 
   const cheapStore = analysis.cheapest_store ? storeDisplayName(analysis.cheapest_store) : "En Ucuz";
   const highStore = analysis.highest_store ? storeDisplayName(analysis.highest_store) : "En Pahalı";
 
   const fakeWarningHtml = analysis.fake_discount_count > 0
-    ? `<div style="margin-top:10px;padding:7px 10px;border-radius:6px;background:rgba(220,38,38,0.1);border:1px solid rgba(220,38,38,0.28);color:#b91c1c;font-size:11.5px;font-weight:700;display:flex;align-items:center;gap:6px;">
+    ? `<div style="margin-top:10px;padding:7px 10px;border-radius:6px;background:rgba(220,38,38,0.1);border:1px solid rgba(220,38,38,0.28);color:var(--danger-ink);font-size:11.5px;font-weight:700;display:flex;align-items:center;gap:6px;">
          <i data-lucide="shield-alert" style="width:14px;height:14px;flex-shrink:0;"></i>
          <span>Sahte İndirim Denetimi: ${analysis.fake_discount_count} satıcıda şişirilmiş eski fiyat tespit edildi!</span>
        </div>`
-    : `<div style="margin-top:10px;padding:6px 10px;border-radius:6px;background:rgba(22,163,74,0.08);border:1px solid rgba(22,163,74,0.2);color:#15803d;font-size:11px;font-weight:600;display:flex;align-items:center;gap:6px;">
+    : `<div style="margin-top:10px;padding:6px 10px;border-radius:6px;background:rgba(22,163,74,0.08);border:1px solid rgba(22,163,74,0.2);color:var(--ok-ink);font-size:11px;font-weight:600;display:flex;align-items:center;gap:6px;">
          <i data-lucide="shield-check" style="width:14px;height:14px;flex-shrink:0;"></i>
          <span>Sahte İndirim Denetimi: İncelenen ${analysis.store_count || 1} mağazada aldatıcı fiyat şişirmesi görülmedi.</span>
        </div>`;
@@ -2673,9 +2781,9 @@ function renderMarketAnalysisBanner(analysis) {
           <span style="background:${theme.badgeBg};color:#fff;font-size:11px;font-weight:800;padding:4px 10px;border-radius:6px;letter-spacing:0.4px;">
             ${theme.icon} KARAR: ${escapeHtml(theme.label)}
           </span>
-          <span style="font-size:12px;font-weight:800;color:${theme.text};background:rgba(255,255,255,0.75);padding:3px 8px;border-radius:6px;border:1px solid ${theme.border}44;">
+          ${analysis.heterogeneous ? "" : `<span style="font-size:12px;font-weight:800;color:${theme.text};background:rgba(255,255,255,0.75);padding:3px 8px;border-radius:6px;border:1px solid ${theme.border}44;">
             Fırsat Puanı: ${analysis.score}/100
-          </span>
+          </span>`}
         </div>
         <span style="font-size:11px;font-weight:700;color:var(--muted);">
           ${analysis.store_count || 1} Mağaza · ${analysis.offer_count || 1} Fiyat Kıyaslandı
@@ -2689,26 +2797,26 @@ function renderMarketAnalysisBanner(analysis) {
         ${escapeHtml(analysis.summary || "")}
       </p>
 
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:rgba(255,255,255,0.82);padding:10px;border-radius:8px;border:1px solid rgba(0,0,0,0.07);">
-        <div style="text-align:center;">
-          <div style="font-size:10px;font-weight:700;color:#15803d;text-transform:uppercase;">En Ucuz</div>
-          <div style="font-size:14px;font-weight:800;color:#15803d;margin-top:2px;">${currency.format(analysis.cheapest_price || 0)}</div>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:var(--surface-soft);padding:10px 6px;border-radius:8px;border:1px solid var(--line);">
+        <div style="text-align:center;min-width:0;">
+          <div style="font-size:10px;font-weight:700;color:var(--ok-ink);text-transform:uppercase;">En Ucuz</div>
+          <div style="font-size:clamp(11.5px,3.2vw,14px);font-weight:800;color:var(--ok-ink);margin-top:2px;white-space:nowrap;">${currency.format(analysis.cheapest_price || 0)}</div>
           <div style="font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(cheapStore)}</div>
         </div>
-        <div style="text-align:center;border-left:1px solid rgba(0,0,0,0.08);border-right:1px solid rgba(0,0,0,0.08);">
-          <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;">Piyasa Medyanı</div>
-          <div style="font-size:14px;font-weight:800;color:var(--ink);margin-top:2px;">${currency.format(analysis.median_price || 0)}</div>
+        <div style="text-align:center;min-width:0;border-left:1px solid rgba(0,0,0,0.08);border-right:1px solid rgba(0,0,0,0.08);padding:0 4px;">
+          <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;">Medyan</div>
+          <div style="font-size:clamp(11.5px,3.2vw,14px);font-weight:800;color:var(--ink);margin-top:2px;white-space:nowrap;">${currency.format(analysis.median_price || 0)}</div>
           <div style="font-size:10px;color:var(--muted);">Adil Değer</div>
         </div>
-        <div style="text-align:center;">
-          <div style="font-size:10px;font-weight:700;color:#b91c1c;text-transform:uppercase;">En Yüksek</div>
-          <div style="font-size:14px;font-weight:800;color:#b91c1c;margin-top:2px;">${currency.format(analysis.highest_price || 0)}</div>
+        <div style="text-align:center;min-width:0;">
+          <div style="font-size:10px;font-weight:700;color:var(--danger-ink);text-transform:uppercase;">En Yüksek</div>
+          <div style="font-size:clamp(11.5px,3.2vw,14px);font-weight:800;color:var(--danger-ink);margin-top:2px;white-space:nowrap;">${currency.format(analysis.highest_price || 0)}</div>
           <div style="font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(highStore)}</div>
         </div>
       </div>
 
       ${analysis.max_savings_tl >= 5 ? `
-        <div style="margin-top:8px;font-size:12px;font-weight:800;color:#15803d;text-align:center;">
+        <div style="margin-top:8px;font-size:12px;font-weight:800;color:var(--ok-ink);text-align:center;">
           💰 En ucuz mağazayı seçerek tam ${currency.format(analysis.max_savings_tl)} (%${Math.round(analysis.max_savings_pct || 0)}) tasarruf edersin!
         </div>
       ` : ""}
@@ -2724,14 +2832,25 @@ function showSearchResults(response) {
   window._lastSearchResponse = response;
   const allProducts = response.products || [];
   const activeStoreFilter = response._storeFilter || "ALL";
-  const activeSortMode = response._sortMode || "price_asc";
+  // #104: Market / temel tüketim kategorilerinde birim fiyat (₺/L, ₺/kg, ₺/adet, ₺/yaprak, ₺/yıkama) varsayılan sıralama
+  const _consumableUnits = new Set(["L", "kg", "adet", "yaprak", "yıkama", "rulo"]);
+  const _unitCount = allProducts.filter(p => p.extra_info?.unit_price > 0 && _consumableUnits.has(p.extra_info?.unit)).length;
+  const isConsumableDefault = isFeatureEnabled("unit_price_default_sort") && (
+    (response.category === "grocery" && _unitCount >= 2) ||
+    (allProducts.length >= 2 && _unitCount >= Math.ceil(allProducts.length * 0.5))
+  );
+  const activeSortMode = response._sortMode || (isConsumableDefault ? "unit_asc" : "price_asc");
 
   let products = allProducts.slice();
   if (activeStoreFilter !== "ALL") {
     products = products.filter(p => String(p.source || "").toLowerCase() === activeStoreFilter);
   }
+  // Yenilenmiş/outlet ürünler sorgu bunu istemedikçe sıfır ürünlerin
+  // arkasına (ama stokta olmayanların önüne) dizilir; backend sıralamasıyla aynı.
+  const queryWantsRefurb = /yenilen|refurb|outlet|ikinci el|2\. ?el/i.test(response.query || "");
+  const refurbRank = (item) => (!queryWantsRefurb && (item.condition === "refurbished" || item.extra_info?.refurbished)) ? 1 : 0;
   if (activeSortMode === "price_asc") {
-    products.sort((a, b) => (a.extra_info?.out_of_stock ? 1 : 0) - (b.extra_info?.out_of_stock ? 1 : 0) || (a.price || 0) - (b.price || 0));
+    products.sort((a, b) => (a.extra_info?.out_of_stock ? 1 : 0) - (b.extra_info?.out_of_stock ? 1 : 0) || refurbRank(a) - refurbRank(b) || (a.price || 0) - (b.price || 0));
   } else if (activeSortMode === "discount_desc") {
     const disc = (item) => (item.original_price && item.original_price > item.price && !item.extra_info?.fake_discount)
       ? (item.original_price - item.price) / item.original_price
@@ -2749,7 +2868,7 @@ function showSearchResults(response) {
     const c = response.clarification;
     content.innerHTML = `
       <div class="dialog-body" style="text-align: center; padding: 32px 20px;">
-        <i data-lucide="search" style="width: 40px; height: 40px; color: var(--green); margin-bottom: 14px;"></i>
+        <i data-lucide="search" style="width: 40px; height: 40px; color: var(--green-ink); margin-bottom: 14px;"></i>
         <h2 style="margin-bottom: 6px;">${escapeHtml(c.question)}</h2>
         <p style="color: var(--muted); margin-bottom: 20px; font-size: 13px;">Daha isabetli sonuçlar için bir seçenek seç.</p>
         <div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-bottom: 20px;">
@@ -2777,7 +2896,7 @@ function showSearchResults(response) {
       suggestionHtml = `
         <p style="margin-top: 16px; font-size: 15px; color: var(--ink);">
           Bunu mu demek istediniz:
-          <a href="#" style="color: var(--green); font-weight: 700; text-decoration: underline;" onclick="event.preventDefault(); triggerSuggestionSearch(${inlineJsArg(suggestion)});">
+          <a href="#" style="color: var(--green-ink); font-weight: 700; text-decoration: underline;" onclick="event.preventDefault(); triggerSuggestionSearch(${inlineJsArg(suggestion)});">
             ${escapeHtml(suggestion)}
           </a>
         </p>
@@ -2844,7 +2963,7 @@ function showSearchResults(response) {
     const chips = genericProductSizes[matchingKey];
     sizeChipsHtml = `
       <div class="search-refinement-chips" style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; align-items: center; background: rgba(40, 122, 80, 0.05); padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(40, 122, 80, 0.15);">
-        <span style="font-size: 11px; font-weight: 700; color: var(--green); margin-right: 4px;">EBAT HIZLI FİLTRE:</span>
+        <span style="font-size: 11px; font-weight: 700; color: var(--green-ink); margin-right: 4px;">EBAT HIZLI FİLTRE:</span>
         ${chips.map(sz => `
           <button type="button" class="secondary-button" style="padding: 4px 10px; border-radius: 12px; font-size: 10px; font-weight: 700; height: auto;" onclick="event.preventDefault(); triggerSuggestionSearch(${inlineJsArg(`${matchingKey} ${sz}`)});">
             ${escapeHtml(sz)}
@@ -2882,16 +3001,16 @@ function showSearchResults(response) {
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
           <span style="font-size:11px;font-weight:800;color:var(--muted);">SIRALA:</span>
           <button type="button" onclick="applySearchSortAndFilter('${escapeHtml(activeStoreFilter)}', 'price_asc')"
-            style="font-size:11px;font-weight:700;padding:4px 9px;border-radius:6px;cursor:pointer;border:1px solid ${activeSortMode === 'price_asc' ? '#287a50' : 'var(--line)'};background:${activeSortMode === 'price_asc' ? '#287a50' : '#fff'};color:${activeSortMode === 'price_asc' ? '#fff' : 'var(--ink)'};">
+            style="font-size:11px;font-weight:700;padding:4px 9px;border-radius:6px;cursor:pointer;border:1px solid ${activeSortMode === 'price_asc' ? '#287a50' : 'var(--line)'};background:${activeSortMode === 'price_asc' ? '#287a50' : 'var(--surface)'};color:${activeSortMode === 'price_asc' ? '#fff' : 'var(--ink)'};">
             En Ucuz Fiyat
           </button>
           <button type="button" onclick="applySearchSortAndFilter('${escapeHtml(activeStoreFilter)}', 'discount_desc')"
-            style="font-size:11px;font-weight:700;padding:4px 9px;border-radius:6px;cursor:pointer;border:1px solid ${activeSortMode === 'discount_desc' ? '#287a50' : 'var(--line)'};background:${activeSortMode === 'discount_desc' ? '#287a50' : '#fff'};color:${activeSortMode === 'discount_desc' ? '#fff' : 'var(--ink)'};">
+            style="font-size:11px;font-weight:700;padding:4px 9px;border-radius:6px;cursor:pointer;border:1px solid ${activeSortMode === 'discount_desc' ? '#287a50' : 'var(--line)'};background:${activeSortMode === 'discount_desc' ? '#287a50' : 'var(--surface)'};color:${activeSortMode === 'discount_desc' ? '#fff' : 'var(--ink)'};">
             Gerçek İndirim Oranı
           </button>
           <button type="button" onclick="applySearchSortAndFilter('${escapeHtml(activeStoreFilter)}', 'unit_asc')"
-            style="font-size:11px;font-weight:700;padding:4px 9px;border-radius:6px;cursor:pointer;border:1px solid ${activeSortMode === 'unit_asc' ? '#287a50' : 'var(--line)'};background:${activeSortMode === 'unit_asc' ? '#287a50' : '#fff'};color:${activeSortMode === 'unit_asc' ? '#fff' : 'var(--ink)'};">
-            Birim Fiyat (Lt/Kg)
+            style="font-size:11px;font-weight:700;padding:4px 9px;border-radius:6px;cursor:pointer;border:1px solid ${activeSortMode === 'unit_asc' ? '#287a50' : 'var(--line)'};background:${activeSortMode === 'unit_asc' ? '#287a50' : 'var(--surface)'};color:${activeSortMode === 'unit_asc' ? '#fff' : 'var(--ink)'};">
+            Birim Fiyat (₺/L · kg · adet · yaprak · yıkama)${isConsumableDefault ? " ★" : ""}
           </button>
         </div>
       </div>` : ""}
@@ -2899,7 +3018,7 @@ function showSearchResults(response) {
         <span style="font-size:11px;font-weight:800;color:var(--muted);">💳 KART NET FİYAT:</span>
         ${cardCampaigns.map(c => `
           <button type="button" class="card-campaign-pill" data-card-id="${c.id}" onclick="selectCardCampaign('${c.id}')"
-            style="font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:12px;cursor:pointer;border:1px solid ${selectedCard === c.id ? '#287a50' : 'var(--line)'};background:${selectedCard === c.id ? '#287a50' : '#fff'};color:${selectedCard === c.id ? '#fff' : 'var(--ink)'};">
+            style="font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:12px;cursor:pointer;border:1px solid ${selectedCard === c.id ? '#287a50' : 'var(--line)'};background:${selectedCard === c.id ? '#287a50' : 'var(--surface)'};color:${selectedCard === c.id ? '#fff' : 'var(--ink)'};">
             ${escapeHtml(c.label)}
           </button>
         `).join("")}
@@ -2908,12 +3027,12 @@ function showSearchResults(response) {
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
           <span style="font-size:11px;font-weight:800;color:var(--muted);">MAĞAZA:</span>
           <button type="button" onclick="applySearchSortAndFilter('ALL', '${escapeHtml(activeSortMode)}')"
-            style="font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:12px;cursor:pointer;border:1px solid ${activeStoreFilter === 'ALL' ? '#287a50' : 'var(--line)'};background:${activeStoreFilter === 'ALL' ? 'rgba(40,122,80,0.12)' : '#fff'};color:${activeStoreFilter === 'ALL' ? '#287a50' : 'var(--ink)'};">
+            style="font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:12px;cursor:pointer;border:1px solid ${activeStoreFilter === 'ALL' ? '#287a50' : 'var(--line)'};background:${activeStoreFilter === 'ALL' ? 'rgba(40,122,80,0.12)' : 'var(--surface)'};color:${activeStoreFilter === 'ALL' ? 'var(--green-ink)' : 'var(--ink)'};">
             Tümü (${allProducts.length})
           </button>
           ${storeKeys.map(sk => `
             <button type="button" onclick="applySearchSortAndFilter('${escapeHtml(sk)}', '${escapeHtml(activeSortMode)}')"
-              style="font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:12px;cursor:pointer;border:1px solid ${activeStoreFilter === sk ? '#287a50' : 'var(--line)'};background:${activeStoreFilter === sk ? 'rgba(40,122,80,0.12)' : '#fff'};color:${activeStoreFilter === sk ? '#287a50' : 'var(--ink)'};">
+              style="font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:12px;cursor:pointer;border:1px solid ${activeStoreFilter === sk ? '#287a50' : 'var(--line)'};background:${activeStoreFilter === sk ? 'rgba(40,122,80,0.12)' : 'var(--surface)'};color:${activeStoreFilter === sk ? 'var(--green-ink)' : 'var(--ink)'};">
               ${escapeHtml(storeDisplayName(sk))} (${storeCounts[sk]})
             </button>
           `).join("")}
@@ -2944,7 +3063,7 @@ function showSearchResults(response) {
     <div class="dialog-body" style="max-width: 100%; width: 100%;">
       <div class="search-result-header" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; padding-right: 36px; gap: 12px; flex-wrap: wrap;">
         <div>
-          <p class="eyebrow" style="color: var(--green); font-weight: 700; margin-bottom: 4px;">Karşılaştırma Sonuçları</p>
+          <p class="eyebrow" style="color: var(--green-ink); font-weight: 700; margin-bottom: 4px;">Karşılaştırma Sonuçları</p>
           <h2 style="margin: 0; font-size: 20px; padding-right: 0;">"${escapeHtml(originalQuery)}" İçin En İyi Teklifler</h2>
         </div>
         <button class="secondary-button" id="forceRefreshBtn" style="font-size: 12px; padding: 7px 13px; height: auto; flex-shrink: 0; white-space: nowrap; display: inline-flex; align-items: center; border-radius: 9px;"
@@ -2956,6 +3075,7 @@ function showSearchResults(response) {
       ${fallbackNoticeHtml}
       ${categoryHeaderHtml}
       ${buildDynamicBrandFilterHtml(allProducts, originalQuery)}
+      ${buildWarrantyFilterHtml(products)}
       <div id="searchResultsCardsList" style="display: flex; flex-direction: column; gap: 12px; max-height: 460px; overflow-y: auto; padding-right: 4px; margin-bottom: 18px;">
         ${products.map((item, index) => {
           const allLabels = [...(item.labels || [])];
@@ -2965,6 +3085,13 @@ function showSearchResults(response) {
           if (item.extra_info?.fake_discount && !allLabels.includes("Şişirilmiş İndirim")) {
             allLabels.unshift("Şişirilmiş İndirim");
           }
+          if ((item.condition === "refurbished" || item.extra_info?.refurbished) && !allLabels.includes("Yenilenmiş")) {
+            allLabels.unshift("Yenilenmiş");
+          }
+          if (item.extra_info?.warranty === "official") allLabels.push("Resmi Garanti");
+          if (item.extra_info?.warranty === "importer") allLabels.push("İthalatçı Garantili");
+          const colorList = Array.isArray(item.extra_info?.colors) ? item.extra_info.colors : [];
+          if (colorList.length > 1) allLabels.push(`${colorList.length} renk`);
           const badgesHtml = allLabels.map(lbl => {
             let colorClass = "bg-gray";
             let badgeTitle = "";
@@ -2977,6 +3104,10 @@ function showSearchResults(response) {
             if (lbl === "Şüpheli Fiyat") { colorClass = "bg-red"; badgeTitle = "Bu fiyat, ürünün geçmiş ortalama fiyatına göre anormal derecede düşük veya son anda yükseltilip indirim gösterilmiş olabilir. Satın almadan önce fiyat geçmişini kontrol et."; }
             if (lbl === "Birim Fiyat Riski") { colorClass = "bg-red"; badgeTitle = "Bu ürünün birim fiyatı (ör. ml/gr başına), aynı kategorideki diğer seçeneklere göre dezavantajlı."; }
             if (lbl === "Birim Fiyat Avantajı") colorClass = "bg-green";
+            if (/^\d+ renk$/.test(lbl)) { badgeTitle = `Bu mağazada şu renkler de var: ${colorList.join(", ")}. Gösterilen fiyat en ucuz rengin fiyatı.`; }
+            if (lbl === "Resmi Garanti") { colorClass = "bg-blue"; badgeTitle = "Mağaza başlığında Türkiye/resmi distribütör garantisi belirtilmiş. Satın almadan önce satıcı ve garanti belgesini mağazada kontrol et."; }
+            if (lbl === "İthalatçı Garantili") { badgeTitle = "İthalatçı firma garantisi: üretici/resmi distribütör garantisinden farklıdır; servis ve garanti koşullarını mağazada kontrol et."; }
+            if (lbl === "Yenilenmiş") { colorClass = "bg-yellow"; badgeTitle = "Yenilenmiş / ikinci el ürün (ör. A/B/C kalite, outlet). Sıfır ürünle aynı değildir; garanti ve kozmetik durumu mağazada kontrol et."; }
             const titleAttr = badgeTitle ? ` title="${escapeHtml(badgeTitle)}"` : "";
             return `<span class="analysis-status-badge ${colorClass}"${titleAttr} style="font-size: 10px; padding: 3px 7px; border-radius: 5px; font-weight: 800; text-transform: uppercase; cursor: ${badgeTitle ? "help" : "default"};">${escapeHtml(lbl)}</span>`;
           }).join(" ");
@@ -2989,10 +3120,10 @@ function showSearchResults(response) {
           const isCheapestNode = !isOutOfStock && item.price === cheapestPrice;
           const priceDisplayHtml = isOutOfStock
             ? `<strong style="font-size: 15px; color: var(--muted); font-style: italic;">Stokta Yok</strong>`
-            : `<strong style="font-size: 17px; font-weight: 800; color: ${isCheapestNode ? 'var(--green)' : 'var(--ink)'};" class="price-display-strong">${currency.format(item.price)}</strong>`;
+            : `<strong style="font-size: 17px; font-weight: 800; color: ${isCheapestNode ? 'var(--green-ink)' : 'var(--ink)'};" class="price-display-strong">${currency.format(item.price)}</strong>`;
 
           const storeLinkHtml = !isOutOfStock && item.url
-            ? `<a href="${escapeHtml(addAffiliateTag(item.url, item.source))}" target="_blank" rel="noopener noreferrer sponsored"
+            ? `<a href="${escapeHtml(addAffiliateTag(item.url, item.source))}" target="_blank" rel="sponsored nofollow noopener noreferrer"
                  class="secondary-button" style="padding: 7px 13px; font-size: 11.5px; font-weight: 700; height: auto; width: auto; border-radius: 8px; display: inline-flex; align-items: center; text-decoration: none;"
                  onclick="event.stopPropagation(); addToRecentlyViewed(state.searchResults[${index}]);">
                  <i data-lucide="external-link" style="width:12px; height:12px; margin-right:4px;"></i> Mağazaya Git
@@ -3004,8 +3135,10 @@ function showSearchResults(response) {
               <i data-lucide="info" style="width:12px; height:12px;"></i>
             </span>`;
 
-          const wrongMatchHtml = `<button type="button" class="wrong-match-link" onclick="event.stopPropagation(); reportWrongMatch(${index});">
+          const wrongMatchHtml = `<button type="button" class="wrong-match-link" onclick="event.stopPropagation(); reportWrongMatch(${index}, 'match');">
               Bu eşleşme yanlış
+            </button><button type="button" class="wrong-match-link" onclick="event.stopPropagation(); reportWrongMatch(${index}, 'price');">
+              Fiyat yanlış
             </button>`;
 
           const buttonHtml = isOutOfStock
@@ -3021,7 +3154,7 @@ function showSearchResults(response) {
                  <i data-lucide="shield-alert" style="width: 13px; height: 13px; flex-shrink: 0;"></i> Şüpheli Fiyat Uyarısı!
                </div>`
             : item.extra_info?.fake_discount
-            ? `<div style="display: flex; align-items: center; gap: 4px; color: #b91c1c; font-size: 11px; margin-top: 5px; font-weight: 700;">
+            ? `<div style="display: flex; align-items: center; gap: 4px; color: var(--danger-ink); font-size: 11px; margin-top: 5px; font-weight: 700;">
                  <i data-lucide="alert-triangle" style="width: 12px; height: 12px; flex-shrink: 0;"></i> ${escapeHtml(item.extra_info.fake_discount_note || "Şişirilmiş eski fiyat / sözde indirim")}
                </div>`
             : "";
@@ -3043,7 +3176,8 @@ function showSearchResults(response) {
 
           return `
             <div class="search-result-card"
-                 data-title-lower="${escapeHtml(String(item.title || "").toLowerCase())}"
+                 data-title-lower="${escapeHtml(foldTitleKey(String(item.title || "")))}"
+                 data-warranty="${escapeHtml(item.extra_info?.warranty || "")}"
                  data-base-price="${item.price}"
                  data-base-original-price="${item.original_price || 0}"
                  data-is-importer="false"
@@ -3061,7 +3195,7 @@ function showSearchResults(response) {
                   </div>
                   <h4 style="margin: 0 0 4px 0; font-size: 14px; font-weight: 700; line-height: 1.35; color: var(--ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</h4>
                   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--ink-2);">
-                    <span>${isLocal ? escapeHtml(item.delivery_time || "30-60 Dakika") : escapeHtml(item.delivery_time || "1-2 İş Günü Kargo")}</span>
+                    ${item.delivery_time ? `<span>${escapeHtml(item.delivery_time)}</span>` : ""}
                     ${unitPriceHtml}
                   </div>
                   ${suspiciousWarningHtml}
@@ -3072,7 +3206,7 @@ function showSearchResults(response) {
                     ${priceDisplayHtml}
                   </div>
                   ${originalPriceHtml}
-                  <span class="net-card-price-badge" data-raw-price="${Number(item.price || 0)}" style="display:none; font-size:10.5px; font-weight:700; color:#15803d; background:rgba(22,163,74,0.12); padding:2px 6px; border-radius:6px;"></span>
+                  <span class="net-card-price-badge" data-raw-price="${Number(item.price || 0)}" style="display:none; font-size:10.5px; font-weight:700; color:var(--ok-ink); background:rgba(22,163,74,0.12); padding:2px 6px; border-radius:6px;"></span>
                   ${(() => {
                     const t = item.price_trend;
                     if (!t) return "";
@@ -3086,10 +3220,17 @@ function showSearchResults(response) {
                 <div style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap;">
                   ${badgesHtml}
                   ${wrongMatchHtml}
+                  ${isFeatureEnabled("price_voting") ? `
+                    <span class="vote-pill-group" style="display:inline-flex;gap:4px;align-items:center;margin-left:4px;">
+                      <button type="button" class="wrong-match-link" title="Gerçek fırsat olarak oyla" onclick="event.stopPropagation(); voteProductOffer(${index}, 'real_deal', this);">🔥 Gerçek Fırsat</button>
+                      <button type="button" class="wrong-match-link" title="Stok tükendi bildir" onclick="event.stopPropagation(); voteProductOffer(${index}, 'out_of_stock', this);">🚫 Stok Bitti</button>
+                      <button type="button" class="wrong-match-link" title="Fiyat değişti bildir" onclick="event.stopPropagation(); voteProductOffer(${index}, 'price_changed', this);">🔄 Fiyat Değişti</button>
+                    </span>
+                  ` : ""}
                 </div>
                 <div style="display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; align-items: center; margin-left: auto;">
                   ${!isOutOfStock && item.price > 0 ? `
-                    <button type="button" class="secondary-button" title="Fiyat %10 düşünce hedef alarm kur" style="padding: 5px 8px; font-size: 10.5px; height: auto; width: auto; border-radius: 7px; border-color: rgba(217,119,6,0.35); color: #b45309; background: rgba(245,158,11,0.08);" onclick="event.stopPropagation(); trackSearchResultWithTarget(this, ${index}, 10);">
+                    <button type="button" class="secondary-button" title="Fiyat %10 düşünce hedef alarm kur" style="padding: 5px 8px; font-size: 10.5px; height: auto; width: auto; border-radius: 7px; border-color: rgba(217,119,6,0.35); color: var(--amber-ink); background: rgba(245,158,11,0.08);" onclick="event.stopPropagation(); trackSearchResultWithTarget(this, ${index}, 10);">
                       🎯 -%10 Alarm
                     </button>
                   ` : ""}
@@ -3111,7 +3252,12 @@ function showSearchResults(response) {
                               ✨ Dolabıma Ekle
                             </a>`;
                   })()}
-                  <button type="button" class="secondary-button" style="padding: 7px 11px; font-size: 11.5px; height: auto; width: auto; border-radius: 8px; border-color: rgba(40,122,80,0.35); color: var(--green);" onclick="event.stopPropagation(); addSearchResultToCart(${index}, this);">
+                  ${isFeatureEnabled("deal_share_card") && !isOutOfStock && item.price > 0 ? `
+                    <button type="button" class="secondary-button" title="Instagram / WhatsApp Story PNG kartı oluştur" style="padding: 5px 8px; font-size: 10.5px; height: auto; width: auto; border-radius: 7px;" onclick="event.stopPropagation(); shareDealAsPngCard(${index});">
+                      📸 Fırsatı Paylaş
+                    </button>
+                  ` : ""}
+                  <button type="button" class="secondary-button" style="padding: 7px 11px; font-size: 11.5px; height: auto; width: auto; border-radius: 8px; border-color: rgba(40,122,80,0.35); color: var(--green-ink);" onclick="event.stopPropagation(); addSearchResultToCart(${index}, this);">
                     <i data-lucide="shopping-cart" style="width:12px; height:12px; margin-right:4px;"></i> + Sepet
                   </button>
                   ${storeLinkHtml}
@@ -3122,6 +3268,7 @@ function showSearchResults(response) {
           `;
         }).join("")}
       </div>
+      <div id="searchAlternativesBlock" class="hidden" style="margin:12px 0;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);"></div>
       ${buildSmartDiscoveryExtensionHtml(originalQuery, response.category || "general")}
       <div class="dialog-actions" style="margin-top: 0;">
         <button class="secondary-button" type="button" onclick="closeDialog()" style="width: 100%;">Vazgeç</button>
@@ -3137,6 +3284,57 @@ function showSearchResults(response) {
     selectCardCampaign(window._almadanSelectedCard);
   }
   document.getElementById("searchSuggestDropdown")?.classList.add("hidden");
+  // #103: Az sonuçlu, stoksuz veya pahalı aramalarda aynı kategoride en yakın 3 muadil ürünü getir
+  if (isFeatureEnabled("product_alternatives") && (products.length < 4 || products.every(p => p.extra_info?.out_of_stock) || response.market_analysis?.verdict === "ALMA")) {
+    loadSearchAlternatives(originalQuery, response.category || "general", cheapestPrice || null);
+  }
+}
+
+window.voteProductOffer = async function(index, voteType, btnEl) {
+  const item = (state.searchResults || [])[index];
+  if (!item) return;
+  const pkey = `${item.source || "store"}::${item.title || ""}`;
+  if (btnEl) btnEl.disabled = true;
+  try {
+    const res = await api("/api/v1/products/vote", {
+      method: "POST",
+      body: JSON.stringify({ product_key: pkey, vote_type: voteType, title: item.title || "", source: item.source || "" }),
+      timeoutMs: 10000,
+    });
+    const cnt = res?.counts?.[voteType] || 1;
+    if (btnEl) {
+      const base = btnEl.textContent.replace(/\s*\(\d+\)$/, "");
+      btnEl.textContent = `${base} (${cnt})`;
+    }
+    showToast(res.duplicate ? "Bu ürün için oyun zaten kayıtlı." : "Geri bildirimin kaydedildi, teşekkürler!");
+  } catch (e) {
+    showToast(e.message || "Oylama kaydedilemedi.");
+  } finally {
+    if (btnEl) btnEl.disabled = false;
+  }
+};
+
+async function loadSearchAlternatives(query, category, maxPrice) {
+  const box = document.getElementById("searchAlternativesBlock");
+  if (!box || !query) return;
+  try {
+    let url = `/api/v1/products/alternatives?query=${encodeURIComponent(query)}&category=${encodeURIComponent(category || "general")}&limit=3`;
+    if (maxPrice && maxPrice > 0) url += `&max_price=${encodeURIComponent(maxPrice)}`;
+    const res = await api(url, { timeoutMs: 8000 });
+    const alts = res.alternatives || [];
+    if (!alts.length) return;
+    box.classList.remove("hidden");
+    box.innerHTML = `
+      <div style="font-size:12px;font-weight:800;color:var(--green-ink);margin-bottom:8px;">BENZER ALTERNATİFLER (${alts.length})</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;">
+        ${alts.map(a => `
+          <a href="${escapeHtml(a.url || "#")}" target="_blank" rel="sponsored nofollow noopener noreferrer" style="display:block;padding:10px;border:1px solid var(--border);border-radius:8px;text-decoration:none;color:var(--ink);">
+            <div style="font-size:12px;font-weight:700;line-height:1.35;margin-bottom:4px;">${escapeHtml((a.title || "").slice(0, 72))}</div>
+            <div style="font-size:13px;font-weight:800;color:var(--green-ink);">${currency.format(Number(a.price || 0))} · <span style="font-weight:600;color:var(--ink-2);">${escapeHtml(storeDisplayName(a.source || ""))}</span></div>
+          </a>
+        `).join("")}
+      </div>`;
+  } catch {}
 }
 
 window.addSearchResultToCart = function(index, btnEl) {
@@ -3189,22 +3387,37 @@ window.addSearchResultToCart = function(index, btnEl) {
   }
 };
 
+// Büyük/küçük harf ve I/İ/ı/i farkını yok sayan anahtar: "HUAWEI", "Huawei",
+// "İPHONE" ve "iPhone" aynı anahtara düşer (marka çipleri + filtre eşleşmesi).
+function foldTitleKey(text) {
+  return String(text || "")
+    .toLocaleLowerCase("tr-TR")
+    .replace(/ı/g, "i")
+    .replace(/i\u0307/g, "i");
+}
+
 function buildDynamicBrandFilterHtml(products, originalQuery) {
   if (!Array.isArray(products) || products.length < 2) return "";
   const stopWords = new Set(
-    String(originalQuery || "")
-      .toLowerCase()
+    foldTitleKey(originalQuery)
       .split(/\s+/)
       .concat(["ve", "ile", "için", "icin", "ml", "gr", "kg", "lt", "l", "adet", "paket", "set", "1", "2", "3", "4", "5", "6"])
   );
+  // Başlık başındaki durum/satış kelimeleri marka değildir ("Yenilenmiş
+  // Apple iPhone 15" → Apple). Türkçe küçültme: "YENİLENMİŞ".toLowerCase()
+  // noktalı "i̇" üretip aynı kelimeyi iki ayrı çip yapıyordu.
+  const conditionWords = new Set(["yenilenmiş", "yenilenmis", "yeni", "ikinci", "el", "2.el", "outlet", "teşhir", "teshir", "orijinal", "orjinal", "sıfır", "sifir", "kutulu", "distribütör", "ithalatçı", "ithalatçi"]);
+  const trLower = foldTitleKey;
   const tokenCounts = {};
   products.forEach((p) => {
-    const firstWord = String(p.title || "")
-      .trim()
-      .split(/\s+/)[0]
-      ?.replace(/[^\wğüşıöçĞÜŞİÖÇ'-]/gi, "");
+    const words = String(p.title || "").trim().split(/\s+/)
+      .map((w) => w.replace(/[^\wğüşıöçĞÜŞİÖÇ'-]/gi, ""))
+      .filter(Boolean);
+    let idx = 0;
+    while (idx < words.length && conditionWords.has(trLower(words[idx]))) idx += 1;
+    const firstWord = words[idx];
     if (!firstWord || firstWord.length < 2) return;
-    const key = firstWord.toLowerCase();
+    const key = trLower(firstWord);
     if (stopWords.has(key)) return;
     if (!tokenCounts[key]) tokenCounts[key] = { label: firstWord, count: 0 };
     tokenCounts[key].count += 1;
@@ -3224,7 +3437,7 @@ function buildDynamicBrandFilterHtml(products, originalQuery) {
       </button>
       ${brands.map(([key, info]) => `
         <button type="button" class="brand-filter-chip" data-brand="${escapeHtml(key)}" onclick="filterSearchResultsByBrand('${escapeHtml(key)}', this)"
-          style="font-size:11px;font-weight:600;padding:4px 10px;border-radius:999px;border:1px solid var(--border,#e6e4dd);background:#fff;color:var(--ink);cursor:pointer;">
+          style="font-size:11px;font-weight:600;padding:4px 10px;border-radius:999px;border:1px solid var(--border,#e6e4dd);background:var(--surface,#fff);color:var(--ink);cursor:pointer;">
           ${escapeHtml(info.label)} (${info.count})
         </button>
       `).join("")}
@@ -3235,19 +3448,38 @@ function buildDynamicBrandFilterHtml(products, originalQuery) {
 window.filterSearchResultsByBrand = function(brandKey, btnEl) {
   document.querySelectorAll(".brand-filter-chip").forEach((b) => {
     const active = b === btnEl;
-    b.style.background = active ? "#141715" : "#fff";
+    b.style.background = active ? "#141715" : "var(--surface, #fff)";
     b.style.color = active ? "#fff" : "var(--ink)";
     b.style.borderColor = active ? "#141715" : "var(--border,#e6e4dd)";
   });
-  document.querySelectorAll("#searchResultsCardsList .search-result-card").forEach((card) => {
-    if (brandKey === "ALL") {
-      card.style.display = "flex";
-      return;
-    }
-    const titleLower = card.getAttribute("data-title-lower") || "";
-    card.style.display = titleLower.includes(brandKey) ? "flex" : "none";
-  });
+  window._resultFilters = { ...(window._resultFilters || {}), brand: brandKey };
+  applyResultFilters();
 };
+
+// Marka ve garanti filtreleri birlikte uygulanır (biri diğerini ezmesin).
+function applyResultFilters() {
+  const f = window._resultFilters || {};
+  const brandKey = f.brand || "ALL";
+  document.querySelectorAll("#searchResultsCardsList .search-result-card").forEach((card) => {
+    const titleLower = card.getAttribute("data-title-lower") || "";
+    const brandOk = brandKey === "ALL" || titleLower.includes(brandKey);
+    const warrantyOk = !f.officialOnly || card.getAttribute("data-warranty") === "official";
+    card.style.display = brandOk && warrantyOk ? "flex" : "none";
+  });
+}
+
+function buildWarrantyFilterHtml(products) {
+  window._resultFilters = { brand: "ALL", officialOnly: false };
+  const list = Array.isArray(products) ? products : [];
+  const official = list.filter((p) => p.extra_info?.warranty === "official").length;
+  if (!official || official === list.length) return "";
+  return `
+    <label style="display:inline-flex;align-items:center;gap:6px;margin:0 0 12px;font-size:12px;font-weight:600;color:var(--ink-2);cursor:pointer;">
+      <input type="checkbox" onchange="window._resultFilters={...(window._resultFilters||{}),officialOnly:this.checked};applyResultFilters();">
+      Sadece resmi garantili (${official})
+    </label>`;
+}
+window.applyResultFilters = applyResultFilters;
 
 window.selectCardCampaign = function(cardId) {
   window._almadanSelectedCard = cardId || "none";
@@ -3256,7 +3488,7 @@ window.selectCardCampaign = function(cardId) {
 
   document.querySelectorAll(".card-campaign-pill").forEach(btn => {
     const active = btn.getAttribute("data-card-id") === camp.id;
-    btn.style.background = active ? "#287a50" : "#fff";
+    btn.style.background = active ? "#287a50" : "var(--surface, #fff)";
     btn.style.color = active ? "#fff" : "var(--ink)";
     btn.style.borderColor = active ? "#287a50" : "var(--line)";
   });
@@ -3281,7 +3513,7 @@ window.trackSearchResultWithTarget = async function(button, index, dropPct) {
   const targetPrice = Math.max(1, Math.round(item.price * (1 - dropPct / 100)));
   const extra = { ...(item.extra_info || {}), target_price: targetPrice };
   button.disabled = true;
-  button.textContent = "Kuruluyor...";
+  button.textContent = "Kuruluyor…";
   try {
     await api("/products", {
       method: "POST",
@@ -3345,7 +3577,7 @@ function buildSmartDiscoveryExtensionHtml(query, category) {
   return `
     <div style="margin-bottom:14px; padding:11px 14px; border-radius:10px; background:rgba(40,122,80,0.05); border:1px dashed rgba(40,122,80,0.3); display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
       <div style="font-size:12px; color:var(--ink);">
-        <strong style="color:var(--green);">💡 ${escapeHtml(muadilTitle)}</strong>
+        <strong style="color:var(--green-ink);">💡 ${escapeHtml(muadilTitle)}</strong>
         <span style="display:block; font-size:11.5px; color:var(--ink-2); margin-top:2px;">${escapeHtml(muadilQuery)}</span>
       </div>
       <button type="button" class="secondary-button" style="font-size:11.5px; padding:6px 12px; height:auto; border-radius:8px; white-space:nowrap;" onclick="closeDialog(); runTextProductSearch(${inlineJsArg(muadilQuery)});">
@@ -3427,20 +3659,24 @@ window.applySearchSortAndFilter = function(storeFilter, sortMode) {
 })();
 
 
-async function reportWrongMatch(index) {
+async function reportWrongMatch(index, kind = "match") {
   const item = state.searchResults ? state.searchResults[index] : null;
   if (!item) return;
   try {
     await api("/api/feedback/wrong-match", {
       method: "POST",
       body: JSON.stringify({
+        kind,
+        shown_price: Number(item.price) || null,
         query: window._lastSearchQuery || "",
         product_title: item.title || "",
         product_source: item.source || "",
         product_url: item.url || "",
       }),
     });
-    showToast("Bildirdiğin için teşekkürler, eşleşmeyi inceleyeceğiz.");
+    showToast(kind === "price"
+      ? "Teşekkürler! Bu fiyatı mağazadan tekrar kontrol edeceğiz."
+      : "Bildirdiğin için teşekkürler, eşleşmeyi inceleyeceğiz.");
   } catch (e) {
     showToast("Geri bildirim gönderilemedi, lütfen tekrar dene.");
   }
@@ -3569,7 +3805,7 @@ function showParsedProduct(parsed) {
           <span>Toplam Servis Sayısı</span>
           <input id="parsedServings" type="number" value="${parsed.extra_info && parsed.extra_info.servings ? parsed.extra_info.servings : ""}" placeholder="Örn. 60">
         </label>
-        <div id="parsedServingPriceRow" class="form-hint" style="margin-top: -6px; color: var(--green); font-weight: 700; min-height: 16px;"></div>
+        <div id="parsedServingPriceRow" class="form-hint" style="margin-top: -6px; color: var(--green-ink); font-weight: 700; min-height: 16px;"></div>
         ` : ""}
         ${isCosmetics ? `
         <label class="manual-field">
@@ -3590,7 +3826,7 @@ function showParsedProduct(parsed) {
         <p id="parsedPriceHistoryEmptyState" class="hidden" style="font-size: 12px; color: var(--muted); margin: 0; padding: 8px 0; text-align: center;">Bu ürün için henüz fiyat geçmişi kaydı yok. Fiyat değişimleri izlendikçe burada görünecek.</p>
         <div id="parsedPriceHistoryChartInner">
           <p class="source-name" style="margin-top: 0; margin-bottom: 8px; font-weight: 600; color: var(--ink);">Fiyat Değişim Grafiği (Son 90 Gün)</p>
-          <p id="priceHistoryLowestInfo" style="font-size:12px; color:var(--green); font-weight:700; margin:0 0 8px;"></p>
+          <p id="priceHistoryLowestInfo" style="font-size:12px; color:var(--green-ink); font-weight:700; margin:0 0 8px;"></p>
           <div style="position: relative; height: 160px; width: 100%;">
             <canvas id="parsedPriceHistoryChart"></canvas>
           </div>
@@ -3608,7 +3844,7 @@ function showParsedProduct(parsed) {
       <p class="dialog-error" id="trackProductError" hidden></p>
       <div class="dialog-actions" style="display:flex; flex-direction:column; gap:8px;">
         ${parsed.canonical_url ? `
-        <a class="primary-button" style="width:100%; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; gap:8px;" href="${escapeHtml(parsed.canonical_url)}" target="_blank" rel="noopener sponsored" onclick="trackStoreVisit(state.parsedProduct)">
+        <a class="primary-button" style="width:100%; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; gap:8px;" href="${escapeHtml(parsed.canonical_url)}" target="_blank" rel="sponsored nofollow noopener noreferrer" onclick="trackStoreVisit(state.parsedProduct)">
           <i data-lucide="external-link" style="width:16px;height:16px;"></i>
           Mağazaya Git
         </a>
@@ -3668,10 +3904,10 @@ async function findAlternativeSellers(parsed) {
   // Bekleme boyunca kullanıcıyı oyalayan, gerçekte olan işi yansıtan
   // dönen durum metni (mağaza taraması -> AI doğrulama -> son adım).
   const statusPhases = [
-    "Mağazalar taranıyor...",
-    "Fiyatlar karşılaştırılıyor...",
-    "Doğru ürün eşleştiriliyor (AI)...",
-    "Neredeyse hazır...",
+    "Mağazalar taranıyor…",
+    "Fiyatlar karşılaştırılıyor…",
+    "Doğru ürün eşleştiriliyor (AI)…",
+    "Neredeyse hazır…",
   ];
   let phaseIndex = 0;
   const statusEl = document.getElementById("altSellersStatusText");
@@ -3698,7 +3934,7 @@ async function findAlternativeSellers(parsed) {
         container.innerHTML = `
           <p style="font-size:12px; color:#a0aab0; margin:0 0 8px; text-align:center;">Otomatik eşleşme bulunamadı — bu mağazalarda arayabilirsin:</p>
           <div style="display:flex; flex-wrap:wrap; gap:6px; justify-content:center;">
-            ${links.map(l => `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" style="font-size:12px; padding:6px 10px; border:1px solid var(--border); border-radius:8px; text-decoration:none; color:var(--ink); font-weight:600;">🔎 ${escapeHtml(l.label)}</a>`).join("")}
+            ${links.map(l => `<a href="${escapeHtml(l.url)}" target="_blank" rel="nofollow noopener noreferrer" style="font-size:12px; padding:6px 10px; border:1px solid var(--border); border-radius:8px; text-decoration:none; color:var(--ink); font-weight:600;">🔎 ${escapeHtml(l.label)}</a>`).join("")}
           </div>`;
       } else {
         container.innerHTML = `<p style="font-size:12px; color:#a0aab0; margin:0; text-align:center;">Alternatif satıcı bulunamadı.</p>`;
@@ -3715,7 +3951,7 @@ async function findAlternativeSellers(parsed) {
           fakeDiscountWarning = `
             <div style="margin-bottom: 12px; padding: 10px; border-radius: 6px; background: rgba(255, 60, 60, 0.1); border: 1px solid rgba(255, 60, 60, 0.3); color: #ff6b6b; font-size: 13px;">
               <strong style="display:flex; align-items:center; gap:4px;"><i data-lucide="alert-triangle" style="width:14px;height:14px;"></i> Sahte İndirim Tespit Edildi!</strong>
-              <div style="margin-top:4px; opacity:0.9;">Mağaza ürünün ₺${parsed.original_price.toFixed(2)} değerinden düştüğünü iddia ediyor, ancak piyasa ortalaması zaten ₺${avgPrice.toFixed(2)} seviyesinde.</div>
+              <div style="margin-top:4px; opacity:0.9;">Mağaza ürünün ${currency.format(parsed.original_price)} değerinden düştüğünü iddia ediyor, ancak piyasa ortalaması zaten ${currency.format(avgPrice)} seviyesinde.</div>
             </div>
           `;
         }
@@ -3730,7 +3966,7 @@ async function findAlternativeSellers(parsed) {
 
     let html = urlAnalysisHtml + fakeDiscountWarning + `
       <div style="font-size:11px;font-weight:700;color:var(--ink-2);margin-bottom:8px;letter-spacing:.5px;text-transform:uppercase;">
-        ${alts.length} Mağaza Karşılaştırması ${maxPrice2 > minPrice2 + 1 ? `· <span style="color:#287a50;">₺${(maxPrice2-minPrice2).toFixed(2)} tasarruf mümkün</span>` : ""}
+        ${alts.length} Mağaza Karşılaştırması ${maxPrice2 > minPrice2 + 1 ? `· <span style="color:var(--green-ink);">${currency.format((maxPrice2-minPrice2))} tasarruf mümkün</span>` : ""}
       </div>
       <div style="display:flex;flex-direction:column;gap:7px;">`;
 
@@ -3749,8 +3985,8 @@ async function findAlternativeSellers(parsed) {
 
       const badgesHtml = badges.length > 0 ? `<div style="display:flex;gap:3px;flex-wrap:wrap;margin-top:3px;">${badges.join("")}</div>` : "";
 
-      let finalPrice = `₺${a.price.toFixed(2)}`;
-      let oldPriceDisplay = a.original_price && a.original_price > a.price ? `<span style="font-size:10px;color:var(--ink-2);text-decoration:line-through;margin-left:4px;">₺${a.original_price.toFixed(2)}</span>` : "";
+      let finalPrice = `${currency.format(a.price)}`;
+      let oldPriceDisplay = a.original_price && a.original_price > a.price ? `<span style="font-size:10px;color:var(--ink-2);text-decoration:line-through;margin-left:4px;">${currency.format(a.original_price)}</span>` : "";
 
       html += `
         <div class="alt-seller-card" onclick="selectAlternativeSeller(this)" data-alt='${altJson}'
@@ -3767,7 +4003,7 @@ async function findAlternativeSellers(parsed) {
           </div>
           <div style="font-weight:800;color:var(--green-dark);text-align:right;flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;">
             <span style="font-size:15px;">${finalPrice}${oldPriceDisplay}</span>
-            ${savingVsMax > 1 ? `<span style="font-size:10px;color:#287a50;font-weight:700;">−₺${savingVsMax.toFixed(0)}</span>` : ""}
+            ${savingVsMax > 1 ? `<span style="font-size:10px;color:var(--green-ink);font-weight:700;">−₺${savingVsMax.toFixed(0)}</span>` : ""}
           </div>
         </div>
       `;
@@ -3923,7 +4159,7 @@ async function trackParsedProduct() {
     // Misafir kullanıcılar için tarayıcı bildirimi (Web Push) açma daveti
     if (!state.auth.user && Notification.permission !== "granted" && Notification.permission !== "denied") {
       setTimeout(() => {
-        if (confirm("Takip ettiğiniz ürünün fiyatı düştüğünde tarayıcı bildirimi almak ister misiniz?")) {
+        if (confirm("Takip ettiğin ürünün fiyatı düştüğünde tarayıcı bildirimi almak ister misin?")) {
           enablePushNotifications();
         }
       }, 800);
@@ -4124,14 +4360,14 @@ function openProduct(id) {
       <div class="price-chart-container" style="margin: 18px 0; padding: 12px; background: #f4f6f2; border: 1px solid var(--line); border-radius: 8px;">
         <p class="source-name" style="margin-top: 0; margin-bottom: 10px; font-weight: 700; color: var(--green-dark); display: flex; align-items: center; justify-content: space-between;">
           <span style="display: flex; align-items: center; gap: 6px;"><i data-lucide="arrow-left-right" style="width: 14px; height: 14px;"></i> Diğer Mağazalardaki Fiyatlar</span>
-          <button onclick="refreshProductComparison('${product.id}')" style="background: none; border: none; color: var(--green); font-size: 11px; font-weight: 700; cursor: pointer; padding: 0; display: flex; align-items: center; gap: 4px;">
+          <button onclick="refreshProductComparison('${product.id}')" style="background: none; border: none; color: var(--green-ink); font-size: 11px; font-weight: 700; cursor: pointer; padding: 0; display: flex; align-items: center; gap: 4px;">
             <i data-lucide="refresh-cw" style="width: 11px; height: 11px;"></i> Yenile
           </button>
         </p>
         <div style="display: flex; flex-direction: column; gap: 8px;">
           ${comparison.map((item, idx) => {
             const isCheapest = idx === 0 && item.price < product.current_price;
-            const borderStyle = isCheapest ? "border: 1px solid var(--green); background: #eaf6ec;" : "border: 1px solid var(--line); background: white;";
+            const borderStyle = isCheapest ? "border: 1px solid var(--green); background: var(--green-bg);" : "border: 1px solid var(--line); background: var(--surface);";
             const badgeStyle = isCheapest ? "background: var(--green); color: white; padding: 2px 4px; border-radius: 4px; font-size: 9px; font-weight: 800; margin-left: 4px;" : "";
             return `
             <div style="display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-radius: 6px; ${borderStyle}">
@@ -4390,7 +4626,7 @@ window.submitProductReview = async function(productId) {
       body: JSON.stringify({ rating: parseInt(ratingInput.value, 10) || 5, comment: comment })
     });
     commentInput.value = "";
-    showToast("Yorumunuz eklendi!");
+    showToast("Yorumun eklendi!");
     loadProductReviews(productId);
   } catch (e) {
     showToast(e.message || "Yorum eklenirken hata oluştu.");
@@ -4470,7 +4706,7 @@ async function shareProduct(productId) {
 }
 
 async function refreshSingleProduct(productId) {
-  showToast("Ürünün güncel fiyatı kontrol ediliyor...");
+  showToast("Ürünün güncel fiyatı kontrol ediliyor…");
 
   try {
     const result = await api(`/products/${productId}/refresh`, {
@@ -4600,9 +4836,46 @@ async function showNotifications() {
 async function registerServiceWorker() {
   if (!("serviceWorker" in navigator)) return null;
   try {
-    return await navigator.serviceWorker.register("/static/sw.js");
-  } catch {
+    // Kök yoldan kayıt: /static/sw.js'in kapsamı yalnızca /static/ idi, ana
+    // sayfayı (/) offline sunamıyordu ve 7 gün önbellekte kalıyordu.
+    // /sw.js no-cache ile servis ediliyor (app/main.py).
+    const regs = await navigator.serviceWorker.getRegistrations();
+    const legacy = regs.filter((r) => (r.scope || "").endsWith("/static/"));
+    const legacySubs = [];
+    for (const r of legacy) {
+      const sub = await r.pushManager?.getSubscription().catch(() => null);
+      if (sub) legacySubs.push(sub.toJSON());
+      await r.unregister().catch(() => false);
+    }
+    const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+    if (legacySubs.length && "Notification" in window && Notification.permission === "granted") {
+      migrateLegacyPushSubscriptions(legacySubs).catch((err) => console.debug("Push aboneliği taşınamadı:", err));
+    }
+    return registration;
+  } catch (err) {
+    console.debug("Service worker kaydı başarısız:", err);
     return null;
+  }
+}
+
+// Eski /static/ kapsamlı SW'deki push aboneliğini yeni kök kayda taşır;
+// aksi halde bildirim açmış kullanıcılar sessizce bildirim almayı keserdi.
+async function migrateLegacyPushSubscriptions(legacySubs) {
+  const config = await api("/push/config");
+  if (!config?.enabled || !config.public_key) return;
+  const registration = await navigator.serviceWorker.ready;
+  let subscription = await registration.pushManager.getSubscription();
+  if (!subscription) {
+    subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(config.public_key),
+    });
+  }
+  await api("/push/subscriptions", { method: "POST", body: JSON.stringify(subscription.toJSON()) });
+  for (const old of legacySubs) {
+    if (old.endpoint && old.endpoint !== subscription.endpoint) {
+      await api("/push/subscriptions", { method: "DELETE", body: JSON.stringify(old) }).catch(() => null);
+    }
   }
 }
 
@@ -4765,7 +5038,7 @@ async function pasteUrl() {
 }
 
 async function refreshProductComparison(productId) {
-  showToast("Diğer mağazalardaki fiyatlar sorgulanıyor...");
+  showToast("Diğer mağazalardaki fiyatlar sorgulanıyor…");
   try {
     const updated = await api(`/products/${productId}/compare`, {
       method: "POST",
@@ -4961,7 +5234,7 @@ function addQuickCartItem() {
 
 function clearCart() {
   if (state.cart.length === 0) return;
-  const confirmed = window.confirm("Tüm sepeti temizlemek istediğinizden emin misiniz?");
+  const confirmed = window.confirm("Tüm sepeti temizlemek istediğine emin misin?");
   if (!confirmed) return;
 
   state.cart = [];
@@ -5063,26 +5336,19 @@ async function loadCartFromBackend() {
 /* SCANNERS AND OCR SIMULATION */
 function toggleScannerArea(type) {
   const area = document.getElementById("barcodeOcrInputArea");
-  const barcode = document.getElementById("barcodeScannerArea");
   const ocr = document.getElementById("receiptOcrUploadArea");
 
   if (type === "barcode") {
-    const isHidden = barcode.classList.contains("hidden");
-    area.classList.toggle("hidden", !isHidden);
-    barcode.classList.toggle("hidden", !isHidden);
-    ocr.classList.add("hidden");
-    if (isHidden) {
-      document.getElementById("barcodeFallbackArea")?.classList.remove("hidden");
-      startLiveBarcodeScanner();
-    } else {
-      stopLiveBarcodeScanner();
-    }
+    // #51: Sepetteki barkod tarama da tek yeniden kullanılabilir barkod bileşenini açar
+    if (ocr) ocr.classList.add("hidden");
+    if (area) area.classList.add("hidden");
+    openBarcodeScanner({ mode: "cart" });
   } else {
+    closeMainBarcodeScanner();
+    if (!area || !ocr) return;
     const isHidden = ocr.classList.contains("hidden");
     area.classList.toggle("hidden", !isHidden);
     ocr.classList.toggle("hidden", !isHidden);
-    barcode.classList.add("hidden");
-    stopLiveBarcodeScanner();
   }
 }
 
@@ -5095,19 +5361,19 @@ async function startLiveBarcodeScanner() {
   const reader = document.getElementById("html5QrCodeReader");
   if (!reader) return;
   if (liveBarcodeScannerRunning) return;
-  updateBarcodeScanStatus("Kamera tarayıcı hazırlanıyor...");
+  updateBarcodeScanStatus("Kamera tarayıcı hazırlanıyor…");
   try {
     await ensureHtml5Qrcode();
   } catch {
-    updateBarcodeScanStatus("Kamera tarayici kutuphanesi yuklenemedi.");
-    showToast("Barkod tarayici yuklenemedi. Internet baglantisini kontrol edin.");
+    updateBarcodeScanStatus("Kamera tarayıcı kütüphanesi yüklenemedi.");
+    showToast("Barkod tarayıcı yüklenemedi. İnternet bağlantını kontrol et.");
     document.getElementById("barcodeFallbackArea")?.classList.remove("hidden");
     return;
   }
 
   liveBarcodeScanLocked = false;
   lastLiveBarcode = "";
-  updateBarcodeScanStatus("Kamera izni bekleniyor...");
+  updateBarcodeScanStatus("Kamera izni bekleniyor…");
 
   try {
     if (!liveBarcodeScanner) {
@@ -5140,26 +5406,26 @@ async function startLiveBarcodeScanner() {
         if (liveBarcodeScanLocked || code === lastLiveBarcode || !validLen) return;
         liveBarcodeScanLocked = true;
         lastLiveBarcode = code;
-        updateBarcodeScanStatus(`${code} yakalandi. Urun sorgulaniyor...`);
+        updateBarcodeScanStatus(`${code} okundu. Ürün sorgulanıyor...`);
         await stopLiveBarcodeScanner();
         await lookupAndAddBarcode(code);
       },
       () => {},
     );
     liveBarcodeScannerRunning = true;
-    updateBarcodeScanStatus("Barkodu cercevenin icine hizalayin.");
+    updateBarcodeScanStatus("Barkodu çerçevenin içine hizala.");
   } catch (error) {
     liveBarcodeScannerRunning = false;
     liveBarcodeScanLocked = false;
-    updateBarcodeScanStatus("Kamera baslatilamadi.");
-    showToast(`Kamera acilamadi: ${escapeHtml(String(error.message || error))}`);
+    updateBarcodeScanStatus("Kamera başlatılamadı.");
+    showToast(`Kamera açılamadı: ${escapeHtml(String(error.message || error))}`);
     document.getElementById("barcodeFallbackArea")?.classList.remove("hidden");
   }
 }
 
 async function stopLiveBarcodeScanner() {
   if (!liveBarcodeScanner || !liveBarcodeScannerRunning) {
-    updateBarcodeScanStatus("Tarayici durduruldu.");
+    updateBarcodeScanStatus("Tarayıcı durduruldu.");
     return;
   }
   try {
@@ -5169,14 +5435,14 @@ async function stopLiveBarcodeScanner() {
     console.warn("Barkod kamerasi durdurulamadi:", error);
   } finally {
     liveBarcodeScannerRunning = false;
-    updateBarcodeScanStatus("Tarayici durduruldu.");
+    updateBarcodeScanStatus("Tarayıcı durduruldu.");
   }
 }
 
 async function runBarcodeScan() {
-  const code = document.getElementById("barcodeSelector").value;
+  const code = (document.getElementById("barcodeSelector").value || "").trim();
   if (!code) {
-    showToast("Lütfen bir barkod seçin.");
+    showToast("Barkod numarasını yaz.");
     return;
   }
 
@@ -5191,8 +5457,8 @@ async function lookupAndAddBarcode(code) {
     return;
   }
 
-  updateBarcodeScanStatus("Ürün sorgulanıyor...");
-  showToast("Barkod taraniyor...");
+  updateBarcodeScanStatus("Ürün sorgulanıyor…");
+  showToast("Barkod taranıyor…");
 
   let res;
   try {
@@ -5283,7 +5549,7 @@ function showBarcodeCategoryMismatch(productTitle, searchQuery, suggestedCategor
     <div class="dialog-body" style="max-width: 420px;">
       <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px;">
         <div style="width: 40px; height: 40px; background: rgba(40,122,80,0.1); border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-          <i data-lucide="${catInfo.icon}" style="width: 18px; height: 18px; color: #287a50;"></i>
+          <i data-lucide="${catInfo.icon}" style="width: 18px; height: 18px; color: var(--green-ink);"></i>
         </div>
         <div>
           <h3 style="margin: 0 0 2px; font-size: 16px;">Ürün sepete eklendi</h3>
@@ -5298,7 +5564,7 @@ function showBarcodeCategoryMismatch(productTitle, searchQuery, suggestedCategor
         </div>
         <p style="margin: 0; font-size: 12px; color: var(--ink); line-height: 1.5;">
           "<strong>${escapeHtml(productTitle)}</strong>" gıda marketi değil, <strong>${catInfo.label}</strong>nda satılır.
-          Fiyat karşılaştırması için doğru mağazalarda arama yapabilirsiniz.
+          Fiyat karşılaştırması için doğru mağazalarda arama yapabilirsin.
         </p>
       </div>
 
@@ -5335,9 +5601,9 @@ function resolveClarificationSearch(query, category) {
     searchUrl += `&lat=${state.userCoords.lat}&lon=${state.userCoords.lng}`;
   }
 
-  api(searchUrl, { signal: null })
+  api(searchUrl, { timeoutMs: SEARCH_TIMEOUT_MS })
     .then(results => showSearchResults(results))
-    .catch(() => showToast("Arama başarısız, lütfen tekrar deneyin."))
+    .catch((err) => showSearchError(query, err))
     .finally(() => { if (overlay) overlay.style.display = "none"; });
 }
 
@@ -5358,9 +5624,9 @@ function triggerCategorySearch(query, category) {
     searchUrl += `&lat=${state.userCoords.lat}&lon=${state.userCoords.lng}`;
   }
 
-  api(searchUrl, { signal: null })
+  api(searchUrl, { timeoutMs: SEARCH_TIMEOUT_MS })
     .then(results => showSearchResults(results))
-    .catch(() => showToast("Arama başarısız, lütfen tekrar deneyin."))
+    .catch((err) => showSearchError(query, err))
     .finally(() => { if (overlay) overlay.style.display = "none"; });
 }
 
@@ -5383,7 +5649,7 @@ function showBarcodeManualEntry(barcode, errorMsg) {
 
       <div class="page-guide" style="margin-bottom: 16px;">
         <i data-lucide="info"></i>
-        <span style="font-size: 12px;">${escapeHtml(errorMsg || "Bu barkod veritabanlarımızda bulunamadı.")} Ürünü manuel olarak ekleyebilirsiniz.</span>
+        <span style="font-size: 12px;">${escapeHtml(errorMsg || "Bu barkod veritabanlarımızda bulunamadı.")} Ürünü elle ekleyebilirsin.</span>
       </div>
 
       <div style="display: flex; flex-direction: column; gap: 10px;">
@@ -5439,7 +5705,7 @@ async function scanBarcodeImage(event) {
   if (!file) return;
 
   if (!("BarcodeDetector" in window)) {
-    showToast("Bu tarayıcı fotoğraftan barkod okumayı desteklemiyor. Demo barkod listesini kullanabilirsin.");
+    showToast("Bu tarayıcı fotoğraftan barkod okumayı desteklemiyor. Barkod numarasını elle yazabilirsin.");
     return;
   }
 
@@ -5567,7 +5833,7 @@ window.runDemoReceiptOcr = async function() {
   };
   if (status) {
     status.className = "receipt-upload-status loading";
-    status.textContent = "Örnek fiş analiz ediliyor...";
+    status.textContent = "Örnek fiş analiz ediliyor…";
   }
   try {
     const res = await api("/api/ocr/receipt", {
@@ -5579,6 +5845,7 @@ window.runDemoReceiptOcr = async function() {
     });
     const detectedItems = Array.isArray(res.detected_items) ? res.detected_items : [];
     state.pendingReceipt = {
+      demo: true,
       store: res.store || "migros",
       purchased_at: res.purchased_at || new Date().toISOString().slice(0, 10),
       payment_method: res.payment_method || "card",
@@ -5596,7 +5863,7 @@ window.runDemoReceiptOcr = async function() {
     renderReceiptReview();
     if (status) {
       status.className = "receipt-upload-status success";
-      status.textContent = "Örnek fiş başarıyla okundu — aşağıdan kontrol edip kaydedebilirsiniz.";
+      status.textContent = "Örnek fiş gösteriliyor — gerçek fişini yüklediğinde ürünler aynı şekilde listelenir.";
     }
     panel?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     showToast("Örnek fiş okundu!");
@@ -5635,7 +5902,9 @@ function renderReceiptReview() {
   panel.classList.remove("hidden");
   panel.innerHTML = `
     <div class="receipt-success-card">
-      <strong>Fiş Okundu — Bilgileri Kontrol Edip Kaydedin (${itemsList.length} ürün)</strong>
+      <strong>${receipt.demo
+        ? `Örnek fiş — yalnızca nasıl çalıştığını göstermek için (${itemsList.length} ürün)`
+        : `Fiş Okundu — Bilgileri Kontrol Edip Kaydet (${itemsList.length} ürün)`}</strong>
     </div>
     <div class="receipt-review-meta">
       <label>Mağaza
@@ -5658,27 +5927,73 @@ function renderReceiptReview() {
           value="${Number(receipt.total || calculatePendingReceiptTotal()).toFixed(2)}">
       </label>
     </div>
-    ${itemsList.length > 0 ? `
-      <div class="receipt-history-products" style="margin: 10px 0;">
-        ${itemsList.map((item, idx) => `
-          <div class="receipt-history-product" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-            <span>${escapeHtml(item.title || "")}${Number(item.quantity || 1) > 1 ? ` × ${item.quantity}` : ""}</span>
-            <span style="display:flex; align-items:center; gap:6px;">
-              <strong>${currency.format(Number(item.price || 0) * Number(item.quantity || 1))}</strong>
-              <button type="button" class="icon-button light" onclick="removePendingReceiptItem(${idx})" title="Kalemi çıkar">✕</button>
-            </span>
-          </div>
-        `).join("")}
-      </div>
-    ` : ""}
+    <div class="receipt-verify-table-wrap">
+      <table class="receipt-verify-table" aria-label="Fiş kalemleri doğrulama tablosu">
+        <thead>
+          <tr>
+            <th>Ürün Adı</th>
+            <th style="width:68px;">Adet</th>
+            <th style="width:94px;">Birim (₺)</th>
+            <th style="width:110px;">Kategori</th>
+            <th style="width:86px;">Tutar</th>
+            <th style="width:36px;"></th>
+          </tr>
+        </thead>
+        <tbody>
+          ${itemsList.map((item, idx) => {
+            const qty = Number(item.quantity || 1);
+            const price = Number(item.price || 0);
+            return `
+            <tr>
+              <td data-label="Ürün adı" class="rv-name"><input type="text" aria-label="Ürün adı ${idx + 1}" value="${escapeHtml(item.title || "")}" onchange="updatePendingReceiptItem(${idx}, 'title', this.value)"></td>
+              <td data-label="Adet"><input type="number" inputmode="decimal" min="0.1" step="0.1" aria-label="Adet ${idx + 1}" value="${qty}" onchange="updatePendingReceiptItem(${idx}, 'quantity', this.value)"></td>
+              <td data-label="Birim ₺"><input type="number" inputmode="decimal" min="0" step="0.01" aria-label="Birim fiyat ${idx + 1}" value="${price.toFixed(2)}" onchange="updatePendingReceiptItem(${idx}, 'price', this.value)"></td>
+              <td data-label="Kategori"><select aria-label="Kategori ${idx + 1}" onchange="updatePendingReceiptItem(${idx}, 'category', this.value)">${receiptCategoryOptions(item.category || "grocery")}</select></td>
+              <td data-label="Tutar" class="rv-total"><strong id="receiptRowTotal-${idx}">${currency.format(price * qty)}</strong></td>
+              <td class="rv-remove"><button type="button" class="icon-button light" onclick="removePendingReceiptItem(${idx})" title="Kalemi çıkar" aria-label="Satırı sil">✕</button></td>
+            </tr>`;
+          }).join("")}
+        </tbody>
+      </table>
+    </div>
+    <div style="margin:6px 0 12px;">
+      <button type="button" class="secondary-button" style="font-size:12px;padding:6px 12px;" onclick="addPendingReceiptItem()">+ Satır Ekle</button>
+    </div>
     <div class="receipt-review-actions">
       <button type="button" class="secondary-button" onclick="cancelReceiptReview()">Vazgeç</button>
-      <button type="button" class="primary-button" onclick="savePendingReceipt()">
+      ${receipt.demo
+        ? `<span style="font-size:12px;color:var(--ink-2);align-self:center;">Örnek fiş harcama geçmişine kaydedilmez. Kendi fişini yüklemek için kamerayı ya da galeriyi kullan.</span>`
+        : `<button type="button" class="primary-button" onclick="savePendingReceipt()">
         <i data-lucide="receipt-text"></i> Kaydet
-      </button>
+      </button>`}
     </div>
   `;
   lucide.createIcons();
+}
+
+function updatePendingReceiptItem(idx, field, value) {
+  if (!state.pendingReceipt || !Array.isArray(state.pendingReceipt.items)) return;
+  const item = state.pendingReceipt.items[idx];
+  if (!item) return;
+  if (field === "title" || field === "category") {
+    item[field] = String(value || "").trim();
+  } else {
+    const num = parseFloat(String(value).replace(",", "."));
+    item[field] = Number.isFinite(num) && num >= 0 ? num : 0;
+  }
+  const rowEl = document.getElementById(`receiptRowTotal-${idx}`);
+  if (rowEl) rowEl.textContent = currency.format(Number(item.price || 0) * Number(item.quantity || 1));
+  const totalEl = document.getElementById("receiptReviewTotal");
+  const nextTotal = calculatePendingReceiptTotal();
+  state.pendingReceipt.total = nextTotal;
+  if (totalEl) totalEl.value = nextTotal.toFixed(2);
+}
+
+function addPendingReceiptItem() {
+  if (!state.pendingReceipt) return;
+  state.pendingReceipt.items = state.pendingReceipt.items || [];
+  state.pendingReceipt.items.push({ title: "Yeni Ürün", quantity: 1, price: 0, category: "grocery" });
+  renderReceiptReview();
 }
 
 function receiptCategoryOptions(selected) {
@@ -5721,6 +6036,11 @@ function cancelReceiptReview() {
 
 async function savePendingReceipt() {
   if (!state.pendingReceipt) return;
+  if (state.pendingReceipt.demo) {
+    // Demo fişin uydurma kalemleri kullanıcının gerçek harcama geçmişine girmesin.
+    showToast("Örnek fiş kaydedilmez — kendi fişini yükleyebilirsin.");
+    return;
+  }
   const items = (state.pendingReceipt.items || []).map((item) => ({
     title: String(item.title || "").trim(),
     price: Number(item.price || 0),
@@ -6042,7 +6362,7 @@ function renderBackendOptimization(result, mode) {
 
   const fallbackWarningHtml = result.distance_fallback_applied
     ? `<div style="font-size: 11px; color: var(--red); font-weight: 700; margin-bottom: 10px; background: rgba(196, 82, 67, 0.08); padding: 6px 10px; border-radius: 6px; border: 1px solid rgba(196, 82, 67, 0.2); display: flex; align-items: center; gap: 4px;">
-         <i data-lucide="shield-alert" style="width:14px; height:14px;"></i> Limit dahilinde mağaza bulunamadı! En yakın mağazaya yönlendirildiniz.
+         <i data-lucide="shield-alert" style="width:14px; height:14px;"></i> Limit dahilinde mağaza bulunamadı; en yakın mağaza gösteriliyor.
        </div>`
     : "";
 
@@ -6050,28 +6370,30 @@ function renderBackendOptimization(result, mode) {
     const option = result.single_store;
     const distVal = result.store_distances ? result.store_distances[option.store] : undefined;
     const distanceText = distVal !== undefined && state.userLocation !== "default"
-      ? `<span style="font-size: 11px; font-weight: 700; color: var(--muted); margin-left: 6px;">(${distVal >= 1 ? `${distVal.toFixed(2)} km` : `${Math.round(distVal * 1000)} m`})</span>`
+      ? `<span style="font-size: 11px; font-weight: 700; color: var(--muted); margin-left: 6px;">(${distVal >= 1 ? `${distVal.toLocaleString("tr-TR", { maximumFractionDigits: 1 })} km` : `${Math.round(distVal * 1000)} m`})</span>`
       : "";
 
     resultsDiv.innerHTML = `
       ${fallbackWarningHtml}
       <div class="optimizer-summary" style="padding: 16px; margin-bottom: 14px; border: 1.5px solid #16a34a; border-radius: 12px; background: rgba(22, 163, 74, 0.06);">
-        <span class="optimizer-kicker" style="color: var(--green); font-weight: 800; font-size: 11px; letter-spacing: 0.06em;">🏆 EN UCUZ TEK MARKET SEÇENEĞİ</span>
+        <span class="optimizer-kicker" style="color: var(--green-ink); font-weight: 800; font-size: 11px; letter-spacing: 0.06em;">🏆 EN UCUZ TEK MARKET SEÇENEĞİ</span>
         <h4 style="color: var(--green-dark, #166534); font-size: 24px; font-weight: 800; margin: 4px 0;">${currency.format(option.total)}</h4>
-        <p style="font-size: 13px; color: var(--ink);">Tüm sepeti <strong>${escapeHtml(storeDisplayName(option.store))}</strong>${distanceText} mağazasından alarak en pahalı seçeneğe göre <strong>${currency.format(option.savings)}</strong> tasarruf edersiniz.</p>
+        <p style="font-size: 13px; color: var(--ink);">Tüm sepeti <strong>${escapeHtml(storeDisplayName(option.store))}</strong>${distanceText} mağazasından alarak en pahalı seçeneğe göre <strong>${currency.format(option.savings)}</strong> tasarruf edersin.</p>
         ${option.shipping_fee > 0 ? (() => {
           const rule = SHIPPING_RULES[option.store];
           const remaining = rule ? Math.max(1, Math.ceil(rule[0] - option.subtotal)) : 0;
           return `
-            <p style="font-size:11.5px; color:var(--red); font-weight:700; margin-top:6px;">+ Kargo Ücreti: ${currency.format(option.shipping_fee)}</p>
+            <p style="font-size:11.5px; color:var(--red); font-weight:700; margin-top:6px;">+ Tahmini kargo: ${currency.format(option.shipping_fee)}</p>
             ${remaining > 0 ? `
               <div style="margin-top:8px; padding:8px 10px; border-radius:8px; background:rgba(245,158,11,0.1); border:1px solid rgba(245,158,11,0.3); display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-                <span style="font-size:11.5px; color:#92400e; font-weight:700;">📦 Kargo Bedava İpucu: ${currency.format(option.shipping_fee)} kargo ödemek yerine ${currency.format(remaining)} tutarında ürün ekleyerek kargoyu bedavaya getirin!</span>
+                <span style="font-size:11.5px; color:#92400e; font-weight:700;">📦 Kargo Bedava İpucu: ${currency.format(option.shipping_fee)} kargo ödemek yerine ${currency.format(remaining)} tutarında ürün ekleyerek kargoyu bedavaya getirebilirsin.</span>
                 <button type="button" class="secondary-button" style="font-size:11px; padding:4px 9px; height:auto; border-radius:6px;" onclick="addShippingFillerToCart(${remaining})">+ Tamamlayıcı Ekle</button>
               </div>
             ` : ""}
           `;
-        })() : `<p style="font-size:11.5px; color:var(--green); font-weight:700; margin-top:6px;">✓ Kargo / Teslimat Ücretsiz</p>`}
+        })() : (option.shipping_known
+          ? `<p style="font-size:11.5px; color:var(--green-ink); font-weight:700; margin-top:6px;">✓ Bu tutarda kargo ücretsiz (tahmini)</p>`
+          : `<p style="font-size:11.5px; color:var(--muted); font-weight:600; margin-top:6px;">Kargo / teslimat ücreti dahil değil — mağazada kontrol et.</p>`)}
       </div>
       <div class="opt-store-card" style="padding:14px; border:1px solid var(--line); border-radius:10px; background:var(--surface, #fff);">
         ${option.items.map(item => `
@@ -6090,23 +6412,23 @@ function renderBackendOptimization(result, mode) {
   resultsDiv.innerHTML = `
     ${fallbackWarningHtml}
     <div class="optimizer-summary" style="padding: 16px; margin-bottom: 14px; border: 1.5px solid #16a34a; border-radius: 12px; background: rgba(22, 163, 74, 0.06);">
-      <span class="optimizer-kicker" style="color: var(--green); font-weight: 800; font-size: 11px; letter-spacing: 0.06em;">⚡ BÖLÜNMÜŞ SEPET OPTİMİZASYONU</span>
+      <span class="optimizer-kicker" style="color: var(--green-ink); font-weight: 800; font-size: 11px; letter-spacing: 0.06em;">⚡ BÖLÜNMÜŞ SEPET OPTİMİZASYONU</span>
       <h4 style="color: var(--green-dark, #166534); font-size: 24px; font-weight: 800; margin: 4px 0;">${currency.format(split.total)}</h4>
-      <p style="font-size: 13px; color: var(--ink);">En ucuz tek mağazaya göre sepeti bölerek ek <strong>${currency.format(split.savings)}</strong> tasarruf edersiniz.</p>
+      <p style="font-size: 13px; color: var(--ink);">En ucuz tek mağazaya göre sepeti bölerek ek <strong>${currency.format(split.savings)}</strong> tasarruf edersin.</p>
     </div>
     <div class="optimizer-store-list" style="display: flex; flex-direction: column; gap: 12px;">
       ${split.stores.map(group => {
         const distVal = result.store_distances ? result.store_distances[group.store] : undefined;
         const distanceText = distVal !== undefined && state.userLocation !== "default"
-          ? `<span style="font-size: 11px; font-weight: 700; color: var(--muted); margin-left: 6px;">(${distVal >= 1 ? `${distVal.toFixed(2)} km` : `${Math.round(distVal * 1000)} m`})</span>`
+          ? `<span style="font-size: 11px; font-weight: 700; color: var(--muted); margin-left: 6px;">(${distVal >= 1 ? `${distVal.toLocaleString("tr-TR", { maximumFractionDigits: 1 })} km` : `${Math.round(distVal * 1000)} m`})</span>`
           : "";
         return `
           <div class="opt-store-card" style="padding:14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface, #fff);">
             <div class="opt-store-header" style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 8px; font-weight: 800;">
               <span class="opt-store-name" style="color: var(--ink);">${escapeHtml(storeDisplayName(group.store))}${distanceText}</span>
-              <span class="opt-store-total" style="color: var(--green); font-weight: 800;">${currency.format(group.total)}</span>
+              <span class="opt-store-total" style="color: var(--green-ink); font-weight: 800;">${currency.format(group.total)}</span>
             </div>
-            ${group.shipping_fee > 0 ? `<p style="font-size:11.5px; color:var(--red); font-weight:700; margin-bottom:6px;">+ Kargo Ücreti: ${currency.format(group.shipping_fee)}</p>` : `<p style="font-size:11.5px; color:var(--green); font-weight:700; margin-bottom:6px;">✓ Kargo / Teslimat Ücretsiz</p>`}
+            ${group.shipping_fee > 0 ? `<p style="font-size:11.5px; color:var(--red); font-weight:700; margin-bottom:6px;">+ Tahmini kargo: ${currency.format(group.shipping_fee)}</p>` : (group.shipping_known ? `<p style="font-size:11.5px; color:var(--green-ink); font-weight:700; margin-bottom:6px;">✓ Bu tutarda kargo ücretsiz (tahmini)</p>` : `<p style="font-size:11.5px; color:var(--muted); font-weight:600; margin-bottom:6px;">Kargo ücreti dahil değil — mağazada kontrol et.</p>`)}
             ${group.items.map(item => `
               <div class="opt-item-row" style="display: flex; justify-content: space-between; font-size: 13px; padding: 5px 0;">
                 <span>
@@ -6201,7 +6523,7 @@ async function renderCart() {
   if (!resultsDiv) return;
 
   if (state.cart.length === 0) {
-    resultsDiv.innerHTML = `<p class="empty-text">Listeye ürün ekleyerek karşılaştırın.</p>`;
+    resultsDiv.innerHTML = `<p class="empty-text">Listeye ürün ekleyerek karşılaştır.</p>`;
     return;
   }
 
@@ -6218,14 +6540,14 @@ async function renderCart() {
     // 1. Arayüzü anında güncelle (Zero-Blocking)
     if (overlay) overlay.style.display = "flex";
     if (progressText) {
-      progressText.innerText = "Sepet veri spektrumu çözümleniyor...";
+      progressText.innerText = "Sepet analiz ediliyor…";
     }
 
     // 2. Kuantum tarama işlemini asenkron olarak bir sonraki frame'de başlat
     requestAnimationFrame(() => {
       setTimeout(async () => {
         const progressText = document.getElementById("quantumScanProgress");
-        var t1 = setTimeout(() => { if (progressText) progressText.innerText = "Gerçek mağaza fiyatları taranıyor, birkaç saniye sürebilir..."; }, 600);
+        var t1 = setTimeout(() => { if (progressText) progressText.innerText = "Gerçek mağaza fiyatları taranıyor, birkaç saniye sürebilir…"; }, 600);
 
         const controller = new AbortController();
         // Backend, offers verisi olmayan ürünler için canlı arama yapıyor
@@ -6263,7 +6585,7 @@ async function renderCart() {
         } catch (error) {
           clearTimeout(timeoutId);
           console.warn("Sepet optimizasyonu başarısız veya zaman aşımına uğradı:", error);
-          resultsDiv.innerHTML = `<p class="empty-text">Canlı fiyat servisine şu an ulaşılamadı. Lütfen birkaç saniye sonra tekrar deneyin.</p>`;
+          resultsDiv.innerHTML = `<p class="empty-text">Canlı fiyat servisine şu an ulaşılamadı. Birkaç saniye sonra tekrar dene.</p>`;
         } finally {
           clearTimeout(t1);
           if (overlay) overlay.style.display = "none";
@@ -6332,12 +6654,12 @@ async function renderCart() {
 
     resultsDiv.innerHTML = `
       <div style="padding: 14px; background: rgba(40,122,80,0.06); border: 1px solid var(--green); border-radius: 8px; margin-bottom: 14px;">
-        <span style="font-size: 11px; font-weight: 800; color: var(--green);">KATEGORİ BAZLI EN AVANTAJLI SEÇENEK</span>
+        <span style="font-size: 11px; font-weight: 800; color: var(--green-ink);">KATEGORİ BAZLI EN AVANTAJLI SEÇENEK</span>
         <h4 style="font-family: 'Manrope', sans-serif; font-size: 22px; font-weight: 800; margin: 4px 0 0 0; color: var(--green-dark);">
           ${currency.format(grandTotal)}
         </h4>
         <div style="font-size: 13px; margin-top: 6px; color: var(--ink);">
-          Kategorileri en ucuz tekil mağazalarından alarak toplam <strong>${currency.format(grandTotal)}</strong> ödersiniz.
+          Kategorileri en ucuz tekil mağazalarından alarak toplam <strong>${currency.format(grandTotal)}</strong> ödersin.
         </div>
       </div>
 
@@ -6350,7 +6672,7 @@ async function renderCart() {
                 ${opt.best.store.toUpperCase()}: ${currency.format(opt.best.subtotal)}
               </span>
             </div>
-            ${opt.best.couponDiscount > 0 ? `<div style="font-size:11px; color:var(--green); font-weight:600; margin-bottom:6px;">-${opt.best.couponDiscount} TL Kupon Uygulandı</div>` : ""}
+            ${opt.best.couponDiscount > 0 ? `<div style="font-size:11px; color:var(--green-ink); font-weight:600; margin-bottom:6px;">-${opt.best.couponDiscount} TL Kupon Uygulandı</div>` : ""}
             <div style="display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--line); padding-top: 6px;">
               ${opt.best.breakdowns.map(b => `
                 <div class="opt-item-row" style="font-size: 12px;">
@@ -6445,7 +6767,7 @@ async function renderCart() {
 
     resultsDiv.innerHTML = `
       <div style="padding: 14px; background: rgba(40,122,80,0.06); border: 1px solid var(--green); border-radius: 8px; margin-bottom: 14px;">
-        <span style="font-size: 11px; font-weight: 800; color: var(--green);">BÖLÜNMÜŞ SEPET EN İYİ DEĞER</span>
+        <span style="font-size: 11px; font-weight: 800; color: var(--green-ink);">BÖLÜNMÜŞ SEPET EN İYİ DEĞER</span>
         <h4 style="font-family: 'Manrope', sans-serif; font-size: 22px; font-weight: 800; margin: 4px 0 0 0; color: var(--green-dark);">
           ${currency.format(absoluteTotal)}
         </h4>
@@ -6522,7 +6844,7 @@ window.copyShareLinkInput = function() {
 };
 
 function leaveSharedList() {
-  if (confirm("Ortak listeden ayrılmak istediğinize emin misiniz? Kendi yerel sepetinize geri döneceksiniz.")) {
+  if (confirm("Ortak listeden ayrılmak istediğine emin misin? Kendi yerel sepetine geri döneceksin.")) {
     if (pollingInterval) {
       clearInterval(pollingInterval);
       pollingInterval = null;
@@ -6544,11 +6866,11 @@ function leaveSharedList() {
 
 async function shareCartList() {
   if (state.cart.length === 0) {
-    showToast("Sepetiniz boş, paylaşmak için önce ürün ekleyin.");
+    showToast("Sepetin boş, paylaşmak için önce ürün ekle.");
     return;
   }
 
-  showToast("Paylaşım linki hazırlanıyor...");
+  showToast("Paylaşım linki hazırlanıyor…");
   try {
     const res = await api("/api/lists", {
       method: "POST",
@@ -6639,6 +6961,7 @@ async function checkInitialSearchQuery() {
     window.setTimeout(() => {
       runTextProductSearch(query).catch((error) => {
         console.warn("İlk SEO araması başlatılamadı:", error.message);
+        showSearchError(query, error);
       });
     }, 250);
   }
@@ -6746,7 +7069,7 @@ function startVoiceSearch() {
   };
 
   recognition.onerror = (event) => {
-    showToast("Ses tanınamadı. Lütfen tekrar deneyin.");
+    showToast("Ses tanınamadı. Lütfen tekrar dene.");
   };
 
   recognition.onend = () => {
@@ -6850,7 +7173,7 @@ function showSizeSelectorDialog(itemName) {
   content.innerHTML = `
     <h3 style="margin-bottom: 12px; font-weight: 700; color: var(--ink);">Ebat/Miktar Seçin</h3>
     <p style="color: var(--muted); font-size: 13px; margin-bottom: 16px;">
-      "${escapeHtml(itemName)}" için daha doğru birim fiyat karşılaştırması yapılabilmesi için bir ebat seçin:
+      "${escapeHtml(itemName)}" için daha doğru birim fiyat karşılaştırması yapabilmemiz için bir ebat seç:
     </p>
 
     <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px;">
@@ -6925,107 +7248,16 @@ function addGenericCartItemWithoutSize(name) {
   if (state.sharedListId) syncSharedListWithServer();
 }
 
-function updateGpsStatusUI() {
-  const indicator = document.getElementById("gpsStatusIndicator");
-  if (!indicator) return;
-  if (state.userCoords) {
-    indicator.innerHTML = `<i data-lucide="map-pin" style="width: 12px; height: 12px;"></i> GPS Konumu Aktif`;
-    indicator.style.color = "#00d2ff";
-    indicator.style.borderColor = "rgba(0, 243, 255, 0.3)";
-    indicator.style.background = "rgba(0, 243, 255, 0.08)";
-    indicator.style.boxShadow = "0 0 8px rgba(0, 243, 255, 0.2)";
-  } else {
-    indicator.innerHTML = `<i data-lucide="map-pin-off" style="width: 12px; height: 12px;"></i> GPS Konumu Pasif`;
-    indicator.style.color = "var(--muted)";
-    indicator.style.borderColor = "var(--line)";
-    indicator.style.background = "rgba(0,0,0,0.02)";
-    indicator.style.boxShadow = "none";
-  }
-  if (window.lucide) lucide.createIcons();
-}
+// Konum özelliği kaldırıldı (sabit tablo + MD5 ile uydurulan şube mesafeleri,
+// bkz. audit #56/#85): konum izni istenmez, koordinat gönderilmez/saklanmaz.
+// Eski çağrılar kırılmasın diye işlevler etkisiz bırakıldı.
+function updateGpsStatusUI() {}
 
-window.triggerGpsActivation = function() {
-  if (navigator.geolocation) {
-    showToast("GPS konumu sorgulanıyor...");
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        state.userCoords = {
-          lat: position.coords.latitude,
-          lng: position.coords.longitude
-        };
-        state.userLocation = "gps";
-        const selector = document.getElementById("userLocationSelector");
-        if (selector) selector.value = "gps";
-        showToast("GPS konumu aktif edildi!");
-        updateGpsStatusUI();
-        persistQuantumState();
-        renderCart();
-      },
-      (error) => {
-        showToast("GPS konum izni alınamadı veya reddedildi: " + error.message);
-        state.userCoords = null;
-        updateGpsStatusUI();
-        persistQuantumState();
-      }
-    );
-  } else {
-    showToast("Tarayıcınız konum servisini desteklemiyor.");
-  }
-};
+window.triggerGpsActivation = function() {};
 
 async function updateUserLocation(val) {
-  state.userLocation = val;
-  const locationCoords = {
-    besiktas: { lat: 41.0428, lng: 29.0075 },
-    kadikoy: { lat: 40.9901, lng: 29.0292 },
-    cankaya: { lat: 39.9081, lng: 32.8597 },
-    karsiyaka: { lat: 38.4558, lng: 27.1147 },
-    bodrum: { lat: 37.0344, lng: 27.4305 }
-  };
-
-  if (val === "gps") {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          state.userCoords = {
-            lat: position.coords.latitude,
-            lng: position.coords.longitude
-          };
-          showToast("GPS konumu alındı.");
-          updateGpsStatusUI();
-          persistQuantumState();
-          renderCart();
-        },
-        (error) => {
-          showToast("GPS konumu alınamadı: " + error.message);
-          document.getElementById("userLocationSelector").value = "default";
-          state.userLocation = "default";
-          state.userCoords = null;
-          updateGpsStatusUI();
-          persistQuantumState();
-          renderCart();
-        }
-      );
-    } else {
-      showToast("Tarayıcınız konum servisini desteklemiyor.");
-      document.getElementById("userLocationSelector").value = "default";
-      state.userLocation = "default";
-      state.userCoords = null;
-      updateGpsStatusUI();
-      persistQuantumState();
-      renderCart();
-    }
-  } else if (locationCoords[val]) {
-    state.userCoords = locationCoords[val];
-    updateGpsStatusUI();
-    persistQuantumState();
-    renderCart();
-  } else {
-    state.userCoords = null;
-    updateGpsStatusUI();
-    persistQuantumState();
-    renderCart();
-  }
+  state.userLocation = "default";
+  state.userCoords = null;
 }
 
 function updateMaxDistance(val) {
@@ -7102,10 +7334,9 @@ function getStoreColor(slug) {
 async function loadStores() {
   const list = document.getElementById("storeList");
   if (!list) return;
-  list.innerHTML = `<div class="loading-row"><span class="spinner"></span><span>Mağazalar yükleniyor…</span></div>`;
+  renderSkeletonCards(list, 6);
   try {
-    const res    = await fetch("/api/stores");
-    const data   = await res.json();
+    const data   = await api("/api/stores", { timeoutMs: 15000 });
     const stores = data.stores || data;
 
     if (!stores.length) { list.innerHTML = `<p class="empty-state">Henüz mağaza eklenmemiş.</p>`; return; }
@@ -7135,8 +7366,321 @@ async function loadStores() {
       html += `</div>`;
     });
     list.innerHTML = html;
+    loadStoreRequestBoard();
   } catch {
-    list.innerHTML = `<p class="empty-state">Mağazalar yüklenemedi. Tekrar dene.</p>`;
+    renderAsyncErrorBox(list, "Mağaza bültenleri şu anda yüklenemedi.", "loadStores()");
+    loadStoreRequestBoard();
+  }
+}
+
+/* ── #101: Fırsatı / Tasarrufu Paylaş PNG Kart Üretici ───────────────────── */
+async function _renderAndSharePngCard({ eyebrow, title, priceText, subText, footerNote }) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1080;
+  canvas.height = 1080;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) { showToast("Tarayıcı görsel oluşturmayı desteklemiyor."); return; }
+
+  // Arka plan: koyu zümrüt gradyan
+  const grad = ctx.createLinearGradient(0, 0, 1080, 1080);
+  grad.addColorStop(0, "#0f2419");
+  grad.addColorStop(1, "#1e5638");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 1080, 1080);
+
+  // İç kart
+  ctx.fillStyle = "rgba(255,255,255,0.07)";
+  ctx.fillRect(72, 90, 936, 900);
+  ctx.strokeStyle = "rgba(200,217,74,0.45)";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(72, 90, 936, 900);
+
+  // Marka üst satır
+  ctx.fillStyle = "#c8d94a";
+  ctx.font = "bold 30px sans-serif";
+  ctx.fillText(String(eyebrow || "ALMADAN FIRSAT KARTI").toUpperCase(), 120, 178);
+
+  // Ürün başlığı (satır sarma)
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 46px sans-serif";
+  const words = String(title || "Fırsat Ürünü").split(/\s+/);
+  let line = "";
+  let y = 290;
+  let linesDrawn = 0;
+  for (const w of words) {
+    const test = line ? `${line} ${w}` : w;
+    if (ctx.measureText(test).width > 820 && line) {
+      ctx.fillText(line, 120, y);
+      line = w;
+      y += 62;
+      linesDrawn += 1;
+      if (linesDrawn >= 4) break;
+    } else {
+      line = test;
+    }
+  }
+  if (line && linesDrawn < 4) ctx.fillText(line, 120, y);
+
+  // Büyük fiyat
+  ctx.fillStyle = "#c8d94a";
+  ctx.font = "bold 96px sans-serif";
+  ctx.fillText(String(priceText || ""), 120, 680);
+
+  // Alt bilgi
+  ctx.fillStyle = "#e2e8f0";
+  ctx.font = "600 32px sans-serif";
+  ctx.fillText(String(subText || "").slice(0, 56), 120, 760);
+
+  // Alt marka imzası
+  ctx.fillStyle = "rgba(255,255,255,0.75)";
+  ctx.font = "bold 28px sans-serif";
+  ctx.fillText(footerNote || "almadan.app · Satın almadan önce gerçek fiyatı gör", 120, 920);
+
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+  if (!blob) { showToast("Görsel oluşturulamadı."); return; }
+
+  const file = new File([blob], "almadan-firsat.png", { type: "image/png" });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ title: title || "Almadan Fırsatı", text: `${title} — ${priceText}`, files: [file] });
+      return;
+    } catch {}
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "almadan-firsat.png";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  showToast("Fırsat kartı PNG olarak indirildi!");
+}
+
+window.shareDealAsPngCard = function(index) {
+  const item = (state.searchResults || [])[index];
+  if (!item) return;
+  const store = storeDisplayName(item.source || "");
+  const orig = item.original_price && item.original_price > item.price
+    ? `Eski fiyat: ${currency.format(item.original_price)} · `
+    : "";
+  _renderAndSharePngCard({
+    eyebrow: `ALMADAN · ${store}`,
+    title: item.title || "Ürün",
+    priceText: currency.format(Number(item.price || 0)),
+    subText: `${orig}${store} üzerinden bulundu`,
+  });
+};
+
+window.shareSavingsAsPngCard = function() {
+  const totalText = document.getElementById("totalSavings")?.textContent || "0 TL";
+  const tracked = document.getElementById("trackedStat")?.textContent || "0";
+  _renderAndSharePngCard({
+    eyebrow: "ALMADAN TASARRUF ÖZETİ",
+    title: `${tracked} üründe yakalanan toplam fiyat farkı`,
+    priceText: totalText,
+    subText: "Fiyat takibi ve çoklu mağaza karşılaştırmasıyla",
+  });
+};
+
+/* ── #105: Kişisel Enflasyonum Bileşeni ──────────────────────────────────── */
+async function loadPersonalInflation() {
+  const summaryEl = document.getElementById("personalInflationSummary");
+  const badgeEl = document.getElementById("personalInflationBadge");
+  const itemsEl = document.getElementById("personalInflationItems");
+  if (!summaryEl || !badgeEl) return;
+  try {
+    const data = await api("/api/v1/receipts/personal-inflation", { timeoutMs: 10000 });
+    summaryEl.textContent = data.message || "";
+    if (!data.ready) {
+      badgeEl.textContent = "Veri bekleniyor";
+      if (itemsEl) itemsEl.innerHTML = "";
+      return;
+    }
+    const pct = Number(data.overall_change_pct || 0);
+    badgeEl.textContent = `%${pct > 0 ? "+" : ""}${pct.toFixed(1)}`;
+    badgeEl.style.color = pct > 0 ? "var(--danger-ink, #b91c1c)" : "var(--green-ink, #287a50)";
+    if (itemsEl) {
+      itemsEl.innerHTML = (data.items || []).slice(0, 6).map(it => `
+        <div style="padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);">
+          <div style="font-size:12px;font-weight:700;color:var(--ink);">${escapeHtml(it.title)}</div>
+          <div style="font-size:11.5px;color:var(--ink-2);margin-top:4px;">${currency.format(it.first_price)} → <strong>${currency.format(it.latest_price)}</strong> (${it.change_pct > 0 ? "+" : ""}%${it.change_pct})</div>
+        </div>
+      `).join("");
+    }
+  } catch {}
+}
+
+/* ── #106: Mağaza İstek Panosu ───────────────────────────────────────────── */
+async function loadStoreRequestBoard() {
+  const listEl = document.getElementById("storeRequestList");
+  if (!listEl) return;
+  try {
+    const res = await api("/api/v1/store-requests", { timeoutMs: 10000 });
+    const reqs = res.requests || [];
+    if (!reqs.length) {
+      listEl.innerHTML = `<p style="font-size:12.5px;color:var(--ink-2);margin:0;">Henüz mağaza isteği yok — ilk öneriyi sen yap!</p>`;
+      return;
+    }
+    listEl.innerHTML = reqs.slice(0, 15).map(r => `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg);">
+        <div>
+          <strong style="font-size:13px;color:var(--ink);">${escapeHtml(r.store_name || "")}</strong>
+          ${r.store_url ? `<span style="font-size:11px;color:var(--ink-2);margin-left:6px;">${escapeHtml(r.store_url)}</span>` : ""}
+        </div>
+        <button type="button" class="secondary-button" style="font-size:12px;padding:5px 10px;width:auto;" onclick="voteForStoreRequest(${inlineJsArg(r.id)})">▲ Oy Ver (${Number(r.votes || 0)})</button>
+      </div>
+    `).join("");
+  } catch {}
+}
+
+window.submitStoreRequest = async function(event) {
+  event.preventDefault();
+  const nameEl = document.getElementById("storeReqName");
+  const urlEl = document.getElementById("storeReqUrl");
+  const stEl = document.getElementById("storeReqStatus");
+  const store_name = (nameEl?.value || "").trim();
+  const store_url = (urlEl?.value || "").trim();
+  if (store_name.length < 2) return;
+  if (stEl) stEl.textContent = "Gönderiliyor…";
+  try {
+    await api("/api/v1/store-requests", {
+      method: "POST",
+      body: JSON.stringify({ store_name, store_url }),
+      timeoutMs: 10000,
+    });
+    if (nameEl) nameEl.value = "";
+    if (urlEl) urlEl.value = "";
+    if (stEl) stEl.textContent = "Mağaza isteğin panoya eklendi!";
+    loadStoreRequestBoard();
+  } catch (err) {
+    if (stEl) stEl.textContent = err.message || "İstek kaydedilemedi.";
+  }
+};
+
+window.voteForStoreRequest = async function(reqId) {
+  try {
+    const res = await api(`/api/v1/store-requests/${encodeURIComponent(reqId)}/vote`, { method: "POST", timeoutMs: 10000 });
+    showToast(res.already_voted ? "Bu mağaza için zaten oy verdin." : "Oyun kaydedildi!");
+    loadStoreRequestBoard();
+  } catch (err) {
+    showToast(err.message || "Oy kaydedilemedi.");
+  }
+};
+
+/* ── Bülten Açık Rıza Aboneliği (audit #86) ──────────────────────────────── */
+window.submitNewsletterSubscription = async function(event) {
+  event.preventDefault();
+  const emailEl = document.getElementById("newsletterEmailInput");
+  const consentEl = document.getElementById("newsletterConsentCheck");
+  const statusEl = document.getElementById("newsletterSubscribeStatus");
+  const email = (emailEl?.value || "").trim();
+  if (!consentEl?.checked) {
+    if (statusEl) statusEl.textContent = "Devam etmek için açık rıza kutucuğunu işaretlemelisin.";
+    return;
+  }
+  if (statusEl) statusEl.textContent = "Kaydediliyor…";
+  try {
+    const res = await api("/api/v1/newsletter/subscribe", {
+      method: "POST",
+      body: JSON.stringify({ email, consent: true, stores: Object.keys(storeFollowState).filter(k => storeFollowState[k]) }),
+      timeoutMs: 12000,
+    });
+    if (statusEl) {
+      statusEl.innerHTML = `Abonelik onaylandı. İstediğin zaman <a href="${escapeHtml(res.unsubscribe_url || "/abonelikten-cik")}" style="color:var(--green-ink);font-weight:700;">tek tıkla çıkabilirsin</a>.`;
+    }
+    if (emailEl) emailEl.value = "";
+    if (consentEl) consentEl.checked = false;
+  } catch (err) {
+    if (statusEl) statusEl.textContent = err.message || "Abonelik kaydedilemedi. Tekrar dene.";
+  }
+};
+
+/* ── 81 İl / İlçe Aranabilir Seçici (audit #56, uydurma mesafe yok) ──────── */
+let _trProvincesCache = null;
+
+function _foldTrSearch(s) {
+  return String(s || "")
+    .replace(/İ/g, "i").replace(/I/g, "ı").toLowerCase()
+    .replace(/ı/g, "i").replace(/ş/g, "s").replace(/ğ/g, "g")
+    .replace(/ü/g, "u").replace(/ö/g, "o").replace(/ç/g, "c").trim();
+}
+
+async function initTrLocationPicker() {
+  const provSel = document.getElementById("trProvinceSelect");
+  const distSel = document.getElementById("trDistrictSelect");
+  const searchEl = document.getElementById("trLocationSearch");
+  const summaryEl = document.getElementById("trLocationSummary");
+  if (!provSel || !distSel) return;
+
+  const updateSummary = () => {
+    const p = provSel.value;
+    const d = distSel.value;
+    if (summaryEl) summaryEl.textContent = p ? (d ? `${p} / ${d}` : p) : "Seçilmedi";
+    try {
+      localStorage.setItem("almadan_location_v1", JSON.stringify({ province: p, district: d }));
+    } catch {}
+  };
+
+  const renderDistricts = (provinceName, preselect = "") => {
+    const found = (_trProvincesCache || []).find(item => item.name === provinceName);
+    if (!found) {
+      distSel.innerHTML = `<option value="">İlçe seç</option>`;
+      distSel.disabled = true;
+      return;
+    }
+    distSel.disabled = false;
+    distSel.innerHTML = `<option value="">Tüm ilçeler</option>` + found.districts
+      .map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`)
+      .join("");
+    if (preselect && found.districts.includes(preselect)) distSel.value = preselect;
+  };
+
+  const renderProvinces = (list, preselect = "") => {
+    provSel.innerHTML = `<option value="">İl seç (81 il)</option>` + list
+      .map(p => `<option value="${escapeHtml(p.name)}">${escapeHtml(p.code)} — ${escapeHtml(p.name)}</option>`)
+      .join("");
+    if (preselect) provSel.value = preselect;
+  };
+
+  try {
+    if (!_trProvincesCache) {
+      const r = await fetch("/static/tr-cities.json");
+      if (r.ok) _trProvincesCache = await r.json();
+    }
+    if (!Array.isArray(_trProvincesCache)) return;
+    let saved = { province: "", district: "" };
+    try { saved = JSON.parse(localStorage.getItem("almadan_location_v1") || "{}") || {}; } catch {}
+    renderProvinces(_trProvincesCache, saved.province || "");
+    if (saved.province) renderDistricts(saved.province, saved.district || "");
+    updateSummary();
+
+    provSel.addEventListener("change", () => {
+      renderDistricts(provSel.value);
+      updateSummary();
+    });
+    distSel.addEventListener("change", updateSummary);
+    searchEl?.addEventListener("input", () => {
+      const q = _foldTrSearch(searchEl.value);
+      if (!q) {
+        renderProvinces(_trProvincesCache, provSel.value);
+        return;
+      }
+      const matched = _trProvincesCache.filter(p =>
+        _foldTrSearch(p.name).includes(q) ||
+        p.code === q ||
+        p.districts.some(d => _foldTrSearch(d).includes(q))
+      );
+      renderProvinces(matched);
+      if (matched.length === 1) {
+        provSel.value = matched[0].name;
+        const distMatch = matched[0].districts.find(d => _foldTrSearch(d).includes(q)) || "";
+        renderDistricts(matched[0].name, distMatch);
+        updateSummary();
+      }
+    });
+  } catch (e) {
+    // Sessizce geç — il listesi yüklenemezse sepet normal çalışır
   }
 }
 
@@ -7189,7 +7733,7 @@ async function toggleFollow(slug, name) {
       ? `<strong>${escapeHtml(name)}</strong> takipten çıkarıldı.`
       : `<div style="display:flex; flex-direction:column; gap:4px; text-align:left;">
            <strong>✓ ${escapeHtml(name)} takibe alındı</strong>
-           <span style="font-size:11.5px; opacity:0.95;">Bu mağazada kampanya veya önemli fiyat düşüşleri olduğunda anında bildirim alacaksınız.</span>
+           <span style="font-size:11.5px; opacity:0.95;">Bu mağazada kampanya veya önemli fiyat düşüşleri olduğunda anında bildirim alacaksın.</span>
          </div>`);
     // Takip değişince bültenleri yeniden yükle (liste güncellensin)
     if (!isFollowed) loadStores();
@@ -7325,7 +7869,7 @@ const LINK_GUIDE_APPS = [
     name: "Migros, CarrefourSA, A101, BİM",
     steps: `Ürün sayfasını aç → tarayıcının <b>adres çubuğuna</b> dokun → linki kopyala → Almadan'a yapıştır.
             <div style="margin-top: 6px;">
-              <a href="#" onclick="event.preventDefault(); const d = document.getElementById('marketAppsDetails'); if(d.style.display==='none'){d.style.display='block'; this.innerText='Mobil uygulamalar için anlatımı gizle ▴';}else{d.style.display='none'; this.innerText='Mobil uygulamalar için tek tek anlatım ▾';}" style="color: var(--green); font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; padding: 4px 0;">Mobil uygulamalar için tek tek anlatım ▾</a>
+              <a href="#" onclick="event.preventDefault(); const d = document.getElementById('marketAppsDetails'); if(d.style.display==='none'){d.style.display='block'; this.innerText='Mobil uygulamalar için anlatımı gizle ▴';}else{d.style.display='none'; this.innerText='Mobil uygulamalar için tek tek anlatım ▾';}" style="color: var(--green-ink); font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; padding: 4px 0;">Mobil uygulamalar için tek tek anlatım ▾</a>
             </div>
             <div id="marketAppsDetails" style="display: none; margin-top: 8px; padding: 12px; background: rgba(0,0,0,0.03); border: 1px solid rgba(0,0,0,0.05); border-radius: 8px; font-size: 13px; line-height: 1.6; color: var(--ink);">
               <div style="margin-bottom: 6px;"><b>Migros:</b> Ürün sayfasının sağ üst köşesindeki <i>Paylaş</i> butonuna bas → <i>Bağlantıyı Kopyala</i>'yı seç.</div>
@@ -7411,26 +7955,45 @@ function _isValidProductUrl(val) {
   }
 }
 
-/* ── Ana Arama Barkod Tarayıcısı ─────────────────────────────────────────── */
+/* ── Ortak Yeniden Kullanılabilir Barkod Tarayıcı Bileşeni (audit #51) ───── */
 
 let _mainScanner = null;
 let _mainScannerRunning = false;
 let _mainScanLocked = false;
+let _barcodeScannerMode = "search"; // "search" | "cart"
 
-function openMainBarcodeScanner() {
+function openBarcodeScanner(options = {}) {
+  _barcodeScannerMode = options.mode === "cart" ? "cart" : "search";
   const area = document.getElementById("mainBarcodeScanArea");
   if (!area) return;
   area.classList.remove("hidden");
-  document.getElementById("mainBarcodeBtn").style.display = "none";
+  area.classList.toggle("barcode-modal-active", _barcodeScannerMode === "cart");
+  const btn = document.getElementById("mainBarcodeBtn");
+  if (btn && _barcodeScannerMode === "search") btn.style.display = "none";
   _startMainScanner();
+}
+
+function openMainBarcodeScanner() {
+  openBarcodeScanner({ mode: "search" });
 }
 
 function closeMainBarcodeScanner() {
   _stopMainScanner();
   const area = document.getElementById("mainBarcodeScanArea");
-  if (area) area.classList.add("hidden");
+  if (area) {
+    area.classList.add("hidden");
+    area.classList.remove("barcode-modal-active");
+  }
   const btn = document.getElementById("mainBarcodeBtn");
   if (btn) btn.style.display = "";
+}
+
+async function _handleDecodedBarcode(code) {
+  if (_barcodeScannerMode === "cart") {
+    await lookupAndAddBarcode(code);
+  } else {
+    await searchByBarcode(code);
+  }
 }
 
 async function _startMainScanner() {
@@ -7440,7 +8003,7 @@ async function _startMainScanner() {
     await ensureHtml5Qrcode();
   } catch {
     if (statusEl) {
-      statusEl.textContent = "Kamera kütüphanesi yüklenemedi. Aşağıdan barkod numarası girebilir veya fotoğraf seçebilirsiniz.";
+      statusEl.textContent = "Kamera kütüphanesi yüklenemedi. Aşağıdan barkod numarası girebilir veya fotoğraf seçebilirsin.";
     }
     return;
   }
@@ -7465,18 +8028,18 @@ async function _startMainScanner() {
         _mainScanLocked = true;
         await _stopMainScanner();
         closeMainBarcodeScanner();
-        await searchByBarcode(code);
+        await _handleDecodedBarcode(code);
         _mainScanLocked = false;
       },
       () => {},
     );
     _mainScannerRunning = true;
     if (statusEl) {
-      statusEl.textContent = "Barkodu kamera çerçevesine hizalayın veya aşağıdan numara girin.";
+      statusEl.textContent = "Barkodu kamera çerçevesine hizala veya aşağıdan numarayı gir.";
     }
   } catch (e) {
     if (statusEl) {
-      statusEl.textContent = "Kamera erişimi yok veya masaüstü modundasınız — aşağıdan barkod numarası girebilir, fotoğraf yükleyebilir veya örnek barkodları deneyebilirsiniz.";
+      statusEl.textContent = "Kamera erişimi yok — aşağıdan 8/12/13 haneli barkod numarası girebilir veya fotoğraf yükleyebilirsin.";
     }
   }
 }
@@ -7485,12 +8048,12 @@ window.submitMainManualBarcode = async function() {
   const input = document.getElementById("mainManualBarcodeInput");
   const raw = String(input?.value || "").replace(/\D/g, "");
   if (![8, 12, 13, 14].includes(raw.length)) {
-    showToast("Lütfen 8, 12 veya 13 haneli geçerli bir barkod numarası girin.");
+    showToast("8, 12 veya 13 haneli geçerli bir barkod numarası gir.");
     input?.focus();
     return;
   }
   closeMainBarcodeScanner();
-  await searchByBarcode(raw);
+  await _handleDecodedBarcode(raw);
 };
 
 async function _stopMainScanner() {
@@ -7504,7 +8067,7 @@ async function searchByBarcode(code) {
   const overlay = document.getElementById("quantumScanOverlay");
   const progressText = document.getElementById("quantumScanProgress");
   if (overlay) overlay.style.display = "flex";
-  if (progressText) progressText.innerText = "Barkod ürünü tanımlanıyor...";
+  if (progressText) progressText.innerText = "Barkod ürünü tanımlanıyor…";
 
   try {
     const res = await api(`/api/barcode/${code}`);
@@ -7531,6 +8094,10 @@ function _renderBarcodeResponse(res, code) {
     switchView("discover");
     showToast(escapeHtml(res.title || code) + " — mağazalarda fiyat bulunamadı.");
     showBarcodeTeachDialog(code, res.title || "");
+  } else if (res && res.invalid_checksum) {
+    // Kontrol hanesi tutmayan (yanlış yazılmış) barkod: "tanıt" penceresi
+    // açılırsa kullanıcı hatalı kodu kalıcı olarak kaydeder.
+    showToast(res.message || "Barkod numarası hatalı görünüyor.");
   } else {
     showBarcodeTeachDialog(code, "");
   }
@@ -7548,7 +8115,14 @@ function showBarcodeTeachDialog(barcode, prefillTitle) {
       <p style="margin:0 0 14px; font-size:12px; color:var(--ink-light);">Barkod: <code>${escapeHtml(barcode)}</code></p>
       <div class="page-guide" style="margin-bottom:14px;">
         <i data-lucide="info"></i>
-        <span style="font-size:12px;">Etikette yazan ürün adını yaz — fiyatları hemen karşılaştıralım. Bu barkod bir dahakine herkes için otomatik tanınacak.</span>
+        <span style="font-size:12px;">Etikette yazan ürün adını yaz veya ürün etiketinin fotoğrafını çekip OCR ile okut — fiyatları hemen karşılaştıralım.</span>
+      </div>
+      <div style="margin-bottom:12px;" data-feature-flag="ocr_barcode_fallback">
+        <label for="barcodeLabelOcrInput" class="secondary-button" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%;cursor:pointer;font-size:12.5px;padding:8px 12px;">
+          <i data-lucide="camera" style="width:14px;height:14px;"></i> Etiket Fotoğrafından Ürün Adı Oku (OCR)
+        </label>
+        <input id="barcodeLabelOcrInput" type="file" accept="image/*" capture="environment" style="display:none" onchange="runBarcodeLabelOcrFallback(event)">
+        <p id="barcodeLabelOcrStatus" style="font-size:11.5px;color:var(--ink-2);margin:6px 0 0;"></p>
       </div>
       <label style="font-size:12px; font-weight:700; color:var(--ink-light); display:block; margin-bottom:4px;">ÜRÜN ADI *</label>
       <input id="teachBarcodeTitle" class="form-input" value="${escapeHtml(prefillTitle || "")}" placeholder="örn: Ülker Çikolatalı Gofret 36 g" style="width:100%; margin-bottom:10px;">
@@ -7564,6 +8138,33 @@ function showBarcodeTeachDialog(barcode, prefillTitle) {
   setTimeout(() => document.getElementById("teachBarcodeTitle")?.focus(), 100);
 }
 
+window.runBarcodeLabelOcrFallback = async function(event) {
+  const file = event.target?.files?.[0];
+  if (!file) return;
+  const st = document.getElementById("barcodeLabelOcrStatus");
+  if (st) st.textContent = "Etiket fotoğrafı okunuyor…";
+  try {
+    const base64 = await compressReceiptImage(file);
+    const res = await api("/api/v1/barcode/ocr-label", {
+      method: "POST",
+      body: JSON.stringify({ image_base64: base64 }),
+      timeoutMs: 20000,
+    });
+    const q = (res.extracted_query || "").trim();
+    if (!q) {
+      if (st) st.textContent = "Etikette ürün adı okunamadı; aşağıya elle yazabilirsin.";
+      return;
+    }
+    const titleEl = document.getElementById("teachBarcodeTitle");
+    if (titleEl) titleEl.value = q;
+    if (st) st.textContent = `Okunan ürün: "${q}" — kontrol edip Fiyatları Karşılaştır'a bas.`;
+  } catch (err) {
+    if (st) st.textContent = err.message || "Etiket okunamadı; ürün adını aşağıya yazabilirsin.";
+  } finally {
+    if (event.target) event.target.value = "";
+  }
+};
+
 async function submitBarcodeTeach(barcode) {
   const title = document.getElementById("teachBarcodeTitle")?.value.trim();
   const brand = document.getElementById("teachBarcodeBrand")?.value.trim() || "";
@@ -7575,7 +8176,7 @@ async function submitBarcodeTeach(barcode) {
   const overlay = document.getElementById("quantumScanOverlay");
   const progressText = document.getElementById("quantumScanProgress");
   if (overlay) overlay.style.display = "flex";
-  if (progressText) progressText.innerText = "Mağaza fiyatları karşılaştırılıyor...";
+  if (progressText) progressText.innerText = "Mağaza fiyatları karşılaştırılıyor…";
   try {
     const res = await api("/api/barcode/register", {
       method: "POST",
@@ -7631,7 +8232,7 @@ async function scanMainBarcodeImage(event) {
       return;
     }
     closeMainBarcodeScanner();
-    await searchByBarcode(code);
+    await _handleDecodedBarcode(code);
   } catch (error) {
     showToast("Fotoğrafta barkod okunamadı. Numarayı arama kutusuna yazmayı dene.");
   } finally {
@@ -7671,10 +8272,10 @@ async function showSellerSelectionDialog(parsed) {
   `;
 
   const sellerStatusPhases = [
-    "Mağazalar taranıyor...",
-    "Fiyatlar karşılaştırılıyor...",
-    "Doğru ürün eşleştiriliyor...",
-    "Son rötuşlar yapılıyor...",
+    "Mağazalar taranıyor…",
+    "Fiyatlar karşılaştırılıyor…",
+    "Doğru ürün eşleştiriliyor…",
+    "Son rötuşlar yapılıyor…",
   ];
   let sellerPhaseIndex = 0;
   const sellerStatusEl = document.getElementById("sellerSelectionStatusText");
@@ -7726,7 +8327,7 @@ async function showSellerSelectionDialog(parsed) {
       const linksHtml = links.length ? `
         <p style="font-size:13px; color:var(--ink-2); margin:16px 0 10px; text-align:left;">Bu mağazalarda kendin aramaya devam edebilirsin:</p>
         <div style="display:flex; flex-direction:column; gap:8px;">
-          ${links.map(l => `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" style="display:flex; justify-content:space-between; align-items:center; padding:11px 14px; border:1.5px solid var(--border); border-radius:10px; text-decoration:none; color:var(--ink); font-weight:600; font-size:14px;"><span>🔎 ${escapeHtml(l.label)}</span><span style="color:#287a50;">→</span></a>`).join("")}
+          ${links.map(l => `<a href="${escapeHtml(l.url)}" target="_blank" rel="nofollow noopener noreferrer" style="display:flex; justify-content:space-between; align-items:center; padding:11px 14px; border:1.5px solid var(--border); border-radius:10px; text-decoration:none; color:var(--ink); font-weight:600; font-size:14px;"><span>🔎 ${escapeHtml(l.label)}</span><span style="color:var(--green-ink);">→</span></a>`).join("")}
         </div>` : "";
       content.innerHTML = `
         <div style="text-align:center; padding: 24px 20px;">
@@ -7772,7 +8373,7 @@ async function showSellerSelectionDialog(parsed) {
       listHtml += `
         <p style="font-size:13px; color:var(--ink-2); margin:16px 0 10px;">Bu mağazalarda kendin aramaya devam edebilirsin:</p>
         <div style="display:flex; flex-direction:column; gap:8px;">
-          ${fallbackLinks.map(l => `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" style="display:flex; justify-content:space-between; align-items:center; padding:11px 14px; border:1.5px solid var(--border); border-radius:10px; text-decoration:none; color:var(--ink); font-weight:600; font-size:14px;"><span>🔎 ${escapeHtml(l.label)}</span><span style="color:#287a50;">→</span></a>`).join("")}
+          ${fallbackLinks.map(l => `<a href="${escapeHtml(l.url)}" target="_blank" rel="nofollow noopener noreferrer" style="display:flex; justify-content:space-between; align-items:center; padding:11px 14px; border:1.5px solid var(--border); border-radius:10px; text-decoration:none; color:var(--ink); font-weight:600; font-size:14px;"><span>🔎 ${escapeHtml(l.label)}</span><span style="color:var(--green-ink);">→</span></a>`).join("")}
         </div>`;
     }
     content.innerHTML = listHtml;
@@ -7823,7 +8424,7 @@ function renderSellerResults() {
   const savings = maxPrice - minPrice;
   if (hint) {
     hint.innerHTML = savings > 1
-      ? `💰 En pahalı satıcıya göre <b style="color:#287a50;">₺${savings.toFixed(2)}</b> tasarruf edebilirsin!`
+      ? `💰 En pahalı satıcıya göre <b style="color:var(--green-ink);">${currency.format(savings)}</b> tasarruf edebilirsin!`
       : "Bir mağaza seçip takibe alarak fiyat düşüşlerini takip et.";
   }
 
@@ -7842,7 +8443,7 @@ function renderSellerTable(alts, maxPrice) {
     rows += `
       <tr onclick="selectSellerAndProceed(this)" data-seller='${escapedJson}' style="cursor:pointer; border-bottom:1px solid var(--line); ${isCheapest ? 'background:rgba(40,122,80,.06);' : ''}">
         <td style="padding:8px 10px; font-weight:700; color:${brand.color};"><span style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">${escapeHtml(brand.name)}${isCheapest ? ' <span style="white-space:nowrap; font-size:9px; background:#287a50; color:#fff; padding:2px 6px; border-radius:4px; font-weight:800;">EN UCUZ</span>' : ''}</span></td>
-        <td style="padding:8px 10px; font-weight:800; color:var(--ink);">₺${a.price.toFixed(2)}</td>
+        <td style="padding:8px 10px; font-weight:800; color:var(--ink);">${currency.format(a.price)}</td>
         <td style="padding:8px 10px; font-size:12px; color:${info.out_of_stock ? '#c62828' : 'var(--ink-2)'};">${stockLabel}</td>
         <td style="padding:8px 10px; font-size:12px; color:${info.fast_delivery ? '#ef6c00' : 'var(--ink-2)'};">${deliveryLabel}</td>
         <td style="padding:8px 10px; font-size:11px; color:var(--ink-2);">${escapeHtml(formatFreshnessLabel(a))}</td>
@@ -7987,13 +8588,13 @@ async function loadRecommendations() {
     }
 
     grid.innerHTML = items.map(p => {
-      const priceStr = p.price ? `₺${p.price.toFixed(2)}` : "Fiyat bulunamadı";
+      const priceStr = p.price ? `${currency.format(p.price)}` : "Fiyat bulunamadı";
       const escapedTitle = (p.product_title || "").replace(/'/g, "&#39;");
       const storeLabel = p.store ? p.store.toUpperCase() : "MAĞAZA";
       const q = encodeURIComponent(p.product_title);
       return `
         <div class="store-card" style="padding:16px; display:flex; flex-direction:column; gap:8px;">
-          <div style="font-size:11px; font-weight:700; color:var(--green); letter-spacing:.05em;">${storeLabel}</div>
+          <div style="font-size:11px; font-weight:700; color:var(--green-ink); letter-spacing:.05em;">${storeLabel}</div>
           <div style="font-size:14px; font-weight:700; color:var(--ink); line-height:1.4; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; height:40px;">${escapedTitle}</div>
           <div style="font-size:16px; font-weight:800; color:var(--green-dark); margin-top:4px;">${priceStr}</div>
           <a href="/?q=${q}&auto=1" class="btn-follow" style="text-align:center; text-decoration:none; margin-top:8px; display:block;">Fiyat Karşılaştır</a>
@@ -8165,7 +8766,7 @@ function shareProductWhatsApp(parsedOrProduct) {
   if (!parsedOrProduct) return;
   const title = parsedOrProduct.title || parsedOrProduct.product_title || "";
   const priceVal = parsedOrProduct.price ?? parsedOrProduct.current_price;
-  const price = priceVal ? `₺${Number(priceVal).toFixed(2)}` : "Fiyat belirtilmedi";
+  const price = priceVal ? `${currency.format(Number(priceVal))}` : "Fiyat belirtilmedi";
   const store = parsedOrProduct.source ? parsedOrProduct.source.toUpperCase() : "MAĞAZA";
   const url = window.location.origin + `/?q=${encodeURIComponent(title)}&auto=1&utm_source=whatsapp&utm_medium=share`;
   const text = `Kanka, Almadan'da aradığın ürünü buldum! 🚀\n\n📦 *${title}*\n🏪 Mağaza: ${store}\n💵 En Ucuz Fiyat: ${price}\n\nDetaylar ve karşılaştırma için tıkla:\n🔗 ${url}`;
@@ -8175,15 +8776,44 @@ function shareProductWhatsApp(parsedOrProduct) {
 
 let productPriceHistoryChartInstance = null;
 
-async function renderPriceHistoryChart(productKey) {
+/* ── Hafif SVG Sparkline & 30/90 Günlük Fiyat Grafiği (audit #91, #61) ──── */
+function renderInlineSparklineSvg(points, width = 96, height = 28) {
+  const vals = (points || []).map(p => Number(typeof p === "number" ? p : p?.price)).filter(n => Number.isFinite(n) && n > 0);
+  if (vals.length < 2) return "";
+  const min = Math.min(...vals);
+  const max = Math.max(...vals);
+  const span = max - min || 1;
+  const coords = vals.map((v, i) => {
+    const x = ((i / (vals.length - 1)) * (width - 6) + 3).toFixed(1);
+    const y = ((height - 4) - ((v - min) / span) * (height - 8)).toFixed(1);
+    return `${x},${y}`;
+  }).join(" ");
+  const isUp = vals[vals.length - 1] > vals[0];
+  const color = isUp ? "#dc2626" : "#287a50";
+  return `<span class="sparkline-chip" title="En düşük: ${escapeHtml(currency.format(min))} · En yüksek: ${escapeHtml(currency.format(max))}"><svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" aria-hidden="true"><polyline fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${coords}" /></svg><span>${vals.length}g</span></span>`;
+}
+
+async function renderPriceHistoryChart(productKey, days = 90) {
   const container = document.getElementById("parsedPriceHistoryChartContainer");
   const canvas = document.getElementById("parsedPriceHistoryChart");
   const emptyState = document.getElementById("parsedPriceHistoryEmptyState");
   const inner = document.getElementById("parsedPriceHistoryChartInner");
   if (!container || !canvas) return;
 
+  // 30 / 90 gün geçiş düğmelerini üstte göster
+  let rangeBar = document.getElementById("priceHistoryRangeBar");
+  if (!rangeBar) {
+    rangeBar = document.createElement("div");
+    rangeBar.id = "priceHistoryRangeBar";
+    rangeBar.style.cssText = "display:flex;gap:6px;align-items:center;margin-bottom:8px;";
+    container.prepend(rangeBar);
+  }
+  rangeBar.innerHTML = [30, 90].map(d =>
+    `<button type="button" class="discover-mod-tab ${days === d ? "active" : ""}" style="padding:4px 10px;font-size:11.5px;" onclick="renderPriceHistoryChart(${inlineJsArg(productKey)}, ${d})">Son ${d} Gün</button>`
+  ).join("");
+
   try {
-    const res = await api(`/api/products/price-history?product_key=${encodeURIComponent(productKey)}`, { signal: null });
+    const res = await api(`/api/products/price-history?product_key=${encodeURIComponent(productKey)}&days=${encodeURIComponent(days)}`, { signal: null, timeoutMs: 12000 });
     const history = res.history || [];
 
     if (history.length === 0) {
@@ -8211,8 +8841,8 @@ async function renderPriceHistoryChart(productKey) {
           ? new Intl.DateTimeFormat("tr-TR", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(lowest.seen_at))
           : "";
         lowestInfo.textContent = dateLabel
-          ? `📉 Geçmişte en ucuz: ₺${lowest.price.toFixed(2)} (${dateLabel})`
-          : `📉 Geçmişte en ucuz: ₺${lowest.price.toFixed(2)}`;
+          ? `📉 Geçmişte en ucuz: ${currency.format(lowest.price)} (${dateLabel})`
+          : `📉 Geçmişte en ucuz: ${currency.format(lowest.price)}`;
       } else {
         lowestInfo.textContent = "";
       }
@@ -8256,7 +8886,7 @@ async function renderPriceHistoryChart(productKey) {
           tooltip: {
             callbacks: {
               label: function(context) {
-                return `₺${context.parsed.y.toFixed(2)}`;
+                return `${currency.format(context.parsed.y)}`;
               }
             }
           }

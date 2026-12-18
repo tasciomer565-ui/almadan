@@ -64,7 +64,9 @@ def test_fresh_cache_older_than_an_hour_shows_update_time_without_refresh():
 
 def test_stale_age_in_days():
     resp, _, _ = _get((_products(), False, 50.0), _products(), railway=_products())
-    assert "Fiyatlar 2 gün önce güncellendi" in resp.text
+    # 24 saatten eski veri belirgin uyarıyla gösterilir (audit #20).
+    assert "Bu fiyatlar 2 gün önce kontrol edildi" in resp.text
+    assert "bp-stale-warning" in resp.text
 
 
 def test_stale_refresh_without_railway_does_not_run_local_search():
@@ -164,3 +166,32 @@ def test_topic_cluster_links_parent_and_children():
         assert main._price_cluster("bosch süpürge", "bosch-supurge") == ("supurge", [])
         assert "Tüm Süpürge Fiyatları" in main._price_cluster_html("bosch süpürge", "bosch-supurge")
         assert main._price_cluster_html("nohut", "nohut") == ""
+
+
+def test_og_image_uses_cheapest_product_image_and_jsonld_availability():
+    prods = _products()
+    prods[0]["image_url"] = "https://img.example/nohut.jpg"  # en ucuz (40)
+    prods[1]["image_url"] = "https://img.example/pahali.jpg"
+    prods[1]["extra_info"] = {"out_of_stock": True}
+    resp, _, _ = _get((prods, True, 0.2), prods)
+    assert '<meta property="og:image" content="https://img.example/nohut.jpg">' in resp.text
+    assert 'summary_large_image' in resp.text
+    assert "https://schema.org/OutOfStock" in resp.text
+
+
+def test_og_image_falls_back_to_icon():
+    resp, _, _ = _get((_products(), True, 0.2), _products())
+    assert "static/icon-512.png" in resp.text
+
+
+def test_unknown_price_slug_returns_branded_404():
+    from fastapi.testclient import TestClient
+    from app import main
+    r = TestClient(main.app).get("/fiyat/bu-terim-kesinlikle-yok-xyz", headers={"host": "www.almadan.app"})
+    assert r.status_code == 404
+    assert "Bu sayfayı bulamadık" in r.text and "<title>" in r.text
+
+
+def test_price_page_cache_header_has_swr():
+    from app import main
+    assert "stale-while-revalidate" in main._PRICE_PAGE_CACHE_HEADERS["Cache-Control"]
