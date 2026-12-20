@@ -3902,7 +3902,9 @@ def _call_railway_scraper(query: str, category: str) -> list[dict] | None:
         r = _req.get(
             f"{url}/scrape",
             params={"query": query, "category": category, "secret": secret},
-            timeout=55,
+            # Railway yetersiz donerse ardindan yerel tarama (~16 sn) calisir;
+            # ikisi birlikte Vercel maxDuration=60 sn'yi asmamali.
+            timeout=float(_os.getenv("RAILWAY_TIMEOUT_SECONDS", "20") or 20),
         )
         if r.ok:
             data = r.json()
@@ -3960,13 +3962,45 @@ def search_products_by_name(
     railway_products = None if cached else _call_railway_scraper(query, category)
     if cached:
         all_products = cached
-    elif railway_products is not None:
+    elif railway_products is not None and _distinct_store_count(railway_products) >= RAILWAY_MIN_STORES:
         all_products = railway_products
     else:
-        # 1. Lokal orkestratör (sadece N11+Amazon)
+        # Railway yok / bos / tek-iki magazali (orn. sadece Amazon): moduler
+        # adaptorler (master_search) HER ZAMAN calisir; Railway'in getirdigi
+        # urunler kaybolmasin diye sonuca eklenir.
         from app.search_orchestrator import master_search
-        all_products = run_async(master_search(query, selected_category=category, lat=lat, lon=lon, mode=mode))
+        local_products = run_async(master_search(query, selected_category=category, lat=lat, lon=lon, mode=mode))
+        all_products = _merge_product_lists(local_products, railway_products or [])
     return postprocess_search_products(query, all_products)
+
+
+# Railway scraper yaniti ancak bu kadar farkli magaza iceriyorsa tek basina
+# kabul edilir; aksi halde yerel moduler adaptorler de calistirilir.
+RAILWAY_MIN_STORES = 3
+
+
+def _distinct_store_count(products: list[dict] | None) -> int:
+    return len({
+        (p.get("source") or p.get("store") or "").strip().lower()
+        for p in (products or [])
+        if isinstance(p, dict) and (p.get("source") or p.get("store"))
+    })
+
+
+def _merge_product_lists(primary: list[dict] | None, extra: list[dict] | None) -> list[dict]:
+    """primary + extra (URL'e gore tekillestirilmis); primary onceliklidir."""
+    merged: list[dict] = []
+    seen: set[str] = set()
+    for p in list(primary or []) + list(extra or []):
+        if not isinstance(p, dict):
+            continue
+        u = str(p.get("url") or "").split("?")[0].strip()
+        if u:
+            if u in seen:
+                continue
+            seen.add(u)
+        merged.append(p)
+    return merged
 
 
 def _fresh_multi_store_cache(query: str) -> list[dict] | None:

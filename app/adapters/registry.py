@@ -104,9 +104,12 @@ async def _run_single_adapter(
 async def parallel_adapter_scan(
     query: str,
     category: str = "GENEL",
-    per_store_timeout: float = 5.0,
+    per_store_timeout: float | None = None,
 ) -> list[dict[str, Any]]:
     """Tüm hedef adaptörleri paralel (allSettled) çalıştırır, sonuçları birleştirir."""
+    if per_store_timeout is None:
+        from app.adapters.http_client import store_scan_timeouts
+        per_store_timeout = store_scan_timeouts()[0]
     adapters = get_adapters_for_category(category)
     settled = await asyncio.gather(
         *[_run_single_adapter(a, query, per_store_timeout) for a in adapters],

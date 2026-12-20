@@ -658,11 +658,16 @@ async def marketplace_scan(query: str, fallback: bool = False, forced_category: 
 
     all_tasks = base_tasks + extra_tasks
 
-    # Mağaza başına bağımsız zaman aşımı (5.0s) ile Promise.allSettled benzeri
+    # Mağaza başına bağımsız zaman aşımı ile Promise.allSettled benzeri
     # paralel çalıştırma: yavaşlayan tek bir mağaza tüm aramayı kilitlemez.
+    # Proxy yoksa 5 / 9.5 sn; proxy (PROXY_URL / SCRAPER_API_KEY / ...) varsa
+    # engellenen mağazanın proxy zinciri yanıtına yetecek kadar uzun.
+    from app.adapters.http_client import store_scan_timeouts
+    per_store_timeout, scan_timeout = store_scan_timeouts()
+
     async def _bounded(fut):
         try:
-            return await asyncio.wait_for(fut, timeout=5.0)
+            return await asyncio.wait_for(fut, timeout=per_store_timeout)
         except asyncio.TimeoutError:
             return []
         except Exception as exc:
@@ -671,7 +676,7 @@ async def marketplace_scan(query: str, fallback: bool = False, forced_category: 
     try:
         results_raw = await asyncio.wait_for(
             asyncio.gather(*[_bounded(t) for t in all_tasks], return_exceptions=True),
-            timeout=9.5,
+            timeout=scan_timeout,
         )
     except asyncio.TimeoutError:
         results_raw = []
@@ -683,8 +688,8 @@ async def marketplace_scan(query: str, fallback: bool = False, forced_category: 
             else:
                 pending += 1
                 t.cancel()
-        logger.info("marketplace_scan zaman aşımı: %d/%d mağaza 9.5 sn'de yanıt vermedi (q=%r)",
-                    pending, len(all_tasks), query[:60])
+        logger.info("marketplace_scan zaman aşımı: %d/%d mağaza %.1f sn'de yanıt vermedi (q=%r)",
+                    pending, len(all_tasks), scan_timeout, query[:60])
 
     all_products = []
     seen_urls = set()

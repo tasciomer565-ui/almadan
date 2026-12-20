@@ -117,6 +117,38 @@ def detect_bot_block(status_code: int, text: str) -> str:
     return ""
 
 
+def _env_float(name: str, default: float) -> float:
+    try:
+        return float(os.getenv(name, "") or default)
+    except ValueError:
+        return default
+
+
+def proxy_tier_timeout() -> float:
+    """Tek bir proxy katmanının (PROXY_URL / ScraperAPI / ZenRows / ScrapingBee)
+    bekleme süresi. ScraperAPI TR çıkışı tipik olarak 3–10 sn sürer."""
+    return _env_float("PROXY_FETCH_TIMEOUT", 10.0)
+
+
+def fetch_total_budget() -> float:
+    """Bir mağaza isteğinin (doğrudan deneme + tüm proxy katmanları) toplam
+    üst sınırı. Arama ucu ~16 sn'lik tarama bütçesi ve Vercel maxDuration=60
+    içinde kalmalı."""
+    return _env_float("FETCH_TOTAL_BUDGET", 12.0)
+
+
+def store_scan_timeouts() -> tuple[float, float]:
+    """(mağaza başı, tüm tarama) zaman aşımları.
+
+    Proxy tanımlı değilse doğrudan istek kısa sürede ya döner ya engellenir
+    (5 / 9.5 sn). Proxy tanımlıysa engellenen mağaza proxy zinciriyle yeniden
+    denenir; 5 sn'lik kesme bu yanıtları çöpe atardı."""
+    if fetch_engine.has_any_proxy():
+        per_store = fetch_total_budget() + 0.5
+        return per_store, per_store + 1.0
+    return 5.0, 9.5
+
+
 class FetchEngine:
     """Merkezi, iş parçacığı güvenli HTTP ve anti-engel motoru."""
 
@@ -250,7 +282,7 @@ class FetchEngine:
             "render": "true" if render_js else "false",
         }
         try:
-            r = requests.get("https://api.scraperapi.com", params=params, timeout=timeout + 3)
+            r = requests.get("https://api.scraperapi.com", params=params, timeout=timeout)
             return r.status_code, r.text, ""
         except requests.Timeout:
             return 0, "", "timeout"
@@ -274,7 +306,7 @@ class FetchEngine:
             "js_render": "true" if render_js else "false",
         }
         try:
-            r = requests.get("https://api.zenrows.com/v1/", params=params, timeout=timeout + 3)
+            r = requests.get("https://api.zenrows.com/v1/", params=params, timeout=timeout)
             return r.status_code, r.text, ""
         except requests.Timeout:
             return 0, "", "timeout"
@@ -289,74 +321,75 @@ class FetchEngine:
         headers: dict[str, str],
         timeout: float,
         allow_js_render: bool,
+        deadline: float | None = None,
     ) -> FetchResult | None:
+        """Engellenen isteği sırayla PROXY_URL -> ScraperAPI (country_code=tr)
+        -> ZenRows -> ScrapingDog/ScrapingBee ile yeniden dener.
+
+        Her katman en fazla ``proxy_tier_timeout()`` sn bekler ve hepsi birlikte
+        ``deadline``'ı (varsayılan: şimdi + fetch_total_budget()) aşmaz; kalan
+        süre 1.5 sn'nin altına düşerse sonraki katmanlar atlanır."""
         t0 = time.monotonic()
+        if deadline is None:
+            deadline = t0 + fetch_total_budget()
+
+        def _budget() -> float | None:
+            remaining = deadline - time.monotonic()
+            if remaining < 1.5:
+                return None
+            return min(proxy_tier_timeout(), remaining)
+
+        def _ok(strategy: str, code: int, text: str) -> FetchResult:
+            return FetchResult(
+                ok=True, status_code=code, text=text,
+                strategy=strategy, elapsed_ms=int((time.monotonic() - t0) * 1000),
+            )
+
         # 1. Rotating Residential/ISP PROXY_URL
-        if self._proxy_urls():
-            code, text, err = self._fetch_via_proxy_url(url, headers=headers, timeout=timeout)
+        if self._proxy_urls() and (b := _budget()):
+            code, text, err = self._fetch_via_proxy_url(url, headers=headers, timeout=b)
             block = detect_bot_block(code, text)
             if code == 200 and text and not block:
-                return FetchResult(
-                    ok=True, status_code=code, text=text,
-                    strategy="proxy_url", elapsed_ms=int((time.monotonic() - t0) * 1000),
-                )
+                return _ok("proxy_url", code, text)
             logger.warning("FetchEngine [%s] PROXY_URL failed: code=%s block=%s err=%s", store, code, block, err)
 
-        # 2. ScraperAPI
-        if self._scraper_api_key():
-            code, text, err = self._fetch_via_scraperapi(url, render_js=False, timeout=timeout)
+        # 2. ScraperAPI (country_code=tr)
+        if self._scraper_api_key() and (b := _budget()):
+            code, text, err = self._fetch_via_scraperapi(url, render_js=False, timeout=b)
             block = detect_bot_block(code, text)
             if code == 200 and text and not block:
-                return FetchResult(
-                    ok=True, status_code=code, text=text,
-                    strategy="scraperapi", elapsed_ms=int((time.monotonic() - t0) * 1000),
-                )
+                return _ok("scraperapi", code, text)
             logger.warning("FetchEngine [%s] ScraperAPI failed: code=%s block=%s err=%s", store, code, block, err)
 
-        # 3. ZenRows
-        if self._zenrows_api_key():
-            code, text, err = self._fetch_via_zenrows(url, render_js=False, timeout=timeout)
+        # 3. ZenRows (proxy_country=tr)
+        if self._zenrows_api_key() and (b := _budget()):
+            code, text, err = self._fetch_via_zenrows(url, render_js=False, timeout=b)
             block = detect_bot_block(code, text)
             if code == 200 and text and not block:
-                return FetchResult(
-                    ok=True, status_code=code, text=text,
-                    strategy="zenrows", elapsed_ms=int((time.monotonic() - t0) * 1000),
-                )
+                return _ok("zenrows", code, text)
             logger.warning("FetchEngine [%s] ZenRows failed: code=%s block=%s err=%s", store, code, block, err)
 
         # 4. ScrapingDog / ScrapingBee (mevcut bütçe & cooldown korumalı proxy)
         from app.scraping_proxy import proxy_enabled, proxy_get
-        if proxy_enabled():
-            html = proxy_get(url, render_js=False, timeout=max(3, int(timeout)))
+        if proxy_enabled() and (b := _budget()):
+            html = proxy_get(url, render_js=False, timeout=max(2, int(b)))
             if html and not detect_bot_block(200, html):
-                return FetchResult(
-                    ok=True, status_code=200, text=html,
-                    strategy="scraping_proxy", elapsed_ms=int((time.monotonic() - t0) * 1000),
-                )
-            if allow_js_render:
-                html_js = proxy_get(url, render_js=True, timeout=max(6, int(timeout) + 2))
+                return _ok("scraping_proxy", 200, html)
+            if allow_js_render and (b := _budget()):
+                html_js = proxy_get(url, render_js=True, timeout=max(2, int(b)))
                 if html_js and not detect_bot_block(200, html_js):
-                    return FetchResult(
-                        ok=True, status_code=200, text=html_js,
-                        strategy="js_proxy", elapsed_ms=int((time.monotonic() - t0) * 1000),
-                    )
+                    return _ok("js_proxy", 200, html_js)
 
         # 5. JS render fallback on ScraperAPI/ZenRows if allowed
         if allow_js_render:
-            if self._scraper_api_key():
-                code, text, _ = self._fetch_via_scraperapi(url, render_js=True, timeout=timeout + 2)
+            if self._scraper_api_key() and (b := _budget()):
+                code, text, _ = self._fetch_via_scraperapi(url, render_js=True, timeout=b)
                 if code == 200 and text and not detect_bot_block(code, text):
-                    return FetchResult(
-                        ok=True, status_code=code, text=text,
-                        strategy="js_proxy", elapsed_ms=int((time.monotonic() - t0) * 1000),
-                    )
-            if self._zenrows_api_key():
-                code, text, _ = self._fetch_via_zenrows(url, render_js=True, timeout=timeout + 2)
+                    return _ok("js_proxy", code, text)
+            if self._zenrows_api_key() and (b := _budget()):
+                code, text, _ = self._fetch_via_zenrows(url, render_js=True, timeout=b)
                 if code == 200 and text and not detect_bot_block(code, text):
-                    return FetchResult(
-                        ok=True, status_code=code, text=text,
-                        strategy="js_proxy", elapsed_ms=int((time.monotonic() - t0) * 1000),
-                    )
+                    return _ok("js_proxy", code, text)
         return None
 
     # ── Ana GET / JSON Metodları ──────────────────────────────────────
@@ -407,6 +440,10 @@ class FetchEngine:
                         last_code = r.status_code
                         body = r.text or ""
                         block = ""
+                if r.ok and not block and not body.strip():
+                    # 200 ama boş gövde: bazı WAF'lar engeli böyle gizler -> proxy'ye geç
+                    last_block = "empty_body"
+                    break
                 if r.ok and not block:
                     if expected_marker and expected_marker not in body:
                         last_block = f"missing_marker:{expected_marker[:20]}"
@@ -463,6 +500,7 @@ class FetchEngine:
                 headers=headers,
                 timeout=timeout,
                 allow_js_render=allow_js_render,
+                deadline=t0 + fetch_total_budget(),
             )
             if proxied and proxied.ok:
                 if accept_json:
