@@ -32,6 +32,10 @@ SCRAPINGDOG_URL = "https://api.scrapingdog.com/scrape"
 SCRAPINGBEE_KEY = os.getenv("SCRAPINGBEE_API_KEY", "").strip()
 SCRAPINGBEE_URL = "https://app.scrapingbee.com/api/v1/"
 
+SCRAPER_API_KEY = os.getenv("SCRAPER_API_KEY", "").strip()
+ZENROWS_API_KEY = os.getenv("ZENROWS_API_KEY", "").strip()
+PROXY_URL = os.getenv("PROXY_URL", "").strip()
+
 # Kredi maliyeti (her iki sağlayıcıda da aynı mantık):
 #   JS render kapalı → 1 kredi/istek
 #   JS render açık   → 5 kredi/istek
@@ -44,7 +48,16 @@ DEFAULT_PARAMS = {
 
 
 def proxy_enabled() -> bool:
-    return bool(SCRAPINGDOG_KEY or SCRAPINGBEE_KEY)
+    return bool(
+        SCRAPINGDOG_KEY
+        or SCRAPINGBEE_KEY
+        or SCRAPER_API_KEY
+        or ZENROWS_API_KEY
+        or PROXY_URL
+        or os.getenv("PROXY_URL", "").strip()
+        or os.getenv("SCRAPER_API_KEY", "").strip()
+        or os.getenv("ZENROWS_API_KEY", "").strip()
+    )
 
 
 def _direct_get(target_url: str, timeout: int) -> str | None:
@@ -241,8 +254,16 @@ def proxy_stats() -> dict:
     with _lock:
         cooling = {h: f for h, (f, t) in _host_fail.items()
                    if f >= PROXY_HOST_FAIL_LIMIT and _time.time() - t < PROXY_HOST_COOLDOWN}
+        provider = (
+            "scrapingdog" if SCRAPINGDOG_KEY
+            else "scrapingbee" if SCRAPINGBEE_KEY
+            else "proxy_url" if (PROXY_URL or os.getenv("PROXY_URL", "").strip())
+            else "scraperapi" if (SCRAPER_API_KEY or os.getenv("SCRAPER_API_KEY", "").strip())
+            else "zenrows" if (ZENROWS_API_KEY or os.getenv("ZENROWS_API_KEY", "").strip())
+            else "direct"
+        )
         return {
-            "provider": "scrapingdog" if SCRAPINGDOG_KEY else ("scrapingbee" if SCRAPINGBEE_KEY else "direct"),
+            "provider": provider,
             "day": _budget["day"] or _today(),
             "credits_used_today": _budget["used"],
             "daily_budget": PROXY_DAILY_CREDIT_BUDGET,
@@ -264,6 +285,47 @@ def _provider_get(target_url: str, render_js: bool, timeout: int) -> str | None:
         return _scrapingdog_get(target_url, render_js, timeout)
     if SCRAPINGBEE_KEY:
         return _scrapingbee_get(target_url, render_js, timeout)
+    proxy_url = PROXY_URL or os.getenv("PROXY_URL", "").strip()
+    if proxy_url:
+        first_proxy = proxy_url.split(",")[0].strip()
+        try:
+            resp = requests.get(
+                target_url,
+                headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36", "Accept-Language": "tr-TR,tr;q=0.9"},
+                proxies={"http": first_proxy, "https": first_proxy},
+                timeout=timeout,
+            )
+            if resp.ok:
+                _record_proxy_used(target_url)
+                return resp.text
+        except Exception as exc:
+            logger.warning("PROXY_URL error (%s): %s", target_url[:60], exc)
+    scraper_key = SCRAPER_API_KEY or os.getenv("SCRAPER_API_KEY", "").strip()
+    if scraper_key:
+        try:
+            resp = requests.get(
+                "https://api.scraperapi.com",
+                params={"api_key": scraper_key, "url": target_url, "country_code": "tr", "render": "true" if render_js else "false"},
+                timeout=timeout + 5,
+            )
+            if resp.ok:
+                _record_proxy_used(target_url)
+                return resp.text
+        except Exception as exc:
+            logger.warning("ScraperAPI error (%s): %s", target_url[:60], exc)
+    zenrows_key = ZENROWS_API_KEY or os.getenv("ZENROWS_API_KEY", "").strip()
+    if zenrows_key:
+        try:
+            resp = requests.get(
+                "https://api.zenrows.com/v1/",
+                params={"apikey": zenrows_key, "url": target_url, "proxy_country": "tr", "js_render": "true" if render_js else "false"},
+                timeout=timeout + 5,
+            )
+            if resp.ok:
+                _record_proxy_used(target_url)
+                return resp.text
+        except Exception as exc:
+            logger.warning("ZenRows error (%s): %s", target_url[:60], exc)
     return _direct_get(target_url, timeout)
 
 

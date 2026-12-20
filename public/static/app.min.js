@@ -618,6 +618,13 @@ async function initializeAlmadanApp() {
     scheduleIdleTask(loadSession, 40);
   }
   checkSharedListUrl();
+  const initialRouteView = _PATH_TO_VIEW[window.location.pathname];
+  if (initialRouteView && initialRouteView !== "discover") {
+    await switchView(initialRouteView, { pushHistory: false });
+    if (window.location.pathname === "/fis-tarayici") {
+      try { toggleScannerArea("ocr"); } catch {}
+    }
+  }
   checkInitialSearchQuery();
   scheduleIdleTask(loadLatestCampaigns, 80);
   scheduleIdleTask(loadEditorialPicks, 110);
@@ -643,12 +650,12 @@ window.selectHeroCategory = function(category, btnElement) {
   const input = document.getElementById("productUrl");
   if (input) {
     const placeholders = {
-      general: "Ürün adı, barkod numarası veya ürün linki yapıştırın… (Örn: iPhone 15, Airfryer, Ayçiçek Yağı)",
-      electronics: "Telefon, bilgisayar, kulaklık veya model kodu yazın… (Örn: iPhone 15 128 GB, AirPods Pro 2)",
-      grocery: "Market ürünü, gıda veya deterjan adı yazın… (Örn: Yudum Ayçiçek Yağı 5 L, Çaykur 1 Kg)",
-      fashion: "Kıyafet, ayakkabı veya kombin parçası arayın… (Örn: Bej Trençkot, Beyaz Deri Sneaker, Kaşe Kaban)",
-      cosmetics: "Cilt bakımı, güneş kremi veya parfüm arayın… (Örn: La Roche Posay SPF50+, Maybelline Maskara)",
-      home: "Ev aleti, kahve makinesi veya mutfak ürünü arayın… (Örn: Philips Airfryer XXL, Karaca Kahve Makinesi)"
+      general: "Ürün adı, barkod numarası veya ürün linki yapıştır… (Örn: iPhone 17, Airfryer, Ayçiçek Yağı)",
+      electronics: "Telefon, bilgisayar, kulaklık veya model kodu yaz… (Örn: iPhone 17 256 GB, AirPods Pro 2)",
+      grocery: "Market ürünü, gıda veya deterjan adı yaz… (Örn: Yudum Ayçiçek Yağı 5 L, Çaykur 1 Kg)",
+      fashion: "Kıyafet, ayakkabı veya kombin parçası ara… (Örn: Bej Trençkot, Beyaz Deri Sneaker, Kaşe Kaban)",
+      cosmetics: "Cilt bakımı, güneş kremi veya parfüm ara… (Örn: La Roche Posay SPF50+, Maybelline Maskara)",
+      home: "Ev aleti, kahve makinesi veya mutfak ürünü ara… (Örn: Philips Airfryer XXL, Karaca Kahve Makinesi)"
     };
     input.placeholder = placeholders[category] || placeholders.general;
     input.focus();
@@ -856,58 +863,111 @@ async function loadProductUrlSuggestions() {
   }
 }
 
-function bindEvents() {
-  document.querySelectorAll("[data-view]").forEach((button) => {
-    button.addEventListener("click", () => switchView(button.dataset.view));
-  });
-
-  // Onboarding modal — backdrop tıklamasında kapat
+function bindAppViewEvents() {
+  const once = (id, ev, fn) => {
+    const el = document.getElementById(id);
+    if (!el || el.dataset[`bound_${ev}`]) return;
+    el.dataset[`bound_${ev}`] = "1";
+    el.addEventListener(ev, fn);
+  };
   const onboardingModal = document.getElementById("onboardingModal");
-  if (onboardingModal) {
-    // Esc ile kapatma da "görüldü" sayılsın (yoksa her ziyarette yeniden açılır).
+  if (onboardingModal && !onboardingModal.dataset.bound_modal) {
+    onboardingModal.dataset.bound_modal = "1";
     onboardingModal.addEventListener("close", () => localStorage.setItem(_ONBOARDING_KEY, "1"));
     onboardingModal.addEventListener("click", (e) => {
       if (e.target === onboardingModal) closeOnboarding();
     });
   }
+  once("quickCartAddBtn", "click", addQuickCartItem);
+  once("quickCartInput", "keypress", (e) => { if (e.key === "Enter") addQuickCartItem(); });
+  once("clearCartBtn", "click", clearCart);
+  once("shareListBtn", "click", shareCartList);
+  once("simulateBarcodeBtn", "click", () => toggleScannerArea("barcode"));
+  once("simulateOcrBtn", "click", () => toggleScannerArea("ocr"));
+  once("runBarcodeScanBtn", "click", runBarcodeScan);
+  once("barcodeSelector", "keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); runBarcodeScan(); } });
+  once("stopBarcodeScanBtn", "click", stopLiveBarcodeScanner);
+  once("runOcrScanBtn", "click", runOcrScan);
+  once("barcodeImageInput", "change", scanBarcodeImage);
+  once("receiptImageInput", "change", previewReceiptFile);
+  once("receiptGalleryInput", "change", previewReceiptFile);
+  once("receiptMonthFilter", "change", (event) => loadReceipts(event.target.value));
+  once("optModeSingle", "click", () => switchOptimizerMode("single"));
+  once("optModeSplit", "click", () => switchOptimizerMode("split"));
+  initTrLocationPicker();
+  if (typeof updateAccountSyncBanners === "function") updateAccountSyncBanners();
+  if (window.lucide) lucide.createIcons();
+}
 
-  document.getElementById("urlForm").addEventListener("submit", parseProduct);
-  document.getElementById("pasteButton").addEventListener("click", pasteUrl);
-  document.getElementById("refreshButton").addEventListener("click", refreshAllPrices);
-  document.getElementById("dialogClose").addEventListener("click", closeDialog);
-  document.getElementById("notificationButton").addEventListener("click", showNotifications);
-  document.getElementById("accountButton").addEventListener("click", showAccount);
+let _appViewsMountPromise = null;
+async function ensureAppViewsMounted() {
+  if (document.getElementById("trackingView") && document.getElementById("cartView")) {
+    bindAppViewEvents();
+    return true;
+  }
+  if (_appViewsMountPromise) return _appViewsMountPromise;
+  _appViewsMountPromise = (async () => {
+    try {
+      const mount = document.getElementById("appRouteMount");
+      if (!mount) return false;
+      const res = await fetch("/static/app-views.html", { cache: "force-cache" });
+      if (!res.ok) return false;
+      mount.innerHTML = await res.text();
+      bindAppViewEvents();
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+  return _appViewsMountPromise;
+}
+
+const _VIEW_TO_PATH = {
+  discover: "/",
+  tracking: "/radar",
+  cart: "/sepet",
+  savings: "/tasarrufum",
+  bulletins: "/bultenler",
+};
+const _PATH_TO_VIEW = {
+  "/": "discover",
+  "/ara": "discover",
+  "/radar": "tracking",
+  "/sepet": "cart",
+  "/fis-tarayici": "cart",
+  "/tasarrufum": "savings",
+  "/bultenler": "bulletins",
+};
+
+function bindEvents() {
+  document.querySelectorAll("[data-view]").forEach((button) => {
+    button.addEventListener("click", (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      switchView(button.dataset.view);
+    });
+  });
+
+  window.addEventListener("popstate", () => {
+    const v = _PATH_TO_VIEW[window.location.pathname] || "discover";
+    switchView(v, { pushHistory: false });
+  });
+
+  document.getElementById("urlForm")?.addEventListener("submit", parseProduct);
+  document.getElementById("pasteButton")?.addEventListener("click", pasteUrl);
+  document.getElementById("refreshButton")?.addEventListener("click", refreshAllPrices);
+  document.getElementById("dialogClose")?.addEventListener("click", closeDialog);
+  document.getElementById("notificationButton")?.addEventListener("click", showNotifications);
+  document.getElementById("accountButton")?.addEventListener("click", showAccount);
 
   const globalCheckbox = document.getElementById("globalModeCheckbox");
   if (globalCheckbox) {
     globalCheckbox.addEventListener("change", persistQuantumState);
   }
 
-  document.getElementById("themeToggleButton").addEventListener("click", toggleTheme);
-  document.getElementById("quickCartAddBtn").addEventListener("click", addQuickCartItem);
-  document.getElementById("quickCartInput").addEventListener("keypress", (e) => {
-    if (e.key === "Enter") addQuickCartItem();
-  });
-  document.getElementById("clearCartBtn").addEventListener("click", clearCart);
-  document.getElementById("shareListBtn").addEventListener("click", shareCartList);
-  document.getElementById("simulateBarcodeBtn")?.addEventListener("click", () => toggleScannerArea("barcode"));
-  document.getElementById("simulateOcrBtn")?.addEventListener("click", () => toggleScannerArea("ocr"));
-  document.getElementById("runBarcodeScanBtn")?.addEventListener("click", runBarcodeScan);
-  document.getElementById("barcodeSelector")?.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") { e.preventDefault(); runBarcodeScan(); }
-  });
-  document.getElementById("stopBarcodeScanBtn")?.addEventListener("click", stopLiveBarcodeScanner);
-  document.getElementById("runOcrScanBtn")?.addEventListener("click", runOcrScan);
-  document.getElementById("barcodeImageInput")?.addEventListener("change", scanBarcodeImage);
-  initTrLocationPicker();
-  document.getElementById("receiptImageInput").addEventListener("change", previewReceiptFile);
-  document.getElementById("receiptGalleryInput")?.addEventListener("change", previewReceiptFile);
-  document.getElementById("receiptMonthFilter")?.addEventListener("change", (event) => {
-    loadReceipts(event.target.value);
-  });
-  document.getElementById("optModeSingle").addEventListener("click", () => switchOptimizerMode("single"));
-  document.getElementById("optModeSplit").addEventListener("click", () => switchOptimizerMode("split"));
+  document.getElementById("themeToggleButton")?.addEventListener("click", toggleTheme);
   document.getElementById("micButton")?.addEventListener("click", startVoiceSearch);
+  bindAppViewEvents();
 
   window.addEventListener("online", () => {
     updateNetworkStatus();
@@ -915,7 +975,7 @@ function bindEvents() {
   });
   window.addEventListener("offline", updateNetworkStatus);
 
-  document.getElementById("productDialog").addEventListener("click", (event) => {
+  document.getElementById("productDialog")?.addEventListener("click", (event) => {
     if (event.target.id === "productDialog") closeDialog();
   });
 
@@ -2564,12 +2624,24 @@ async function runTextProductSearch(query, options = {}) {
   if (overlay) overlay.style.display = "flex";
   if (progressText) progressText.innerText = "Mağaza fiyatları karşılaştırılıyor…";
 
-  const category = document.getElementById("searchCategorySelector")?.value || "general";
+  const category = options.category || document.getElementById("searchCategorySelector")?.value || "general";
   const mode = document.getElementById("globalModeCheckbox")?.checked ? "global" : "hybrid";
   let searchUrl = `/api/search?query=${encodeURIComponent(q)}&category=${encodeURIComponent(category)}&mode=${encodeURIComponent(mode)}`;
+  if (options.skip) searchUrl += "&skip_clarification=true";
+  if (options.sort) searchUrl += `&sort=${encodeURIComponent(options.sort)}`;
+  if (options.min_price != null && options.min_price !== "") searchUrl += `&min_price=${encodeURIComponent(options.min_price)}`;
+  if (options.max_price != null && options.max_price !== "") searchUrl += `&max_price=${encodeURIComponent(options.max_price)}`;
   if (state.userCoords && mode !== "global") {
     searchUrl += `&lat=${state.userCoords.lat}&lon=${state.userCoords.lng}`;
   }
+
+  syncSearchUrlParams(q, {
+    category,
+    sort: options.sort || "",
+    min_price: options.min_price,
+    max_price: options.max_price,
+    skip: Boolean(options.skip),
+  });
 
   try {
     const results = await api(searchUrl, { timeoutMs: SEARCH_TIMEOUT_MS });
@@ -2832,14 +2904,15 @@ function showSearchResults(response) {
   window._lastSearchResponse = response;
   const allProducts = response.products || [];
   const activeStoreFilter = response._storeFilter || "ALL";
-  // #104: Market / temel tüketim kategorilerinde birim fiyat (₺/L, ₺/kg, ₺/adet, ₺/yaprak, ₺/yıkama) varsayılan sıralama
-  const _consumableUnits = new Set(["L", "kg", "adet", "yaprak", "yıkama", "rulo"]);
+  // #104 + Faz 2: Market ve kozmetik sonuçlarında birim fiyat (₺/L, ₺/ml, ₺/kg, ₺/adet, ₺/yaprak, ₺/yıkama) varsayılan sıralama
+  const _consumableUnits = new Set(["L", "ml", "kg", "adet", "yaprak", "yıkama", "rulo"]);
   const _unitCount = allProducts.filter(p => p.extra_info?.unit_price > 0 && _consumableUnits.has(p.extra_info?.unit)).length;
   const isConsumableDefault = isFeatureEnabled("unit_price_default_sort") && (
-    (response.category === "grocery" && _unitCount >= 2) ||
+    (response.default_sort === "unit_asc" && _unitCount >= 2) ||
+    ((response.category === "grocery" || response.category === "cosmetics") && _unitCount >= 2) ||
     (allProducts.length >= 2 && _unitCount >= Math.ceil(allProducts.length * 0.5))
   );
-  const activeSortMode = response._sortMode || (isConsumableDefault ? "unit_asc" : "price_asc");
+  const activeSortMode = response._sortMode || response.applied_sort || (isConsumableDefault ? "unit_asc" : "price_asc");
 
   let products = allProducts.slice();
   if (activeStoreFilter !== "ALL") {
@@ -2864,29 +2937,9 @@ function showSearchResults(response) {
   const suggestion = response.suggestion;
   const originalQuery = response.query || "";
 
-  if (response.needs_clarification && response.clarification) {
-    const c = response.clarification;
-    content.innerHTML = `
-      <div class="dialog-body" style="text-align: center; padding: 32px 20px;">
-        <i data-lucide="search" style="width: 40px; height: 40px; color: var(--green-ink); margin-bottom: 14px;"></i>
-        <h2 style="margin-bottom: 6px;">${escapeHtml(c.question)}</h2>
-        <p style="color: var(--muted); margin-bottom: 20px; font-size: 13px;">Daha isabetli sonuçlar için bir seçenek seç.</p>
-        <div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-bottom: 20px;">
-          ${c.options.map(opt => `
-            <button type="button" class="secondary-button" style="padding: 10px 18px; border-radius: 20px; font-weight: 700; height: auto;"
-              onclick="event.preventDefault(); resolveClarificationSearch(${inlineJsArg(opt.query)}, ${inlineJsArg(response.category || "general")});">
-              ${escapeHtml(opt.label)}
-            </button>
-          `).join("")}
-        </div>
-        <a href="#" style="color: var(--ink-light); font-size: 12px; text-decoration: underline;"
-          onclick="event.preventDefault(); resolveClarificationSearch(${inlineJsArg(c.term + "​")}, ${inlineJsArg(response.category || "general")});">
-          Yine de "${escapeHtml(c.term)}" olarak tüm sonuçları göster
-        </a>
-      </div>
-    `;
-    if (!dialog.open) dialog.showModal();
-    lucide.createIcons();
+  if (response.needs_clarification && (response.guided_filter || response.clarification)) {
+    const gf = response.guided_filter || response.clarification;
+    openGuidedDisambiguationWizard(gf, response.category || gf.search_category || "general");
     return;
   }
 
@@ -2895,7 +2948,7 @@ function showSearchResults(response) {
     if (suggestion) {
       suggestionHtml = `
         <p style="margin-top: 16px; font-size: 15px; color: var(--ink);">
-          Bunu mu demek istediniz:
+          Bunu mu demek istedin:
           <a href="#" style="color: var(--green-ink); font-weight: 700; text-decoration: underline;" onclick="event.preventDefault(); triggerSuggestionSearch(${inlineJsArg(suggestion)});">
             ${escapeHtml(suggestion)}
           </a>
@@ -2948,15 +3001,57 @@ function showSearchResults(response) {
           <i data-lucide="info"></i> Tam Eşleşme Bulunamadı
         </div>
         <div class="assistant-info-content" style="color: var(--ink);">
-          "${escapeHtml(originalQuery)}" için tam eşleşen ürün bulunamadı. Size en yakın popüler alternatifleri listeliyoruz.
+          "${escapeHtml(originalQuery)}" için tam eşleşen ürün bulunamadı. Sana en yakın popüler alternatifleri listeliyoruz.
         </div>
       </div>
     `
     : "";
 
+  // Yarı-net sorgular için üstte 1-2 kritik kırılım hızlı seçim çipi (Faz 2)
+  let refinementBarHtml = "";
+  const refChips = Array.isArray(response.refinement_chips) ? response.refinement_chips : [];
+  const budgetOpts = (response.guided_filter && Array.isArray(response.guided_filter.budget_options))
+    ? response.guided_filter.budget_options
+    : [];
+  if (refChips.length > 0) {
+    const catArg = response.category || response.guided_filter?.search_category || "general";
+    refinementBarHtml = `
+      <div class="guided-refinement-bar" role="region" aria-label="Akıllı hızlı daraltma">
+        <div class="guided-refinement-title">
+          <i data-lucide="sliders-horizontal" style="width:13px;height:13px;"></i>
+          <span>Hızlı Netleştir:</span>
+        </div>
+        ${refChips.map(grp => `
+          <div class="guided-refinement-row">
+            <span class="guided-refinement-label">${escapeHtml(grp.group)}:</span>
+            ${(grp.options || []).map(opt => `
+              <button type="button" class="guided-chip guided-chip-sm"
+                onclick="event.preventDefault(); resolveClarificationSearch(${inlineJsArg(opt.query)}, ${inlineJsArg(catArg)}, { sort: ${inlineJsArg(opt.sort || response.default_sort || "")} });">
+                ${escapeHtml(opt.label)}
+              </button>
+            `).join("")}
+          </div>
+        `).join("")}
+        ${budgetOpts.length > 0 ? `
+          <div class="guided-refinement-row">
+            <span class="guided-refinement-label">Bütçe:</span>
+            ${budgetOpts.map(b => `
+              <button type="button" class="guided-chip guided-chip-sm"
+                onclick="event.preventDefault(); resolveClarificationSearch(${inlineJsArg(originalQuery)}, ${inlineJsArg(catArg)}, { skip: true, min_price: ${b.min_price ?? "null"}, max_price: ${b.max_price ?? "null"} });">
+                ${escapeHtml(b.label)}
+              </button>
+            `).join("")}
+          </div>
+        ` : ""}
+      </div>
+    `;
+  }
+
   // Dynamic search refinement chips for generic products
   const queryLower = originalQuery.toLowerCase().trim();
-  let matchingKey = Object.keys(genericProductSizes).find(key => queryLower === key || queryLower === key + "sı" || queryLower === key + "su" || queryLower === key + "yu");
+  let matchingKey = refChips.length === 0
+    ? Object.keys(genericProductSizes).find(key => queryLower === key || queryLower === key + "sı" || queryLower === key + "su" || queryLower === key + "yu")
+    : null;
 
   let sizeChipsHtml = "";
   if (matchingKey) {
@@ -3010,7 +3105,7 @@ function showSearchResults(response) {
           </button>
           <button type="button" onclick="applySearchSortAndFilter('${escapeHtml(activeStoreFilter)}', 'unit_asc')"
             style="font-size:11px;font-weight:700;padding:4px 9px;border-radius:6px;cursor:pointer;border:1px solid ${activeSortMode === 'unit_asc' ? '#287a50' : 'var(--line)'};background:${activeSortMode === 'unit_asc' ? '#287a50' : 'var(--surface)'};color:${activeSortMode === 'unit_asc' ? '#fff' : 'var(--ink)'};">
-            Birim Fiyat (₺/L · kg · adet · yaprak · yıkama)${isConsumableDefault ? " ★" : ""}
+            Birim Fiyat (₺/L · ml · kg · adet · yaprak · yıkama)${isConsumableDefault ? " ★" : ""}
           </button>
         </div>
       </div>` : ""}
@@ -3071,6 +3166,7 @@ function showSearchResults(response) {
           <i data-lucide="refresh-cw" style="width: 13px; height: 13px; margin-right: 5px;"></i>Fiyatı Güncelle
         </button>
       </div>
+      ${refinementBarHtml}
       ${sizeChipsHtml}
       ${fallbackNoticeHtml}
       ${categoryHeaderHtml}
@@ -3174,6 +3270,28 @@ function showSearchResults(response) {
             : "border: 1px solid var(--border, #dfe3dc) !important; background: var(--surface, #fff);";
           const brand = getStoreBrand(item.source);
 
+          const verifiedText = (() => {
+            const ts = item.fetchedAt || item.fetched_at;
+            if (ts) {
+              const parsedMs = Date.parse(ts);
+              if (!Number.isNaN(parsedMs)) {
+                const mins = Math.max(0, Math.floor((Date.now() - parsedMs) / 60000));
+                if (mins < 2) return "Az önce doğrulandı";
+                if (mins < 60) return `${mins} dk önce doğrulandı`;
+                const hrs = Math.floor(mins / 60);
+                if (hrs < 24) return `${hrs} saat önce doğrulandı`;
+                return `${Math.floor(hrs / 24)} gün önce doğrulandı`;
+              }
+            }
+            return item.verified_label || "";
+          })();
+          const freshnessChipHtml = verifiedText
+            ? `<span class="freshness-stamp" style="font-size:10px;color:var(--ink-2);font-weight:600;display:inline-flex;align-items:center;gap:3px;opacity:0.85;" title="Fiyat doğrulama zamanı"><i data-lucide="clock" style="width:10px;height:10px;"></i>${escapeHtml(verifiedText)}</span>`
+            : "";
+          const matchGroupHtml = item.group_store_count >= 2
+            ? `<span style="font-size:10px;font-weight:700;color:var(--green-ink);background:rgba(40,122,80,0.1);padding:2px 6px;border-radius:6px;" title="Aynı ürün birden fazla mağazada eşleştirildi">${item.group_store_count} mağazada eşleşti</span>`
+            : "";
+
           return `
             <div class="search-result-card"
                  data-title-lower="${escapeHtml(foldTitleKey(String(item.title || "")))}"
@@ -3189,9 +3307,11 @@ function showSearchResults(response) {
                     : `<span style="width:100%; height:100%; display:grid; place-items:center; background:${brand.bg}; color:${brand.color}; font-weight:800; font-size:17px;">${escapeHtml(storeDisplayName(item.source).charAt(0).toUpperCase())}</span>`}
                 </div>
                 <div style="flex: 1; min-width: 0;">
-                  <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px;">
                     <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${brand.bg};flex-shrink:0;"></span>
                     <span class="source-name" style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--ink-2);">${escapeHtml(storeDisplayName(item.source))} ${whyMatchedHtml}</span>
+                    ${freshnessChipHtml}
+                    ${matchGroupHtml}
                   </div>
                   <h4 style="margin: 0 0 4px 0; font-size: 14px; font-weight: 700; line-height: 1.35; color: var(--ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</h4>
                   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--ink-2);">
@@ -4618,7 +4738,7 @@ window.submitProductReview = async function(productId) {
   if (!commentInput || !ratingInput) return;
 
   const comment = commentInput.value.trim();
-  if (!comment) return showToast("Lütfen bir yorum yazın.");
+  if (!comment) return showToast("Lütfen bir yorum yaz.");
 
   try {
     await api(`/api/products/${productId}/reviews`, {
@@ -4992,7 +5112,10 @@ function productImage(product) {
   return `<span class="product-placeholder"><i data-lucide="${icon}"></i></span>`;
 }
 
-function switchView(view) {
+async function switchView(view, opts = {}) {
+  if (view !== "discover") {
+    await ensureAppViewsMounted();
+  }
   state.activeView = view;
   const sections = {
     discover:  document.getElementById("discoverView"),
@@ -5006,9 +5129,19 @@ function switchView(view) {
     if (section) section.classList.toggle("hidden", name !== view);
   });
 
+  const introBand = document.querySelector(".intro-band");
+  if (introBand) introBand.style.display = (view === "discover") ? "" : "none";
+
   document.querySelectorAll("[data-view]").forEach((button) => {
     button.classList.toggle("active", button.dataset.view === view);
   });
+
+  if (opts.pushHistory !== false) {
+    const targetPath = _VIEW_TO_PATH[view];
+    if (targetPath && window.location.pathname !== targetPath && !(view === "discover" && window.location.pathname === "/ara")) {
+      try { window.history.pushState({ view }, "", targetPath); } catch {}
+    }
+  }
 
   if (view === "cart") {
     renderCart();
@@ -5027,6 +5160,7 @@ function switchView(view) {
   // Rehber popup — ilk ziyarette göster
   setTimeout(() => showGuide(view), 150);
 }
+window.switchView = switchView;
 
 async function pasteUrl() {
   try {
@@ -5587,25 +5721,277 @@ function showBarcodeCategoryMismatch(productTitle, searchQuery, suggestedCategor
   lucide.createIcons();
 }
 
-function resolveClarificationSearch(query, category) {
-  // Daraltma chip'lerinden gelen sorguyu doğrudan API'ye gönderir
-  // (triggerSuggestionSearch link-kutusu üzerinden gittiği için düz
-  // metin sorgularda çalışmıyor -- burada onu atlayıp direkt aramayı
-  // tetikliyoruz, aynı triggerCategorySearch kalıbı).
+function syncSearchUrlParams(query, opts = {}) {
+  try {
+    const url = new URL(window.location.href);
+    url.pathname = "/ara";
+    if (query) url.searchParams.set("q", query.replace(/\u200b/g, "").trim());
+    if (opts.category && opts.category !== "general") url.searchParams.set("category", opts.category);
+    else url.searchParams.delete("category");
+    if (opts.sort) url.searchParams.set("sort", opts.sort);
+    else url.searchParams.delete("sort");
+    if (opts.min_price != null && opts.min_price !== "") url.searchParams.set("min_price", String(opts.min_price));
+    else url.searchParams.delete("min_price");
+    if (opts.max_price != null && opts.max_price !== "") url.searchParams.set("max_price", String(opts.max_price));
+    else url.searchParams.delete("max_price");
+    if (opts.skip) url.searchParams.set("skip", "1");
+    else url.searchParams.delete("skip");
+    window.history.replaceState({}, "", url.pathname + url.search);
+  } catch {}
+}
+
+let _guidedState = null;
+
+function _guidedComposeQuery(st) {
+  if (!st) return "";
+  let base = st.term;
+  const appends = [];
+  for (const sel of st.selections) {
+    if (!sel) continue;
+    if (sel.replace_base && sel.append) {
+      base = sel.append;
+    } else if (sel.append) {
+      appends.push(sel.append);
+    }
+  }
+  const parts = [base, ...appends].filter(Boolean);
+  // Tekrarlı kelime parçalarını temizle
+  return parts.join(" ").replace(/\s+/g, " ").trim();
+}
+
+function _guidedStepOptions(gf, stepIdx, branchKey) {
+  const step = (gf.steps || [])[stepIdx];
+  if (!step) return [];
+  const branches = gf.branches || {};
+  if (branchKey && branches[branchKey] && branches[branchKey][step.id]) {
+    return branches[branchKey][step.id];
+  }
+  return step.options || [];
+}
+
+function openGuidedDisambiguationWizard(gf, category) {
+  _guidedState = {
+    gf,
+    category: category || gf.search_category || "general",
+    term: gf.term || "",
+    stepIndex: 0,
+    branchKey: null,
+    selections: [],
+    sort: gf.default_sort || "price_asc",
+    min_price: null,
+    max_price: null,
+    budgetLabel: "",
+  };
+  renderGuidedWizard();
+}
+
+function renderGuidedWizard() {
+  const dialog = document.getElementById("productDialog");
+  const content = document.getElementById("dialogContent");
+  const st = _guidedState;
+  if (!dialog || !content || !st) return;
+
+  const gf = st.gf;
+  const steps = Array.isArray(gf.steps) && gf.steps.length > 0
+    ? gf.steps
+    : [{ id: "pick", title: "Seçim", question: gf.question, options: gf.options || [] }];
+  const currentStep = steps[Math.min(st.stepIndex, steps.length - 1)];
+  const currentOptions = _guidedStepOptions(gf, Math.min(st.stepIndex, steps.length - 1), st.branchKey);
+  const previewQuery = _guidedComposeQuery(st);
+  const budgetOpts = Array.isArray(gf.budget_options) ? gf.budget_options : [];
+
+  const stepsHeaderHtml = steps.map((s, idx) => {
+    const done = idx < st.stepIndex && st.selections[idx];
+    const active = idx === st.stepIndex;
+    const chosenLabel = st.selections[idx]?.label;
+    return `
+      <button type="button" class="guided-step-pill ${active ? "active" : ""} ${done ? "done" : ""}"
+        onclick="guidedJumpToStep(${idx})">
+        <span class="guided-step-num">${done ? "✓" : idx + 1}</span>
+        <span>${escapeHtml(done && chosenLabel ? chosenLabel : s.title)}</span>
+      </button>
+    `;
+  }).join("");
+
+  const budgetHtml = budgetOpts.length > 0 ? `
+    <div class="guided-budget-section">
+      <span class="guided-budget-label">Bütçe (opsiyonel):</span>
+      <div class="guided-chips-grid guided-chips-compact">
+        ${budgetOpts.map((b, bi) => {
+          const isSel = st.budgetLabel === b.label;
+          return `
+            <button type="button" class="guided-chip guided-chip-sm ${isSel ? "selected" : ""}"
+              onclick="guidedToggleBudget(${bi})">
+              ${escapeHtml(b.label)}
+            </button>
+          `;
+        }).join("")}
+      </div>
+    </div>
+  ` : "";
+
+  const unitHintHtml = gf.default_sort === "unit_asc"
+    ? `<p class="guided-unit-hint"><i data-lucide="scale" style="width:13px;height:13px;"></i> Birim fiyat (₺/L · ₺/kg · ₺/ml · ₺/adet) otomatik hesaplanır ve varsayılan sıralanır.</p>`
+    : "";
+
+  content.innerHTML = `
+    <div class="dialog-body guided-wizard" style="padding: 24px 20px;">
+      <div class="guided-wizard-eyebrow">
+        <i data-lucide="sparkles" style="width:14px;height:14px;"></i>
+        <span>Akıllı Netleştirme · Adım ${Math.min(st.stepIndex + 1, steps.length)} / ${steps.length}</span>
+      </div>
+      <div class="guided-steps-bar" role="tablist" aria-label="Netleştirme adımları">
+        ${stepsHeaderHtml}
+      </div>
+      <h2 class="guided-question">${escapeHtml(currentStep.question || gf.question)}</h2>
+      <p class="guided-preview">Hedef arama: <strong>${escapeHtml(previewQuery)}</strong>${st.budgetLabel ? ` · <span>${escapeHtml(st.budgetLabel)}</span>` : ""}</p>
+      <div class="guided-chips-grid">
+        ${currentOptions.map((opt, oi) => `
+          <button type="button" class="guided-chip ${st.selections[st.stepIndex]?.label === opt.label ? "selected" : ""}"
+            onclick="guidedSelectOption(${oi})">
+            ${escapeHtml(opt.label)}
+          </button>
+        `).join("")}
+      </div>
+      ${budgetHtml}
+      ${unitHintHtml}
+      <div class="guided-wizard-actions">
+        ${st.stepIndex > 0 ? `<button type="button" class="secondary-button" style="height:auto;padding:9px 14px;" onclick="guidedJumpToStep(${st.stepIndex - 1})">← Geri</button>` : ""}
+        <button type="button" class="primary-button" style="height:auto;padding:10px 18px;flex:1;"
+          onclick="guidedExecuteSearch(false)">
+          <i data-lucide="search" style="width:14px;height:14px;margin-right:5px;"></i>
+          "${escapeHtml(previewQuery)}" Sonuçlarını Göster
+        </button>
+        <button type="button" class="guided-skip-link" onclick="guidedExecuteSearch(true)">
+          Tüm sonuçları gör
+        </button>
+      </div>
+    </div>
+  `;
+  if (!dialog.open) dialog.showModal();
+  lucide.createIcons();
+}
+
+function guidedJumpToStep(idx) {
+  if (!_guidedState) return;
+  _guidedState.stepIndex = Math.max(0, idx);
+  renderGuidedWizard();
+}
+
+function guidedToggleBudget(budgetIdx) {
+  if (!_guidedState) return;
+  const b = (_guidedState.gf.budget_options || [])[budgetIdx];
+  if (!b) return;
+  if (_guidedState.budgetLabel === b.label) {
+    _guidedState.budgetLabel = "";
+    _guidedState.min_price = null;
+    _guidedState.max_price = null;
+  } else {
+    _guidedState.budgetLabel = b.label;
+    _guidedState.min_price = b.min_price ?? null;
+    _guidedState.max_price = b.max_price ?? null;
+  }
+  syncSearchUrlParams(_guidedComposeQuery(_guidedState), {
+    category: _guidedState.category,
+    sort: _guidedState.sort,
+    min_price: _guidedState.min_price,
+    max_price: _guidedState.max_price,
+  });
+  renderGuidedWizard();
+}
+
+function guidedSelectOption(optionIdx) {
+  const st = _guidedState;
+  if (!st) return;
+  const steps = st.gf.steps || [];
+  const opts = _guidedStepOptions(st.gf, st.stepIndex, st.branchKey);
+  const opt = opts[optionIdx];
+  if (!opt) return;
+
+  st.selections[st.stepIndex] = opt;
+  // Adım 1 değiştiyse sonraki adımların eski seçimlerini ve dalı güncelle
+  if (st.stepIndex === 0 && opt.next_branch) {
+    st.branchKey = opt.next_branch;
+    st.selections = [opt];
+  }
+  if (opt.sort) {
+    st.sort = opt.sort;
+  }
+
+  const nextQuery = _guidedComposeQuery(st);
+  syncSearchUrlParams(nextQuery, {
+    category: st.category,
+    sort: st.sort,
+    min_price: st.min_price,
+    max_price: st.max_price,
+  });
+
+  if (st.stepIndex + 1 < steps.length) {
+    st.stepIndex += 1;
+    renderGuidedWizard();
+  } else {
+    guidedExecuteSearch(false);
+  }
+}
+
+function guidedExecuteSearch(skipAll) {
+  const st = _guidedState;
+  if (!st) return;
+  const finalQuery = skipAll ? st.term : _guidedComposeQuery(st);
+  resolveClarificationSearch(finalQuery, st.category, {
+    skip: true,
+    sort: st.sort,
+    min_price: st.min_price,
+    max_price: st.max_price,
+  });
+}
+
+function resolveClarificationSearch(query, category, opts = {}) {
+  // Daraltma chip'lerinden gelen sorguyu doğrudan API'ye gönderir ve URL'yi anlık günceller.
+  const cleanQ = String(query || "").replace(/\u200b/g, "").trim();
+  const input = document.getElementById("productUrl");
+  if (input && cleanQ) input.value = cleanQ;
+
+  syncSearchUrlParams(cleanQ, {
+    category: category || "general",
+    sort: opts.sort || "",
+    min_price: opts.min_price,
+    max_price: opts.max_price,
+    skip: Boolean(opts.skip),
+  });
+
   const overlay = document.getElementById("quantumScanOverlay");
   if (overlay) overlay.style.display = "flex";
 
   const searchMode = document.getElementById("globalModeCheckbox")?.checked ? "global" : "hybrid";
-  let searchUrl = `/api/search?query=${encodeURIComponent(query)}&category=${encodeURIComponent(category || "general")}&mode=${encodeURIComponent(searchMode)}`;
+  let searchUrl = `/api/search?query=${encodeURIComponent(cleanQ)}&category=${encodeURIComponent(category || "general")}&mode=${encodeURIComponent(searchMode)}`;
+  if (opts.skip || String(query || "").includes("\u200b")) {
+    searchUrl += "&skip_clarification=true";
+  }
+  if (opts.sort) {
+    searchUrl += `&sort=${encodeURIComponent(opts.sort)}`;
+  }
+  if (opts.min_price != null && opts.min_price !== "") {
+    searchUrl += `&min_price=${encodeURIComponent(opts.min_price)}`;
+  }
+  if (opts.max_price != null && opts.max_price !== "") {
+    searchUrl += `&max_price=${encodeURIComponent(opts.max_price)}`;
+  }
   if (state.userCoords && searchMode !== "global") {
     searchUrl += `&lat=${state.userCoords.lat}&lon=${state.userCoords.lng}`;
   }
 
   api(searchUrl, { timeoutMs: SEARCH_TIMEOUT_MS })
     .then(results => showSearchResults(results))
-    .catch((err) => showSearchError(query, err))
+    .catch((err) => showSearchError(cleanQ, err))
     .finally(() => { if (overlay) overlay.style.display = "none"; });
 }
+
+window.guidedJumpToStep = guidedJumpToStep;
+window.guidedToggleBudget = guidedToggleBudget;
+window.guidedSelectOption = guidedSelectOption;
+window.guidedExecuteSearch = guidedExecuteSearch;
+window.resolveClarificationSearch = resolveClarificationSearch;
 
 function triggerCategorySearch(query, category) {
   // Arama kutusuna yaz ve doğru kategoride aramayı başlat
@@ -6860,7 +7246,7 @@ function leaveSharedList() {
     // Load cart back from local storage
     state.cart = JSON.parse(localStorage.getItem("almadan_cart") || "[]");
     renderCart();
-    showToast("Ortak listeden ayrılındı. Yerel sepetinize geçildi.");
+    showToast("Ortak listeden ayrılındı. Yerel sepetine geçildi.");
   }
 }
 
@@ -6932,7 +7318,27 @@ async function checkSharedListUrl() {
 
 async function checkInitialSearchQuery() {
   const params = new URLSearchParams(window.location.search);
-  const query = (params.get("q") || "").trim();
+
+  // PWA Web Share Target API: Trendyol/Hepsiburada/Amazon "Paylaş -> Almadan"
+  const sharedUrlParam = (params.get("url") || "").trim();
+  const sharedTextParam = (params.get("text") || "").trim();
+  const sharedTitleParam = (params.get("title") || "").trim();
+  const combinedShare = `${sharedUrlParam} ${sharedTextParam}`.trim();
+  const extractedUrlMatch = combinedShare.match(/https?:\/\/[^\s"'<>]+/i);
+
+  if (extractedUrlMatch) {
+    const sharedProductUrl = extractedUrlMatch[0];
+    const input = document.getElementById("productUrl");
+    if (input) input.value = sharedProductUrl;
+    window.setTimeout(() => {
+      if (typeof parseProduct === "function") {
+        parseProduct({ preventDefault() {}, target: document.getElementById("urlForm") });
+      }
+    }, 200);
+    return;
+  }
+
+  const query = (params.get("q") || sharedTitleParam || sharedTextParam || "").trim();
   if (!query) return;
 
   const isFromNegiysem =
@@ -6958,8 +7364,15 @@ async function checkInitialSearchQuery() {
     isFromNegiysem;
 
   if (shouldAutoSearch) {
+    const searchOpts = {
+      category: params.get("category") || undefined,
+      sort: params.get("sort") || undefined,
+      min_price: params.get("min_price") || undefined,
+      max_price: params.get("max_price") || undefined,
+      skip: params.get("skip") === "1",
+    };
     window.setTimeout(() => {
-      runTextProductSearch(query).catch((error) => {
+      runTextProductSearch(query, searchOpts).catch((error) => {
         console.warn("İlk SEO araması başlatılamadı:", error.message);
         showSearchError(query, error);
       });
@@ -7103,63 +7516,55 @@ const genericProductSizes = {
   "yumurta": ["10'lu", "15'li", "30'lu"]
 };
 
-const STORE_BRANCHES_JS = {
-  besiktas: { bim: 0.10, a101: 0.11, sok: 0.13, file: 0.44, carrefoursa: 0.38, migros: 0.22, metro: 3.80 },
-  kadikoy: { bim: 0.10, a101: 0.14, sok: 0.15, file: 0.90, carrefoursa: 0.60, migros: 0.24, metro: 8.10 },
-  cankaya: { bim: 0.10, a101: 0.15, sok: 0.12, file: 1.20, carrefoursa: 0.80, migros: 0.25, metro: 5.50 },
-  karsiyaka: { bim: 0.10, a101: 0.15, sok: 0.13, file: 999.00, carrefoursa: 0.70, migros: 0.23, metro: 7.50 },
-  bodrum: { bim: 0.20, a101: 0.23, sok: 0.32, file: 999.00, carrefoursa: 1.20, migros: 0.45, metro: 6.50 }
-};
-
-function getLocalStoreDistance(store, locName, coords) {
-  if (locName in STORE_BRANCHES_JS) {
-    if (store in STORE_BRANCHES_JS[locName]) {
-      return STORE_BRANCHES_JS[locName][store];
-    }
-    // MD5 Hash stable fallback (stable distance between 0.1km and 3.1km)
-    const md5Hex = md5(store);
-    const h = BigInt("0x" + md5Hex);
-    const dist = 0.1 + Number(h % 30n) / 10;
-    return Math.round(dist * 100) / 100;
-  }
-
-  if (coords) {
-    const offsets = {
-      bim: [0.001, -0.001],
-      a101: [-0.0015, 0.001],
-      sok: [0.002, 0.002],
-      file: [-0.005, -0.004],
-      carrefoursa: [0.008, 0.006],
-      migros: [-0.003, 0.004],
-      metro: [0.045, -0.035]
-    };
-
-    let dlat, dlng;
-    if (offsets[store]) {
-      [dlat, dlng] = offsets[store];
-    } else {
-      // MD5 Hash stable offset fallback
-      const md5Hex = md5(store);
-      const h = BigInt("0x" + md5Hex);
-      dlat = Number((h % 50n) - 25n) / 10000.0;
-      dlng = Number(((h >> 8n) % 50n) - 25n) / 10000.0;
-    }
-
-    const lat2 = coords.lat + dlat;
-    const lng2 = coords.lng + dlng;
-
-    const R = 6371;
-    const dLat = (lat2 - coords.lat) * Math.PI / 180;
-    const dLon = (lng2 - coords.lng) * Math.PI / 180;
-    const a =
-      Math.sin(dLat/2) * Math.sin(dLat/2) +
-      Math.cos(coords.lat * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-      Math.sin(dLon/2) * Math.sin(dLon/2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-    return Math.round(R * c * 100) / 100;
-  }
-  return 0;
+function getLocalStoreDistance() {
+  // 5 ilçelik sabit tablo ve uydurma şube mesafesi kaldırıldı (#56 + Faz 4):
+  // Bölge tercihi Türkiye geneli 81 il/ilçe seçicisi ve tarayıcı/IP tespiti ile yönetilir.
+  return null;
 }
+
+async function detectTrUserLocation() {
+  const btn = document.getElementById("trDetectLocationBtn");
+  const provSel = document.getElementById("trProvinceSelect");
+  const summaryEl = document.getElementById("trLocationSummary");
+  if (btn) btn.textContent = "Konum tespit ediliyor…";
+
+  const applyDetected = (province) => {
+    if (!province || !provSel) return false;
+    provSel.value = province;
+    provSel.dispatchEvent(new Event("change"));
+    if (summaryEl) summaryEl.textContent = province;
+    showToast(`Bölgen ${province} olarak ayarlandı.`);
+    return true;
+  };
+
+  try {
+    // 1. Önce tarayıcı Geolocation dene
+    const coords = await new Promise((resolve) => {
+      if (!navigator.geolocation) return resolve(null);
+      navigator.geolocation.getCurrentPosition(
+        (pos) => resolve({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
+        () => resolve(null),
+        { timeout: 5000, maximumAge: 600000 }
+      );
+    });
+    const endpoint = coords
+      ? `/api/v1/locations/detect?lat=${encodeURIComponent(coords.lat)}&lon=${encodeURIComponent(coords.lon)}`
+      : "/api/v1/locations/detect";
+    const res = await fetch(endpoint);
+    if (res.ok) {
+      const data = await res.json();
+      if (data.detected && applyDetected(data.province)) {
+        return;
+      }
+    }
+    showToast("Konum otomatik tespit edilemedi, yukarıdan il/ilçe seçebilirsin.");
+  } catch {
+    showToast("Konum tespit edilemedi, yukarıdan il/ilçe seçebilirsin.");
+  } finally {
+    if (btn) btn.textContent = "📍 Konumumu Bul";
+  }
+}
+window.detectTrUserLocation = detectTrUserLocation;
 
 function showSizeSelectorDialog(itemName) {
   const dialog = document.getElementById("sizeSelectorDialog");
@@ -7171,7 +7576,7 @@ function showSizeSelectorDialog(itemName) {
   const sizes = matchKey ? genericProductSizes[matchKey] : ["1 L", "1 kg", "500 gr"];
 
   content.innerHTML = `
-    <h3 style="margin-bottom: 12px; font-weight: 700; color: var(--ink);">Ebat/Miktar Seçin</h3>
+    <h3 style="margin-bottom: 12px; font-weight: 700; color: var(--ink);">Ebat/Miktar Seç</h3>
     <p style="color: var(--muted); font-size: 13px; margin-bottom: 16px;">
       "${escapeHtml(itemName)}" için daha doğru birim fiyat karşılaştırması yapabilmemiz için bir ebat seç:
     </p>
@@ -7185,7 +7590,7 @@ function showSizeSelectorDialog(itemName) {
     </div>
 
     <div style="border-top: 1px solid var(--line); padding-top: 16px; margin-bottom: 16px;">
-      <label style="display: block; font-size: 12px; font-weight: 700; margin-bottom: 6px; color: var(--muted);">Özel Ebat Girin:</label>
+      <label style="display: block; font-size: 12px; font-weight: 700; margin-bottom: 6px; color: var(--muted);">Özel Ebat Gir:</label>
       <div style="display: flex; gap: 8px;">
         <input type="text" id="customSizeInput" placeholder="Örn: 1.5 L, 800 gr, 250 ml" style="flex: 1; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px;">
         <button type="button" class="primary-button" style="width: auto; height: auto; padding: 8px 16px;" onclick="addGenericCartItemWithCustomSize(${inlineJsArg(itemName)})">Ekle</button>

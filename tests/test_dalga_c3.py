@@ -118,9 +118,9 @@ def test_aktuel_catalog_searchable_model_and_share_png_ui(monkeypatch, tmp_path)
     assert ra.status_code == 200
     assert ra.json()["count"] == 1 and ra.json()["items"][0]["store"] == "a101"
 
-    # #101 PNG kart + #105 + #106 UI elemanları doğrulaması
-    html = Path("public/static/index.html").read_text(encoding="utf-8")
+    # #101 PNG kart + #105 + #106 UI elemanları doğrulaması (alt rota şablonlarında)
+    views_html = Path("public/static/app-views.html").read_text(encoding="utf-8")
     js = Path("public/static/app.js").read_text(encoding="utf-8")
     assert "shareDealAsPngCard" in js and "shareSavingsAsPngCard" in js
-    assert 'id="personalInflationCard"' in html
-    assert 'id="storeRequestBoardCard"' in html
+    assert 'id="personalInflationCard"' in views_html
+    assert 'id="storeRequestBoardCard"' in views_html

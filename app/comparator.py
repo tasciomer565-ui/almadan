@@ -1614,6 +1614,9 @@ _IRRELEVANT_TERM_PATTERNS: dict[str, "re.Pattern[str]"] = {}
 
 
 def is_logical_product(query: str, product_title: str) -> bool:
+    from app.product_matcher import is_junk_or_unwanted_accessory
+    if is_junk_or_unwanted_accessory(query, product_title):
+        return False
     if has_physical_conflict(query, product_title):
         return False
     if has_consumable_apparatus_conflict(query, product_title):
@@ -1932,148 +1935,15 @@ def _fetch_aol_urls(query: str) -> list[str]:
     return found_urls
 
 def search_n11_direct(query: str) -> tuple[list[dict], str]:
-    """N11 arama.
+    """N11 arama — modüler `app.adapters.n11.n11_adapter` delegasyonu."""
+    from app.adapters.n11 import n11_adapter
+    return n11_adapter.search_with_correction(query)
 
-    Diger pazaryeri scraper'lari (Trendyol/Hepsiburada) doğrudan
-    isteklerde bot korumasina takilip proxy (ScrapingDog/ScrapingBee,
-    Turk IP'siyle) kullanmaya zorlanmisti; N11 icin de ayni koruma
-    devreye girmis olabilir -- ayni guvenli fallback deseni burada da
-    uygulaniyor (proxy tanimli degilse veya basarisiz olursa dogrudan
-    istege duser, davranis degismez)."""
-    from app.scraping_proxy import proxy_get, proxy_enabled
-
-    url = f"https://www.n11.com/arama?q={urllib.parse.quote_plus(query)}"
-    headers = {
-        "User-Agent": YAHOO_USER_AGENT,
-        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
-        "Accept-Language": "tr-TR,tr;q=0.9,en-US;q=0.8,en;q=0.7",
-    }
-
-    parsed_results = []
-    corrected_query = query
-    try:
-        # Once DOGRUDAN istek (ucretsiz, ~2-4s), urun cikmazsa proxy.
-        # c31e02c'de "once proxy" yapilmisti: proxy zaman asimi (12+5s) canli
-        # taramanin 13s butcesini asiyor, proxy yavas/kredisiz oldugunda
-        # dogrudan istege sira gelmeden N11 sonucu tamamen kayboluyordu
-        # (2026-09 sonu: cache'te cogu terim sadece Amazon). Ayrica her N11
-        # aramasi bosuna proxy kredisi harciyordu. Iki deneme toplami (6+6s)
-        # butceye sigar.
-        html = None
-        items = []
-        try:
-            r = requests.get(url, headers=headers, timeout=6)
-            html = r.text if r.status_code == 200 else None
-        except Exception:
-            html = None
-        if html:
-            items = BeautifulSoup(html, "html.parser").select("a.product-item")
-        if not items and proxy_enabled():
-            html = proxy_get(url, render_js=False, timeout=6)
-            items = BeautifulSoup(html, "html.parser").select("a.product-item") if html else []
-        if html:
-            corrected_query = extract_corrected_query(html, query)
-
-            for item in items:
-                href = item.get("href")
-                if not href:
-                    continue
-                product_url = urllib.parse.urljoin("https://www.n11.com", href)
-                
-                title_el = item.select_one(".product-item-title")
-                title = title_el.get_text(" ", strip=True) if title_el else ""
-                if not title:
-                    img_el = item.select_one("img.listing-items-image")
-                    title = img_el.get("alt", "") if img_el else ""
-                
-                if not title:
-                    continue
-                    
-                img_el = item.select_one("img.listing-items-image") or item.select_one("img")
-                image_url = ""
-                if img_el:
-                    image_url = img_el.get("data-src") or img_el.get("src") or img_el.get("data-original") or ""
-                    
-                price_el = item.select_one(".price-currency") or item.select_one("h3.price-currency")
-                price = parse_price(price_el.get_text(" ", strip=True)) if price_el else None
-                
-                is_out_of_stock = price is None or price == 0
-                price_val = price if not is_out_of_stock else 0
-                
-                old_price_el = item.select_one(".old-price")
-                original_price = parse_price(old_price_el.get_text(" ", strip=True)) if old_price_el else None
-                
-                parsed_results.append({
-                    "title": title,
-                    "price": price_val,
-                    "original_price": original_price,
-                    "image_url": image_url,
-                    "source": "n11",
-                    "url": product_url,
-                    "labels": ["Stokta Yok"] if is_out_of_stock else ["Önerilen"],
-                    "extra_info": {
-                        "out_of_stock": is_out_of_stock
-                    }
-                })
-    except Exception:
-        pass
-        
-    return parsed_results, corrected_query
 
 def search_trendyol_direct(query: str) -> list[dict]:
-    """
-    Trendyol arama — gerçek veri kaynağı: HTML'e SSR ile gömülü
-    window["__single-search-result__PROPS"].data.products (2026-07 itibarıyla
-    doğrulandı; mobil API ve eski __SEARCH_APP_INITIAL_STATE__ artık kapalı/farklı).
-    """
-    import json as _json
-    from app.scraping_proxy import proxy_get, proxy_enabled
-
-    url = f"https://www.trendyol.com/sr?q={urllib.parse.quote_plus(query)}"
-    html = None
-    # Önce doğrudan hızlı istek (ücretsiz, ~1-3s), engellenirse proxy (render_js=False, sonra True)
-    try:
-        r = requests.get(url, headers=_STD_HEADERS, timeout=6)
-        if r.ok and "Just a moment" not in r.text[:2000] and "__single-search-result__PROPS" in r.text:
-            html = r.text
-    except Exception:
-        html = None
-    if not html and proxy_enabled():
-        html = proxy_get(url, render_js=False, timeout=8)
-        if not html or "Just a moment" in html[:2000] or "__single-search-result__PROPS" not in html:
-            html = proxy_get(url, render_js=True, timeout=12)
-    if not html or "Just a moment" in html[:2000]:
-        return []
-
-    m = re.search(r'window\["__single-search-result__PROPS"\]\s*=\s*(\{.+?\})\s*;?\s*</script>', html, re.DOTALL)
-    if not m:
-        return []
-    try:
-        state = _json.loads(m.group(1))
-    except Exception:
-        return []
-
-    prods = (state.get("data") or {}).get("products") or []
-    results = []
-    for p in prods[:10]:
-        name = p.get("name") or ""
-        if not name:
-            continue
-        pi = p.get("price") or {}
-        price = pi.get("discountedPrice") or pi.get("current") or pi.get("originalPrice") or 0
-        original = pi.get("original") or pi.get("originalPrice") or None
-        slug = (p.get("url") or "").split("?")[0]
-        prod_url = f"https://www.trendyol.com{slug}" if slug.startswith("/") else ""
-        img = p.get("image") or ""
-        if img and not img.startswith("http"):
-            img = f"https://cdn.dsmcdn.com/{img}"
-        results.append({
-            "title": name, "price": float(price),
-            "original_price": float(original) if original and original != price else None,
-            "image_url": img, "source": "trendyol", "url": prod_url,
-            "labels": ["Önerilen"], "extra_info": {"out_of_stock": price == 0},
-        })
-    return results
+    """Trendyol arama — modüler `app.adapters.trendyol.trendyol_adapter` delegasyonu."""
+    from app.adapters.trendyol import trendyol_adapter
+    return trendyol_adapter.search(query)
 
 
 def _extract_balanced_json(text: str, start_idx: int) -> str | None:
@@ -2138,203 +2008,15 @@ def _extract_balanced_escaped_json(text: str, start_idx: int) -> str | None:
 
 
 def search_hepsiburada_direct(query: str) -> list[dict]:
-    """
-    Hepsiburada arama — gerçek veri kaynağı: HTML'e SSR ile gömülü
-    "window.MORIA.VERTICALFILTER = Object.assign(window.MORIA.VERTICALFILTER
-    || {}, {'<uuid>': {'STATE': {"data":{"products":[...]}}}})" script bloğu
-    (2026-07 itibarıyla doğrulandı). Dış sarmalayıcı JS obje literali
-    (tek tırnaklı) ama 'STATE' degeri gecerli cift-tirnakli JSON oldugu icin
-    dogrudan o kismi parantez dengeleyerek cikarip json.loads ediyoruz.
-    """
-    import json as _json
-    from app.scraping_proxy import proxy_get, proxy_enabled
-
-    url = f"https://www.hepsiburada.com/ara?q={urllib.parse.quote_plus(query)}"
-    html = None
-    try:
-        r = requests.get(url, headers=_STD_HEADERS, timeout=6)
-        if r.ok and "VERTICALFILTER" in r.text:
-            html = r.text
-    except Exception:
-        html = None
-    if not html and proxy_enabled():
-        html = proxy_get(url, render_js=False, timeout=8)
-        if not html or "VERTICALFILTER" not in html:
-            html = proxy_get(url, render_js=True, timeout=12)
-    if not html:
-        return []
-
-    products = None
-    search_pos = 0
-    while True:
-        idx = html.find("VERTICALFILTER", search_pos)
-        if idx == -1:
-            break
-        search_pos = idx + 1
-        state_idx = html.find("'STATE':", idx)
-        if state_idx == -1 or state_idx - idx > 500:
-            continue
-        # 'STATE' degerinin ici bastan sona \" ile kacisli ham metin (disinda
-        # sarici tirnak yok). Icerikte bazen gercekten kacisli backslash da
-        # var (orn. 15.3\" boyut ifadesi) -- naif \" -> " degisimi bunlari
-        # bozuyordu. Tek gecisli, sirali unescape (\\ -> \, \" -> ") dogru
-        # sonucu veriyor.
-        brace_idx = html.find("{", state_idx)
-        data = None
-        if brace_idx != -1:
-            json_str = _extract_balanced_escaped_json(html, brace_idx)
-            if json_str:
-                cleaned = re.sub(
-                    r'\\\\|\\"',
-                    lambda m: "\\" if m.group(0) == "\\\\" else '"',
-                    json_str,
-                )
-                try:
-                    data = _json.loads(cleaned)
-                except Exception:
-                    data = None
-        if data is None:
-            continue
-        prods = (data.get("data") or {}).get("products")
-        if prods:
-            products = prods
-            break
-    if not products:
-        return []
-
-    results = []
-    for p in products[:10]:
-        try:
-            variants = p.get("variantList") or []
-            if not variants:
-                continue
-            v = variants[0]
-            name = v.get("name") or ""
-            if not name:
-                continue
-            listing = v.get("listing") or {}
-            price_info = listing.get("priceInfo") or {}
-            price = price_info.get("price") or 0
-            original = price_info.get("originalPrice")
-            slug = (v.get("url") or "").split("?")[0]
-            prod_url = f"https://www.hepsiburada.com{slug}" if slug.startswith("/") else (slug or "")
-            imgs = v.get("images") or {}
-            if isinstance(imgs, dict):
-                img = imgs.get("0") or (list(imgs.values())[0] if imgs else "")
-            elif isinstance(imgs, list):
-                img = imgs[0] if imgs else ""
-            else:
-                img = ""
-            if isinstance(img, dict):
-                img = img.get("link") or img.get("url") or ""
-            if img and "{size}" in img:
-                img = img.replace("{size}", "216x216")
-            results.append({
-                "title": name, "price": float(price),
-                "original_price": float(original) if original and original != price else None,
-                "image_url": img, "source": "hepsiburada", "url": prod_url,
-                "labels": ["Önerilen"], "extra_info": {"out_of_stock": price == 0},
-            })
-        except Exception:
-            continue
-    return results
+    """Hepsiburada arama — modüler `app.adapters.hepsiburada.hepsiburada_adapter` delegasyonu."""
+    from app.adapters.hepsiburada import hepsiburada_adapter
+    return hepsiburada_adapter.search(query)
 
 
 def search_amazon_tr(query: str) -> list[dict]:
-    """Amazon.com.tr arama — HTML parse, geniş katalog."""
-    _UA_LIST = [
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15",
-        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
-    ]
-    import random as _r
-    for attempt in range(3):
-        try:
-            url = f"https://www.amazon.com.tr/s?k={urllib.parse.quote_plus(query)}&language=tr_TR"
-            headers = {
-                "User-Agent": _r.choice(_UA_LIST),
-                "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.7",
-                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
-                "Accept-Encoding": "gzip, deflate, br",
-                "DNT": "1",
-                "Upgrade-Insecure-Requests": "1",
-                "Referer": "https://www.google.com/",
-            }
-            r = requests.get(url, headers=headers, timeout=10)
-            if r.status_code == 503:
-                continue
-            if not r.ok:
-                return []
-            # Handle meta-refresh redirect
-            if 'meta http-equiv="refresh"' in r.text or "meta http-equiv='refresh'" in r.text:
-                import re as _re
-                m_url = _re.search(r'content=["\'][^"\']*URL=["\']?([^"\'>\s]+)', r.text, _re.IGNORECASE)
-                if m_url:
-                    redirect_url = m_url.group(1)
-                    if redirect_url.startswith('/'):
-                        redirect_url = 'https://www.amazon.com.tr' + redirect_url
-                    r = requests.get(redirect_url, headers=headers, timeout=10)
-                    if not r.ok:
-                        continue
-            soup = BeautifulSoup(r.text, "html.parser")
-            items = soup.select("div[data-component-type='s-search-result']")
-            if not items:
-                continue
-            results = []
-            for item in items[:10]:
-                # Moda kartlarinda iki h2 var: marka ("Nike") ve urun adi ("Air Max
-                # 90 ..."); sadece ilk span alininca baslik "Nike" kaliyor ve urun
-                # dogrulanamiyordu. Tum h2 metinleri marka + ad olarak birlestirilir.
-                h2_parts: list[str] = []
-                for h2 in item.select("h2"):
-                    part = h2.get_text(" ", strip=True)
-                    if part and part not in h2_parts:
-                        h2_parts.append(part)
-                name = " ".join(h2_parts)
-                if not name:
-                    name_el = item.select_one("h2 span")
-                    name = name_el.get_text(strip=True) if name_el else ""
-                if not name:
-                    continue
-                # Try .a-offscreen first (most reliable), then .a-price-whole
-                price = 0.0
-                offscreen = item.select_one(".a-price .a-offscreen")
-                if offscreen:
-                    raw = offscreen.get_text(strip=True).replace("\xa0", "").replace("TL", "").replace("₺", "").strip()
-                    raw = raw.replace(".", "").replace(",", ".")
-                    try:
-                        price = float(raw)
-                    except Exception:
-                        pass
-                if not price:
-                    price_whole = item.select_one(".a-price-whole")
-                    price_frac = item.select_one(".a-price-fraction")
-                    if price_whole:
-                        pw = price_whole.get_text(strip=True).replace(".", "").replace(",", "")
-                        pf = price_frac.get_text(strip=True).replace(",", "") if price_frac else "0"
-                        try:
-                            price = float(f"{pw}.{pf}")
-                        except Exception:
-                            price = 0.0
-                # Build URL from data-asin (more reliable than href which is a tracking link)
-                asin = item.get("data-asin", "")
-                prod_url = f"https://www.amazon.com.tr/dp/{asin}" if asin else ""
-                if not prod_url:
-                    link_el = item.select_one("h2 a")
-                    href = link_el.get("href", "") if link_el else ""
-                    prod_url = f"https://www.amazon.com.tr{href}" if href.startswith("/") else href
-                img_el = item.select_one("img.s-image")
-                img = img_el.get("src", "") if img_el else ""
-                results.append({
-                    "title": name, "price": price, "original_price": None,
-                    "image_url": img, "source": "amazon", "url": prod_url,
-                    "labels": ["Önerilen"], "extra_info": {"out_of_stock": price == 0},
-                })
-            if results:
-                return results
-        except Exception:
-            pass
-    return []
+    """Amazon.com.tr arama — modüler `app.adapters.amazon.amazon_adapter` delegasyonu."""
+    from app.adapters.amazon import amazon_adapter
+    return amazon_adapter.search(query)
 
 
 def search_karaca(query: str) -> list[dict]:
@@ -2343,9 +2025,9 @@ def search_karaca(query: str) -> list[dict]:
     return _scrape_jsonld_helper(query, "karaca", "https://www.karaca.com/product/search?q={}", render_js=False, timeout=12)
 
 def search_watsons(query: str) -> list[dict]:
-    """Watsons ürün araması — doğrudan istekte 403 (bot koruması) alıyor,
-    ScrapingBee render_js=True ile JS render edilmiş sayfa üzerinden dener."""
-    return _scrape_jsonld_helper(query, "watsons", "https://www.watsons.com.tr/search?text={}", render_js=True, timeout=15)
+    """Watsons arama — modüler `app.adapters.watsons.watsons_adapter` delegasyonu."""
+    from app.adapters.watsons import watsons_adapter
+    return watsons_adapter.search(query)
 
 def _title_from_slug(url: str) -> str:
     """URL'nin son path segmentindeki tire-ayraçlı slug'ı okunabilir başlığa
@@ -2416,123 +2098,21 @@ def _extract_nextjs_flight_products(
 
 
 def search_gratis(query: str) -> list[dict]:
-    """Gratis ürün araması — Next.js App Router SPA, JSON-LD ItemList yok
-    ama ürün verisi __next_f flight stream'inde gömülü (bkz.
-    _extract_nextjs_flight_products). ScrapingBee/ScrapingDog render_js=True
-    gerekiyor."""
-    from app.scraping_proxy import proxy_get
-    url = f"https://www.gratis.com/search?q={urllib.parse.quote_plus(query)}"
-    html = proxy_get(url, render_js=True, timeout=15)
-    if not html:
-        return []
-    return _extract_nextjs_flight_products(
-        html, "gratis", domain_hint="gratis.com",
-    )
+    """Gratis arama — modüler `app.adapters.gratis.gratis_adapter` delegasyonu."""
+    from app.adapters.gratis import gratis_adapter
+    return gratis_adapter.search(query)
+
 
 def search_mediamarkt(query: str) -> list[dict]:
-    """MediaMarkt Türkiye ürün araması — JSON-LD ItemList."""
-    try:
-        url = f"https://www.mediamarkt.com.tr/tr/search.html?query={urllib.parse.quote_plus(query)}"
-        headers = {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36",
-            "Accept-Language": "tr-TR,tr;q=0.9",
-            "Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
-        }
-        r = requests.get(url, headers=headers, timeout=8)
-        if not r.ok:
-            return []
-        soup = BeautifulSoup(r.text, "html.parser")
-        results = []
-        for script in soup.find_all("script", type="application/ld+json"):
-            try:
-                data = json.loads(script.string or "{}")
-                items = data.get("itemListElement", [])
-                if not items:
-                    continue
-                for item in items[:10]:
-                    prod = item.get("item", item)
-                    name = prod.get("name", "")
-                    if not name:
-                        continue
-                    offers = prod.get("offers", {})
-                    if isinstance(offers, list):
-                        offers = offers[0]
-                    try:
-                        price = float(str(offers.get("price", 0)).replace(",", "."))
-                    except Exception:
-                        continue
-                    if price <= 0:
-                        continue
-                    prod_url = prod.get("url", "")
-                    image = prod.get("image", "")
-                    if isinstance(image, list):
-                        image = image[0] if image else ""
-                    results.append({
-                        "title": name, "price": price, "original_price": None,
-                        "image_url": image, "source": "mediamarkt", "url": prod_url,
-                        "labels": ["Önerilen"], "extra_info": {"out_of_stock": False},
-                    })
-                if results:
-                    break
-            except Exception:
-                continue
-        return results
-    except Exception:
-        return []
+    """MediaMarkt arama — modüler `app.adapters.mediamarkt.mediamarkt_adapter` delegasyonu."""
+    from app.adapters.mediamarkt import mediamarkt_adapter
+    return mediamarkt_adapter.search(query)
 
 
 def search_teknosa(query: str) -> list[dict]:
-    """Teknosa ürün araması — JSON-LD ItemList."""
-    try:
-        url = f"https://www.teknosa.com/arama?q={urllib.parse.quote_plus(query)}"
-        headers = {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36",
-            "Accept-Language": "tr-TR,tr;q=0.9",
-            "Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
-        }
-        r = requests.get(url, headers=headers, timeout=8)
-        if not r.ok:
-            return []
-        soup = BeautifulSoup(r.text, "html.parser")
-        results = []
-        for script in soup.find_all("script", type="application/ld+json"):
-            try:
-                data = json.loads(script.string or "{}")
-                items = data.get("itemListElement", [])
-                if not items:
-                    continue
-                for item in items[:10]:
-                    prod = item.get("item", item)
-                    name = prod.get("name", "")
-                    if not name:
-                        continue
-                    offers = prod.get("offers", {})
-                    if isinstance(offers, list):
-                        offers = offers[0]
-                    try:
-                        price = float(str(offers.get("price", 0)).replace(",", "."))
-                    except Exception:
-                        continue
-                    if price <= 0:
-                        continue
-                    prod_url = prod.get("url", "")
-                    if prod_url and not prod_url.startswith("http"):
-                        prod_url = "https://www.teknosa.com" + prod_url
-                    image = prod.get("image", "")
-                    if isinstance(image, list):
-                        image = image[0] if image else ""
-                    results.append({
-                        "title": name, "price": price, "original_price": None,
-                        "image_url": image, "source": "teknosa", "url": prod_url,
-                        "labels": ["Önerilen"], "extra_info": {"out_of_stock": False},
-                    })
-                if results:
-                    break
-            except Exception:
-                continue
-        return results
-    except Exception:
-        return []
+    """Teknosa arama — modüler `app.adapters.teknosa.teknosa_adapter` delegasyonu."""
+    from app.adapters.teknosa import teknosa_adapter
+    return teknosa_adapter.search(query)
 
 
 def search_boyner(query: str) -> list[dict]:
@@ -2906,92 +2486,15 @@ def search_temu(query: str) -> list[dict]:
 
 
 def search_pazarama(query: str) -> list[dict]:
-    """Pazarama ürün araması — SSR ürün kartları (2026-12 doğrulandı).
-
-    Eski /search?q= yolu 404 dönüyordu; arama /arama?q= altında ve kartlar
-    data-testid="product-card-title" / "base-product-card-price-container"
-    ile işaretli (JS render gerekmiyor)."""
-    try:
-        url = f"https://www.pazarama.com/arama?q={urllib.parse.quote_plus(query)}"
-        r = requests.get(url, headers=_STD_HEADERS, timeout=10)
-        if not r.ok:
-            return []
-        soup = BeautifulSoup(r.text, "html.parser")
-        results = []
-        for card in soup.select("div.product-card")[:12]:
-            title_el = card.select_one("[data-testid='product-card-title']")
-            name = title_el.get_text(" ", strip=True) if title_el else ""
-            if not name:
-                continue
-            price_box = card.select_one("[data-testid='base-product-card-price-container']")
-            if not price_box:
-                continue
-            prices = [parse_price(m) for m in re.findall(r"\d[\d.]*(?:,\d{1,2})?\s*TL", price_box.get_text(" ", strip=True))]
-            prices = [p for p in prices if p and p > 0]
-            if not prices:
-                continue
-            price = min(prices)
-            original = max(prices) if max(prices) > price else None
-            link_el = card.select_one("a[href]")
-            href = (link_el.get("href") or "") if link_el else ""
-            prod_url = f"https://www.pazarama.com{href}" if href.startswith("/") else href
-            img_el = card.select_one("img")
-            img = ""
-            if img_el:
-                img = img_el.get("data-src") or img_el.get("src") or ""
-                if img.startswith("data:"):
-                    img = ""
-            results.append({
-                "title": name, "price": price, "original_price": original,
-                "image_url": img, "source": "pazarama", "url": prod_url,
-                "labels": ["Önerilen"], "extra_info": {"out_of_stock": False},
-            })
-            if len(results) >= 10:
-                break
-        return results
-    except Exception:
-        return []
+    """Pazarama arama — modüler `app.adapters.pazarama.pazarama_adapter` delegasyonu."""
+    from app.adapters.pazarama import pazarama_adapter
+    return pazarama_adapter.search(query)
 
 
 def search_ciceksepeti(query: str) -> list[dict]:
-    try:
-        url = f"https://www.ciceksepeti.com/arama?q={urllib.parse.quote_plus(query)}"
-        headers = {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36",
-            "Accept-Language": "tr-TR,tr;q=0.9",
-            "Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
-        }
-        r = requests.get(url, headers=headers, timeout=8)
-        if not r.ok:
-            return []
-        soup = BeautifulSoup(r.text, "html.parser")
-        results = []
-        for item in soup.select(".product-item, [class*='product-card'], [class*='ProductCard']")[:10]:
-            name_el = item.select_one("[class*='product-name'], [class*='title'], h3")
-            name = name_el.get_text(strip=True) if name_el else ""
-            if not name:
-                continue
-            price_el = item.select_one("[class*='price'], .price")
-            if not price_el:
-                continue
-            price = parse_price(price_el.get_text(" ", strip=True))
-            if price is None:
-                continue
-            if price <= 0:
-                continue
-            link_el = item.select_one("a[href]")
-            href = link_el.get("href","") if link_el else ""
-            prod_url = f"https://www.ciceksepeti.com{href}" if href.startswith("/") else href
-            img_el = item.select_one("img")
-            img = (img_el.get("data-src") or img_el.get("src","")) if img_el else ""
-            results.append({
-                "title": name, "price": price, "original_price": None,
-                "image_url": img, "source": "ciceksepeti", "url": prod_url,
-                "labels": ["Önerilen"], "extra_info": {"out_of_stock": False},
-            })
-        return results
-    except Exception:
-        return []
+    """ÇiçekSepeti arama — modüler `app.adapters.ciceksepeti.ciceksepeti_adapter` delegasyonu."""
+    from app.adapters.ciceksepeti import ciceksepeti_adapter
+    return ciceksepeti_adapter.search(query)
 
 
 def search_xiaomi(query: str) -> list[dict]:
@@ -3678,43 +3181,9 @@ def search_pierrecardin(query: str) -> list[dict]:
 
 # TEKNOLOJİ EK
 def search_vatanbilgisayar(query: str) -> list[dict]:
-    """vatanbilgisayar — URL doğru, eski selector'lar sitenin güncel
-    yapısıyla eşleşmiyordu — paylaşılan sezgisel tarayıcıya geçirildi."""
-    # 2026-12: /?s= ana sayfayi donduruyordu (her sorguda ayni alakasiz
-    # "iPhone ..." karti). Gercek arama /arama/{sorgu}/ altinda, SSR kartlar.
-    try:
-        url = f"https://www.vatanbilgisayar.com/arama/{urllib.parse.quote(query.strip())}/"
-        r = requests.get(url, headers=_STD_HEADERS, timeout=10)
-        if not r.ok:
-            return []
-        soup = BeautifulSoup(r.content, "html.parser")
-        results = []
-        for card in soup.select("div.product-list.product-list--list-page")[:12]:
-            name_el = card.select_one(".product-list__product-name h3, .product-list__product-name")
-            name = name_el.get_text(" ", strip=True) if name_el else ""
-            if not name:
-                continue
-            price_el = card.select_one(".product-list__price")
-            price = parse_price((price_el.get_text(strip=True) + " TL") if price_el else "")
-            if not price or price <= 0:
-                continue
-            link_el = card.select_one("a.product-list-link[href]") or card.select_one("a[href]")
-            href = (link_el.get("href") or "") if link_el else ""
-            prod_url = f"https://www.vatanbilgisayar.com{href}" if href.startswith("/") else href
-            img_el = card.select_one("img[data-src]") or card.select_one("img")
-            img = (img_el.get("data-src") or img_el.get("src") or "") if img_el else ""
-            if "placeHolder" in img:
-                img = ""
-            results.append({
-                "title": name, "price": price, "original_price": None,
-                "image_url": img, "source": "vatanbilgisayar", "url": prod_url,
-                "labels": ["Önerilen"], "extra_info": {"out_of_stock": False},
-            })
-            if len(results) >= 10:
-                break
-        return results
-    except Exception:
-        return []
+    """Vatan Bilgisayar arama — modüler `app.adapters.vatan.vatan_adapter` delegasyonu."""
+    from app.adapters.vatan import vatan_adapter
+    return vatan_adapter.search(query)
 
 
 def search_itopya(query: str) -> list[dict]:
@@ -4910,7 +4379,7 @@ def postprocess_search_products(query: str, all_products: list) -> list[dict]:
             if not p["extra_info"].get("out_of_stock") and p["price"] > 0:
                 if len(valid_prices) >= 5 and p["price"] < 0.25 * median_price:
                     p["extra_info"]["suspicious"] = True
-                    p["extra_info"]["suspicious_warning"] = "Güvenlik Uyarısı: Bu fiyat piyasa ortalamasının şüpheli derecede altındadır. Yanlış aksesuar veya numune boy olmadığından emin olun."
+                    p["extra_info"]["suspicious_warning"] = "Güvenlik Uyarısı: Bu fiyat piyasa ortalamasının şüpheli derecede altında. Yanlış aksesuar veya numune boy olmadığından emin ol."
                     if "Şüpheli Fiyat" not in p["labels"]:
                         p["labels"].append("Şüpheli Fiyat")
                 else:
@@ -4982,7 +4451,7 @@ def postprocess_search_products(query: str, all_products: list) -> list[dict]:
                 p["extra_info"]["volume_val"] = val
 
     # Label the best unit price product and identify price risks
-    for unit_type in ("L", "kg", "GB", "servis", "adet", "yıkama", "rulo", "yaprak"):
+    for unit_type in ("L", "ml", "kg", "GB", "servis", "adet", "yıkama", "rulo", "yaprak"):
         same_unit_products = [
             p for p in output 
             if not p["extra_info"].get("out_of_stock") 
@@ -5018,7 +4487,7 @@ def postprocess_search_products(query: str, all_products: list) -> list[dict]:
                 p["extra_info"]["unit"] = unit
                 p["extra_info"]["volume_val"] = val
 
-    for unit_type in ("L", "kg", "GB", "servis", "adet", "yıkama", "rulo", "yaprak"):
+    for unit_type in ("L", "ml", "kg", "GB", "servis", "adet", "yıkama", "rulo", "yaprak"):
         comparable = [
             p for p in output
             if p["extra_info"].get("unit") == unit_type
@@ -5041,6 +4510,10 @@ def postprocess_search_products(query: str, all_products: list) -> list[dict]:
                         if "Önerilen" in p["labels"] and len(p["labels"]) > 1:
                             p["labels"].remove("Önerilen")
 
+    from app.adapters.base import format_freshness_tr, utc_now_iso
+    from app.product_matcher import group_matching_products
+
+    _now_iso = utc_now_iso()
     for p in output:
         p.pop("_coverage", None)
         p.pop("_secondary", None)
@@ -5049,6 +4522,22 @@ def postprocess_search_products(query: str, all_products: list) -> list[dict]:
         if _ei.get("unit_price") and _ei.get("unit"):
             p["unit_price"] = _ei["unit_price"]
             p["unit_label"] = unit_label(_ei["unit"])
+        # Standart şema & tazelik damgası (fetchedAt)
+        ts = p.get("fetchedAt") or p.get("fetched_at") or _now_iso
+        p["fetchedAt"] = ts
+        p["fetched_at"] = ts
+        p["verified_label"] = format_freshness_tr(ts)
+        p.setdefault("currency", "TRY")
+        p.setdefault("store", p.get("source") or "")
+        p.setdefault("sellerName", p.get("seller") or p.get("source") or "")
+        p.setdefault("image", p.get("image_url") or "")
+        p.setdefault("originalPrice", p.get("original_price"))
+        p.setdefault("unitPrice", p.get("unit_price"))
+        p.setdefault("inStock", not bool(_ei.get("out_of_stock")))
+        p.setdefault("ean", _ei.get("barcode"))
+
+    # Farklı mağazalardan gelen aynı ürünleri EAN/model/başlık benzerliğiyle grupla
+    group_matching_products(output)
 
     return output
 
@@ -5380,7 +4869,13 @@ def extract_volume_info(title: str) -> tuple[float, str] | None:
         try:
             val = float(match_ml.group(1).replace(",", "."))
             if val > 0:
-                return val * pack / 1000.0, "L"
+                total_ml = val * pack
+                # Küçük kozmetik/bakım hacimleri (< 100 ml: ruj, serum, fondöten,
+                # güneş kremi, parfüm) ₺/ml olarak gösterilir; >= 100 ml içecek/süt/yağ
+                # litreye çevrilir ki 200 ml ile 1 L aynı birimde kıyaslanabilsin.
+                if total_ml < 100.0:
+                    return total_ml, "ml"
+                return total_ml / 1000.0, "L"
         except ValueError:
             pass
 
@@ -5473,7 +4968,7 @@ def extract_volume_info(title: str) -> tuple[float, str] | None:
 
 
 _UNIT_LABELS = {
-    "L": "₺/L", "kg": "₺/kg", "GB": "₺/GB", "servis": "₺/servis",
+    "L": "₺/L", "ml": "₺/ml", "kg": "₺/kg", "GB": "₺/GB", "servis": "₺/servis",
     "adet": "₺/adet", "yıkama": "₺/yıkama", "rulo": "₺/rulo", "yaprak": "₺/yaprak",
 }
 

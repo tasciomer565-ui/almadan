@@ -7,6 +7,15 @@
   "display": "standalone",
   "background_color": "#121412",
   "theme_color": "#121412",
+  "share_target": {
+    "action": "/ara",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  },
   "icons": [
     {
       "src": "/static/icon-192.png",

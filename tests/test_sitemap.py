@@ -20,7 +20,8 @@ def test_sitemap_xml_is_well_formed():
 
 def test_sitemap_contains_static_pages():
     xml_str = build_sitemap()
-    assert "https://www.almadan.app/index.html" in xml_str
+    assert "<loc>https://www.almadan.app/</loc>" in xml_str
+    assert "https://www.almadan.app/index.html" not in xml_str
     assert "https://www.almadan.app/hakkinda" in xml_str
 
 

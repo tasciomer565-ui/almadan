@@ -1598,23 +1598,130 @@ def storage_health() -> dict:
     }
 
 
+_APP_SUBROUTE_META: dict[str, dict[str, str]] = {
+    "radar": {
+        "view": "tracking",
+        "title": "Fiyat Radarı — Almadan",
+        "description": "Takip ettiğin ürünlerin fiyat geçmişini ve indirim alarmlarını tek ekranda yönet.",
+        "robots": "noindex, follow",
+    },
+    "sepet": {
+        "view": "cart",
+        "title": "Akıllı Sepet ve Market Optimizasyonu — Almadan",
+        "description": "Alışveriş listeni Türkiye'deki marketler arasında tek market veya bölünmüş sepet olarak kıyasla.",
+        "robots": "noindex, follow",
+    },
+    "fis-tarayici": {
+        "view": "cart",
+        "title": "Fiş Tarayıcı (OCR) — Almadan",
+        "description": "Market fişini fotoğrafla, kalem bazında harcama geçmişini ve kişisel enflasyonunu takip et.",
+        "robots": "noindex, follow",
+        "open_ocr": "1",
+    },
+    "tasarrufum": {
+        "view": "savings",
+        "title": "Tasarrufum ve Harcama Analizi — Almadan",
+        "description": "Takip ettiğin ürünlerde yakaladığın fiyat farklarını ve fiş bazlı harcama özetini gör.",
+        "robots": "noindex, follow",
+    },
+    "bultenler": {
+        "view": "bulletins",
+        "title": "Mağaza Bültenleri ve Kampanya Takibi — Almadan",
+        "description": "Favori mağazalarını takip et, yeni kampanya ve aktüel katalog çıktığında anında haberdar ol.",
+        "robots": "noindex, follow",
+    },
+}
+
+
+def _render_app_subroute(route_slug: str) -> Response:
+    """Ana sayfadan ayrılan uygulama sekmelerini (/radar, /sepet, /fis-tarayici,
+    /tasarrufum, /bultenler) gerçek alt rotalar olarak sunar."""
+    import html as _html
+    import re as _re
+
+    meta = _APP_SUBROUTE_META[route_slug]
+    index_file = STATIC_DIR / "index.html"
+    views_file = STATIC_DIR / "app-views.html"
+    if not index_file.is_file():
+        return HTMLResponse("<h1>Almadan</h1><p>Sayfa yüklenemiyor.</p>", status_code=503)
+
+    page = index_file.read_text(encoding="utf-8")
+    views_html = views_file.read_text(encoding="utf-8") if views_file.is_file() else ""
+    active_view = meta["view"]
+
+    # İlgili görünümü aktif et, keşfet/hero bandını gizle (ilk boyamada sıçrama olmaz)
+    if views_html:
+        views_html = views_html.replace(
+            f'class="content-section hidden" id="{active_view}View"',
+            f'class="content-section" id="{active_view}View"',
+        )
+        page = page.replace('<div id="appRouteMount"></div>', f'<div id="appRouteMount">{views_html}</div>', 1)
+    page = page.replace('<section class="intro-band">', '<section class="intro-band" style="display:none">', 1)
+    page = page.replace('<section class="content-section" id="discoverView">', '<section class="content-section hidden" id="discoverView">', 1)
+    page = page.replace('class="nav-item active" data-view="discover"', 'class="nav-item" data-view="discover"')
+    page = page.replace(f'class="nav-item" data-view="{active_view}"', f'class="nav-item active" data-view="{active_view}"')
+    page = page.replace('class="mobile-nav-item active" data-view="discover"', 'class="mobile-nav-item" data-view="discover"')
+    page = page.replace(f'class="mobile-nav-item" data-view="{active_view}"', f'class="mobile-nav-item active" data-view="{active_view}"')
+
+    # Meta etiketlerini rota bazında güncelle (canonical + robots noindex, follow)
+    page = _re.sub(r"<title>.*?</title>", f"<title>{_html.escape(meta['title'])}</title>", page, count=1, flags=_re.S)
+    page = _re.sub(
+        r'<meta name="description" content="[^"]*">',
+        f'<meta name="description" content="{_html.escape(meta["description"])}">',
+        page,
+        count=1,
+    )
+    page = _re.sub(
+        r'<link rel="canonical" href="[^"]*">',
+        f'<link rel="canonical" href="https://www.almadan.app/{route_slug}">',
+        page,
+        count=1,
+    )
+    page = _re.sub(
+        r'<meta name="robots" content="[^"]*">',
+        f'<meta name="robots" content="{meta["robots"]}">',
+        page,
+        count=1,
+    )
+    return HTMLResponse(page, headers={"Cache-Control": "no-cache"})
+
+
 @app.get("/", include_in_schema=False)
 @app.get("/ara", include_in_schema=False)
 def home(request: Request) -> Response:
     # Tek canonical URL / kökü -- /index.html'e artık redirect etmiyoruz
     # (vercel.json'daki 301 zaten /index.html -> / yönlendirmesini yapıyor,
     # buraya /index.html'e giden bir redirect eklemek döngü oluştururdu).
-    # /hakkinda, /gizlilik gibi statik sayfalar da aynı STATIC_DIR üzerinden
-    # prod'da sorunsuz serve ediliyor -- "public/ prod'da yok" varsayımı artık
-    # doğru değil, bu yüzden index.html için de aynı yolu kullanıyoruz.
     index_file = STATIC_DIR / "index.html"
     if index_file.is_file():
-        # no-cache: tarayıcı her seferinde ETag ile doğrular (304 ucuz); aksi
-        # halde sezgisel önbellek eski HTML'i -- ve onun eski ?v= JS/CSS
-        # sürümünü -- günlerce kullanabiliyordu.
         return FileResponse(index_file, media_type="text/html; charset=utf-8",
                             headers={"Cache-Control": "no-cache"})
     return HTMLResponse("<h1>Almadan</h1><p>Ana sayfa şu anda yüklenemiyor.</p>", status_code=503)
+
+
+@app.get("/radar", include_in_schema=False)
+def route_radar() -> Response:
+    return _render_app_subroute("radar")
+
+
+@app.get("/sepet", include_in_schema=False)
+def route_sepet() -> Response:
+    return _render_app_subroute("sepet")
+
+
+@app.get("/fis-tarayici", include_in_schema=False)
+def route_fis_tarayici() -> Response:
+    return _render_app_subroute("fis-tarayici")
+
+
+@app.get("/tasarrufum", include_in_schema=False)
+def route_tasarrufum() -> Response:
+    return _render_app_subroute("tasarrufum")
+
+
+@app.get("/bultenler", include_in_schema=False)
+def route_bultenler() -> Response:
+    return _render_app_subroute("bultenler")
 
 
 # ── İstemci hata raporları ──────────────────────────────────
@@ -2032,6 +2139,19 @@ def suggest_search_queries(q: str = "", limit: int = 8) -> dict:
     return {"suggestions": combined}
 
 
+@app.get("/api/search/intent")
+def api_search_intent(
+    query: str,
+    category: Literal[
+        "general", "grocery", "electronics", "fashion", "cosmetics", "home"
+    ] = "general",
+) -> dict:
+    """Sorgunun niyet sınıfını (exact | semi_specific | broad) ve yönlendirmeli
+    filtre adımlarını <1ms içinde döner."""
+    from app.search_clarification import classify_query_intent
+    return classify_query_intent(query, category=category)
+
+
 @app.get("/api/search")
 def search_products(
     request: Request,
@@ -2043,6 +2163,10 @@ def search_products(
     lat: float | None = None,
     lon: float | None = None,
     mode: Literal["hybrid", "local", "global"] = "hybrid",
+    skip_clarification: bool = False,
+    min_price: float | None = None,
+    max_price: float | None = None,
+    sort: Literal["price_asc", "discount_desc", "unit_asc"] | None = None,
 ) -> dict:
     if not query or len(query.strip()) < 2:
         raise HTTPException(status_code=400, detail="Arama sorgusu en az 2 karakter olmalıdır.")
@@ -2050,15 +2174,20 @@ def search_products(
     from app.security import check_rate_limit
     check_rate_limit(request, "api_search", limit=30, window_seconds=60)
 
-    from app.search_clarification import get_clarification
-    clarification = get_clarification(query)
-    if clarification:
+    from app.search_clarification import classify_query_intent
+    bypass = skip_clarification or ("\u200b" in query)
+    intent_info = classify_query_intent(query, category=category)
+    if not bypass and intent_info["intent"] == "broad" and intent_info["guided_filter"]:
         return {
             "products": [],
             "needs_clarification": True,
-            "clarification": clarification,
+            "intent": "broad",
+            "clarification": intent_info["guided_filter"],
+            "guided_filter": intent_info["guided_filter"],
+            "refinement_chips": [],
+            "default_sort": intent_info["default_sort"],
             "query": query,
-            "category": category,
+            "category": intent_info["guided_filter"].get("search_category") or category,
         }
     query = query.replace("\u200b", "").strip()
 
@@ -2081,6 +2210,43 @@ def search_products(
     )
     
     products = search_products_by_name(gendered_query, category=category, lat=lat, lon=lon, mode=mode)
+
+    # Bütçe filtresi (yönlendirmeli filtrede seçilmişse uygula)
+    if min_price is not None or max_price is not None:
+        budget_filtered = []
+        for p in products:
+            pr = p.get("price") or 0
+            if pr <= 0:
+                continue
+            if min_price is not None and pr < min_price:
+                continue
+            if max_price is not None and pr > max_price:
+                continue
+            budget_filtered.append(p)
+        if budget_filtered:
+            products = budget_filtered
+
+    # Birim fiyat varsayılan sıralaması (market / kozmetik veya kullanıcı seçimi)
+    effective_sort = sort or intent_info.get("default_sort", "price_asc")
+    if effective_sort == "unit_asc":
+        unit_count = sum(1 for p in products if (p.get("extra_info") or {}).get("unit_price"))
+        if unit_count >= 2:
+            products.sort(
+                key=lambda p: (
+                    1 if (p.get("extra_info") or {}).get("out_of_stock") else 0,
+                    (p.get("extra_info") or {}).get("unit_price") or 999999.0,
+                    p.get("price") or 999999.0,
+                )
+            )
+    elif effective_sort == "discount_desc":
+        def _disc(p: dict) -> float:
+            orig = p.get("original_price") or 0
+            pr = p.get("price") or 0
+            if orig > pr > 0 and not (p.get("extra_info") or {}).get("fake_discount"):
+                return (orig - pr) / orig
+            return 0.0
+        products.sort(key=lambda p: (-_disc(p), p.get("price") or 999999.0))
+
     fallback_applied = any(p.get("extra_info", {}).get("fallback") for p in products)
     is_stale = any(p.get("stale_cache") for p in products)
     stale_age = next((p.get("stale_age", "") for p in products if p.get("stale_cache")), "")
@@ -2116,6 +2282,12 @@ def search_products(
         "query": query,
         "effective_query": gendered_query,
         "category": category,
+        "intent": intent_info["intent"],
+        "guided_filter": intent_info["guided_filter"] if intent_info["intent"] == "semi_specific" else None,
+        "refinement_chips": intent_info["refinement_chips"],
+        "default_sort": intent_info["default_sort"],
+        "applied_sort": effective_sort,
+        "applied_budget": {"min_price": min_price, "max_price": max_price} if (min_price is not None or max_price is not None) else None,
         "fallback_applied": fallback_applied,
         "is_stale": is_stale,
         "stale_age": stale_age,
@@ -8585,6 +8757,43 @@ def api_v1_locations_tr(q: str = "") -> dict:
     }
 
 
+@app.get("/api/v1/locations/detect")
+def api_v1_locations_detect(
+    request: Request,
+    lat: float | None = None,
+    lon: float | None = None,
+) -> dict:
+    """Tarayıcı koordinatı veya Vercel/Cloudflare IP şehir başlığından 81 il tespiti."""
+    from urllib.parse import unquote
+    from app.locations import detect_province_by_coords, detect_province_by_name
+
+    # 1. Tarayıcı Geolocation koordinatı
+    if lat is not None and lon is not None:
+        prov = detect_province_by_coords(lat, lon)
+        if prov:
+            return {"detected": True, "province": prov, "district": "", "source": "gps"}
+
+    # 2. IP-Geo başlıkları (Vercel / Cloudflare / Reverse Proxy)
+    for hdr in ("x-vercel-ip-city", "cf-ipcity", "x-geo-city"):
+        raw = request.headers.get(hdr, "").strip()
+        if raw:
+            prov = detect_province_by_name(unquote(raw))
+            if prov:
+                return {"detected": True, "province": prov, "district": "", "source": "ip"}
+
+    hdr_lat = request.headers.get("x-vercel-ip-latitude", "").strip()
+    hdr_lon = request.headers.get("x-vercel-ip-longitude", "").strip()
+    if hdr_lat and hdr_lon:
+        try:
+            prov = detect_province_by_coords(float(hdr_lat), float(hdr_lon))
+            if prov:
+                return {"detected": True, "province": prov, "district": "", "source": "ip"}
+        except ValueError:
+            pass
+
+    return {"detected": False, "province": "", "district": "", "source": "none"}
+
+
 def _unsubscribe_secret() -> bytes:
     from app.security import _CSRF_SECRET
     return str(_CSRF_SECRET).encode("utf-8")
@@ -9249,17 +9458,27 @@ def api_search_suggestions(limit: int = 10) -> dict:
     return {"suggestions": [t for t, _ in terms[: max(1, min(limit, 30))]]}
 
 
+TREND_MIN_DISPLAY_COUNT = 100
+
+
 @app.get("/trend", response_class=HTMLResponse)
 async def trend_page():
-    """En çok aranan terimler -- SEO sayfası. Gerçek arama logundan üretilir."""
+    """En çok aranan terimler -- SEO sayfası. Gerçek arama logundan üretilir.
+    Tek haneli veya düşük (100 altı) arama sayaçları güven zedelememek için
+    sayı yazmadan 'Yükselişte' etiketiyle gösterilir."""
     import html as _html
 
     terms = _read_search_terms(min_distinct=2)
 
+    def _trend_badge(count: int) -> str:
+        if count >= TREND_MIN_DISPLAY_COUNT:
+            return f"{count}+ arama"
+        return "Yükselişte"
+
     if terms:
         rows_html = "".join(
             f'<div class="bp-feature"><h3><a href="/ara?q={quote_plus(term)}">{i + 1}. {_html.escape(term)}</a></h3>'
-            f'<p>{count} arama</p></div>'
+            f'<p>{_trend_badge(count)}</p></div>'
             for i, (term, count) in enumerate(terms[:30])
         )
     else:
@@ -9336,6 +9555,15 @@ def price_records_page():
         cards = []
         for m in movers:
             if m.get("change_pct", 0) <= 0 or not m.get("previous_price"):
+                continue
+            # Çift güvenlik doğrulaması: güncel fiyat gerçekten önceki fiyattan
+            # düşük ve son 30-90 günün en düşük fiyatına (≤%2) yakın olmalı.
+            last_p = float(m.get("last_price") or 0)
+            prev_p = float(m.get("previous_price") or 0)
+            min_p = float(m.get("min_price") or 0)
+            if last_p <= 0 or last_p >= prev_p:
+                continue
+            if min_p > 0 and last_p > min_p * 1.02:
                 continue
             prev_date = _tr_date(m.get("previous_at", ""))
             last_date = _tr_date(m.get("last_at", ""))
@@ -10394,31 +10622,69 @@ def price_landing_page(slug: str):
     # canli tara.
     import copy as _copy
     from app.comparator import postprocess_search_products
+    from app.seo_rules import filter_price_page_products, get_category_price_rule
+    cat_rule = get_category_price_rule(slug.lower())
     products: list[dict] = []
     stale_age: str | None = None  # sure dolmus cache'ten cizildiyse yasi
     updated_age: str | None = None  # sayfada gosterilen "X once guncellendi"
     _t_cache = time.time()
-    cached_raw, cached_age, cache_status = _price_page_cached_products(query)
-    # Teshis: hangi yoldan cizildi + cache okumasi kac ms (X-Price-Source).
-    price_source = f"cache-{cache_status}"
-    price_source += f";cache_ms={int((time.time() - _t_cache) * 1000)}"
-    if cached_raw:
-        products = postprocess_search_products(query, _copy.deepcopy(cached_raw))
-        if len(products) >= 2:
-            updated_age = cached_age
-        if len(products) >= 2 and cache_status == "stale":
-            stale_age = cached_age
-            from app.seo_rules import price_page_store_count as _psc
-            _schedule_price_page_refresh(slug.lower(), query, _psc(cached_raw))
-    if len(products) < 2:
-        stale_age = None
-        updated_age = None
-        price_source += ";live"
-        try:
-            with _PRICE_LIVE_SCRAPE_SLOTS:
-                products = search_products_by_name(query, category="general")
-        except Exception:
-            products = []
+    price_source = "category-seed" if cat_rule else ""
+
+    if cat_rule:
+        # /fiyat/market gibi kategori-adı slug'larında kelime araması ("market")
+        # yerine gerçek kategori ID'sine bağlı temel ürünlerden veri çek ve
+        # oyuncak/poşet/terazi kara listesini uygula.
+        collected: list[dict] = []
+        seen_urls: set[str] = set()
+        for seed_q in cat_rule.get("seed_queries", ()):
+            c_raw, c_age, _c_stat = _price_page_cached_products(seed_q)
+            if c_raw:
+                if not updated_age and c_age:
+                    updated_age = c_age
+                for item in postprocess_search_products(seed_q, _copy.deepcopy(c_raw)):
+                    u = item.get("url") or ""
+                    if u and u not in seen_urls:
+                        seen_urls.add(u)
+                        collected.append(item)
+        if len(collected) < 2:
+            price_source += ";live"
+            for seed_q in cat_rule.get("seed_queries", ())[:2]:
+                try:
+                    with _PRICE_LIVE_SCRAPE_SLOTS:
+                        for item in search_products_by_name(seed_q, category=cat_rule.get("search_category", "grocery")):
+                            u = item.get("url") or ""
+                            if u and u not in seen_urls:
+                                seen_urls.add(u)
+                                collected.append(item)
+                except Exception:
+                    continue
+        products = filter_price_page_products(slug.lower(), term, collected)
+    else:
+        cached_raw, cached_age, cache_status = _price_page_cached_products(query)
+        # Teshis: hangi yoldan cizildi + cache okumasi kac ms (X-Price-Source).
+        price_source = f"cache-{cache_status}"
+        price_source += f";cache_ms={int((time.time() - _t_cache) * 1000)}"
+        if cached_raw:
+            products = filter_price_page_products(
+                slug.lower(), term, postprocess_search_products(query, _copy.deepcopy(cached_raw))
+            )
+            if len(products) >= 2:
+                updated_age = cached_age
+            if len(products) >= 2 and cache_status == "stale":
+                stale_age = cached_age
+                from app.seo_rules import price_page_store_count as _psc
+                _schedule_price_page_refresh(slug.lower(), query, _psc(cached_raw))
+        if len(products) < 2:
+            stale_age = None
+            updated_age = None
+            price_source += ";live"
+            try:
+                with _PRICE_LIVE_SCRAPE_SLOTS:
+                    products = filter_price_page_products(
+                        slug.lower(), term, search_products_by_name(query, category="general")
+                    )
+            except Exception:
+                products = []
 
     # Gercek icerik yoksa GERCEK 404 don (sahte 200 + "sonuc yok" mesaji
     # degil) -- boylece binlerce kombinasyon terimi uretsek bile Google
@@ -10485,7 +10751,11 @@ def price_landing_page(slug: str):
     # SERP'e girmez.
     from app.seo_rules import is_price_page_indexable, price_page_store_count
     store_count = price_page_store_count(products)
-    robots_content = "index, follow" if is_price_page_indexable(products) else "noindex, follow"
+    robots_content = (
+        "index, follow"
+        if is_price_page_indexable(products, slug=slug.lower(), term=term)
+        else "noindex, follow"
+    )
 
     priced_all = [p for p in products if p.get("price")]
     cheapest_source = (
@@ -10636,6 +10906,18 @@ def price_landing_page(slug: str):
         }
         if agg_image:
             agg_product["image"] = agg_image
+        # Model kodu (MPN) veya EAN-13 (gtin13) varsa Product JSON-LD şemasını zenginleştir
+        _found_ean = next(
+            (str(p.get("ean") or (p.get("extra_info") or {}).get("barcode") or "").strip()
+             for p in priced if (p.get("ean") or (p.get("extra_info") or {}).get("barcode"))),
+            "",
+        )
+        if len(_found_ean) == 13 and _found_ean.isdigit():
+            agg_product["gtin13"] = _found_ean
+        import re as _re_mpn
+        _mpn_m = _re_mpn.search(r"\b([A-Z]{1,4}\d{2,5}[A-Z0-9/\-]{0,6})\b", term.upper())
+        if _mpn_m:
+            agg_product["mpn"] = _mpn_m.group(1)
         graph_nodes.append(agg_product)
         # Sayfadaki gorunur SSS ile ayni sorular (tek kaynak).
         faq_items = (_price_page_insights(term, products) or {}).get("faq") or []
@@ -11022,6 +11304,137 @@ def _seo_query_chips(terms: list[str]) -> str:
             '</div>'
         )
     return "".join(chips)
+
+
+@app.get("/barkod/{barcode}", response_class=HTMLResponse)
+def barcode_seo_page(barcode: str):
+    """Yüksek niyetli uzun kuyruk EAN-13 / GTIN barkod SEO sayfası.
+
+    Temiz title, meta description, canonical ve Product + AggregateOffer
+    JSON-LD (gtin13 / mpn dahil) üretir. Yeterli mağaza teklifi yoksa
+    otomatik `noindex, follow` uygular.
+    """
+    import html as _html
+    import json as _json
+    import re as _re
+    from datetime import timedelta as _timedelta
+    from app.comparator import is_valid_gtin, lookup_barcode, search_products_by_name
+    from app.seo_rules import is_price_page_indexable, price_page_store_count
+
+    clean_bc = "".join(ch for ch in (barcode or "").strip() if ch.isdigit())
+    if len(clean_bc) == 14 and clean_bc.startswith("0"):
+        clean_bc = clean_bc[1:]
+    if len(clean_bc) not in (8, 12, 13) or not is_valid_gtin(clean_bc):
+        return HTMLResponse(_NOT_FOUND_HTML, status_code=404)
+
+    db = load_db()
+    bc_entry = (db.get("barcode_products") or {}).get(clean_bc) or lookup_barcode(clean_bc)
+    if not bc_entry:
+        return HTMLResponse(_NOT_FOUND_HTML, status_code=404)
+
+    title = str(bc_entry.get("title") or "").strip() or f"Barkod {clean_bc}"
+    brand = str(bc_entry.get("brand") or "").strip()
+    search_q = str(bc_entry.get("search_query") or title).strip()
+
+    products: list[dict] = []
+    cached_raw, _cached_age, _cache_stat = _price_page_cached_products(search_q)
+    if cached_raw:
+        import copy as _copy
+        from app.comparator import postprocess_search_products
+        products = postprocess_search_products(search_q, _copy.deepcopy(cached_raw))
+    if not products:
+        try:
+            products = search_products_by_name(search_q, category="general")
+        except Exception:
+            products = []
+
+    priced = [p for p in products if isinstance(p, dict) and (p.get("price") or 0) > 0]
+    store_count = price_page_store_count(priced)
+    robots = "index, follow" if is_price_page_indexable(priced) else "noindex, follow"
+
+    low_price = min((p["price"] for p in priced), default=0.0)
+    high_price = max((p["price"] for p in priced), default=0.0)
+    title_esc = _html.escape(title)
+    seo_title = (
+        f"{title} ({clean_bc}) Fiyatları: En Ucuz {low_price:,.0f} TL — Almadan".replace(",", ".")
+        if low_price > 0
+        else f"{title} ({clean_bc}) Barkod Fiyat Karşılaştırması — Almadan"
+    )
+    seo_desc = (
+        f"{title} (EAN: {clean_bc}) için {store_count} mağazada güncel fiyat karşılaştırması. "
+        f"En ucuz {low_price:,.0f} TL, en yüksek {high_price:,.0f} TL.".replace(",", ".")
+        if low_price > 0
+        else f"{title} ({clean_bc}) barkodlu ürün için çoklu mağaza fiyat karşılaştırması ve fiyat geçmişi."
+    )
+
+    gtin_key = "gtin13" if len(clean_bc) == 13 else ("gtin8" if len(clean_bc) == 8 else "gtin12")
+    mpn_match = _re.search(r"\b([A-Z]{1,4}\d{2,5}[A-Z0-9/\-]{0,6})\b", title.upper())
+    price_valid = (datetime.now(timezone.utc) + _timedelta(days=3)).strftime("%Y-%m-%d")
+    product_ld: dict = {
+        "@context": "https://schema.org",
+        "@type": "Product",
+        "name": title,
+        "url": f"https://www.almadan.app/barkod/{clean_bc}",
+        gtin_key: clean_bc,
+    }
+    if brand:
+        product_ld["brand"] = {"@type": "Brand", "name": brand}
+    if mpn_match:
+        product_ld["mpn"] = mpn_match.group(1)
+    first_img = next((p.get("image_url") for p in priced if p.get("image_url")), "")
+    if first_img:
+        product_ld["image"] = first_img
+    if priced:
+        product_ld["offers"] = {
+            "@type": "AggregateOffer",
+            "priceCurrency": "TRY",
+            "lowPrice": round(float(low_price), 2),
+            "highPrice": round(float(high_price), 2),
+            "offerCount": len(priced),
+            "priceValidUntil": price_valid,
+            "availability": "https://schema.org/InStock",
+        }
+
+    cards_html = "".join(
+        f'<div class="bp-feature"><h3>{_html.escape(p.get("title", ""))}</h3>'
+        f'<p><strong>{_tr_price(p["price"])} ₺</strong> — {_html.escape(_format_store_name(p.get("source", "")))}</p>'
+        f'<a href="{_html.escape(p.get("url", ""))}" rel="nofollow noopener noreferrer" target="_blank">Ürüne Git</a></div>'
+        for p in priced[:15]
+    ) or '<p class="bp-body">Bu barkod için şu an güncel mağaza teklifi bulunamadı. Canlı arama ile tekrar sorgulayabilirsin.</p>'
+
+    page = f"""<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#121412">
+    <title>{_html.escape(seo_title)}</title>
+    <meta name="description" content="{_html.escape(seo_desc)}">
+    <link rel="canonical" href="https://www.almadan.app/barkod/{clean_bc}">
+    <meta name="robots" content="{robots}">
+    <script type="application/ld+json">{_json.dumps(product_ld, ensure_ascii=False)}</script>
+    <link rel="stylesheet" href="/static/brand-pages.css?v=4">
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+  </head>
+  <body>
+    {_SITE_HEADER_HTML}
+    <section class="bp-hero">
+      <div class="bp-hero-inner">
+        <p class="bp-eyebrow">BARKOD · {clean_bc}</p>
+        <h1>{title_esc}</h1>
+        <p class="bp-hero-copy">{_html.escape(seo_desc)}</p>
+        <a class="bp-cta" href="/ara?q={_html.escape(quote_plus(search_q))}"><i data-lucide="scan-search"></i> Canlı Karşılaştır</a>
+      </div>
+    </section>
+    <main class="bp-main">
+      <h2><i data-lucide="tag"></i> Mağaza Teklifleri ({len(priced)})</h2>
+      <div class="bp-feature-grid">{cards_html}</div>
+    </main>
+    {_site_footer_html()}
+    <script>window.addEventListener('load', () => {{ if (window.lucide) lucide.createIcons(); }});</script>
+  </body>
+</html>"""
+    return HTMLResponse(page)
 
 
 @app.get("/rehber", response_class=HTMLResponse)

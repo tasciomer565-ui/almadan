@@ -27,6 +27,11 @@ SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip().strip("\"'").rstrip("/")
 SUPABASE_KEY = "".join(os.getenv("SUPABASE_SERVICE_KEY", "").strip().strip("\"'").split())
 
 CACHE_TTL_HOURS = int(os.getenv("CACHE_TTL_HOURS", "6"))
+# Canlı arama önbellek süresi: 15-30 dk arası (varsayılan 20 dk).
+# 2'den az mağaza dönen tek-mağazalı sonuçlar asla kalıcı önbelleğe (Redis/Supabase)
+# yazılmaz, en fazla 60 sn yerel hot cache'te tutulur.
+SEARCH_CACHE_TTL_MINUTES = max(15, min(30, int(os.getenv("SEARCH_CACHE_TTL_MINUTES", "20"))))
+MIN_STORES_FOR_PERSISTENT_CACHE = 2
 CACHE_TABLE = "product_cache"
 # cache_set'e verilebilecek en uzun TTL (toplu isitma 48 saat kullanir).
 MAX_TTL_HOURS = 72
@@ -213,8 +218,16 @@ def cache_set(cache_key: str, query: str, category: str, products: list[dict],
               ttl_hours: int | None = None) -> None:
     """Sonuçları cache'e kaydet / varsa güncelle.
 
-    ttl_hours: kaydin kac saat "taze" sayilacagi (varsayilan CACHE_TTL_HOURS).
-    Toplu isitma (scripts/warm_price_cache.py) daha uzun TTL ile yazar."""
+    ttl_hours: kaydin kac saat "taze" sayilacagi. None ise canlı arama modu
+    devreye girer:
+      - 2'den az benzersiz mağaza varsa kalıcı (Redis/Supabase) cache'e
+        YAZILMAZ (en fazla 60 sn yerel hot cache), böylece anlık engel
+        nedeniyle tek mağaza takılı kalmaz.
+      - 2+ mağaza varsa SEARCH_CACHE_TTL_MINUTES (15-30 dk, varsayılan 20 dk)
+        TTL ile Redis + Supabase'e yazılır.
+    Toplu isitma (scripts/warm_price_cache.py) açıkça `ttl_hours` vererek
+    uzun süreli TTL kullanmaya devam eder.
+    """
     global LAST_SET_DIAG
     import time as _time
 
@@ -225,25 +238,52 @@ def cache_set(cache_key: str, query: str, category: str, products: list[dict],
     except Exception as exc:  # pragma: no cover - savunma amaçlı
         logger.warning("cache_set outlier filtresi atlandi: %s", exc)
 
-    # Write to local in-memory hot cache
+    now = datetime.now(timezone.utc)
+    now_iso = now.replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    for p in products:
+        if isinstance(p, dict):
+            ts = p.get("fetchedAt") or p.get("fetched_at") or now_iso
+            p["fetchedAt"] = ts
+            p["fetched_at"] = ts
+
+    # Write to local in-memory hot cache (en fazla 60 sn)
     try:
         _HOT_CACHE[cache_key] = (products, _time.monotonic() + _HOT_CACHE_TTL)
     except Exception:
         pass
 
+    distinct_stores = len({
+        (p.get("source") or p.get("store") or "").strip().lower()
+        for p in products
+        if isinstance(p, dict) and (p.get("source") or p.get("store"))
+    })
+
+    # Kural: Canlı aramada (ttl_hours=None) 2'den az mağaza varsa 15-30 dk
+    # kalıcı cache'leme yapma -> anlık engel yüzünden tek mağaza takılı kalmasın.
+    if ttl_hours is None and distinct_stores < MIN_STORES_FOR_PERSISTENT_CACHE:
+        logger.info(
+            "Cache SKIP persistent (<%d mağaza, gelen=%d): %s",
+            MIN_STORES_FOR_PERSISTENT_CACHE, distinct_stores, cache_key,
+        )
+        return
+
+    ttl_seconds = (
+        int(min(ttl_hours, MAX_TTL_HOURS) * 3600)
+        if ttl_hours is not None
+        else int(SEARCH_CACHE_TTL_MINUTES * 60)
+    )
+
     # Redis'e de yaz (hızlı okuma için)
     try:
         from app.redis_cache import rset
-        rset(cache_key, products)
+        rset(cache_key, products, ttl_seconds=ttl_seconds)
     except Exception as exc:
         logger.warning("Redis cache_set hata: %s", exc)
 
     if not _enabled() or not products:
         return
     try:
-        from datetime import timedelta
-        now = datetime.now(timezone.utc)
-        expires = (now + timedelta(hours=min(ttl_hours or CACHE_TTL_HOURS, MAX_TTL_HOURS))).isoformat()
+        expires = (now + timedelta(seconds=ttl_seconds)).isoformat()
 
         payload = {
             "cache_key": cache_key,

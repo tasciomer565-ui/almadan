@@ -30,7 +30,7 @@ from app.comparator import normalize_turkish_search_query  # noqa: E402
 from app.cache import make_cache_key, cache_get_stale  # noqa: E402
 
 STATIC_PAGES = [
-    ("index.html", "daily", "1.0"),
+    ("", "daily", "1.0"),
     ("rehber", "weekly", "0.7"),
     ("hakkinda", "monthly", "0.6"),
     ("gizlilik", "monthly", "0.3"),
@@ -41,30 +41,18 @@ STATIC_PAGES = [
 ]
 
 
-def _term_has_live_inventory(term: str) -> bool:
+def _term_has_live_inventory(term: str, slug: str = "") -> bool:
     """app/main.py:price_landing_page'in dondurecegi sonucu ONBELLEKTEN
     (product_cache) kontrol eder -- CANLI TARAMA YAPMAZ.
-
-    2026-07-20'de whitelist 795'ten 3994 terime cikinca (bkz.
-    _seo_extract_keyword_sets duzeltmesi), eski surum (her terim icin
-    gercek search_products_by_name cagirip canli tarama yapan) GitHub
-    Actions'in sabit 6 saatlik is limitine takilip yarida kesildi (hicbir
-    terim sitemap'e eklenemeden calisma iptal oldu).
-
-    Artik app/price_term_cache_warmer.py'nin (30 dk'da bir calisan ayri
-    cron) doldurdugu product_cache'e (Supabase REST, ~100-300ms/terim)
-    bakiyoruz -- canli scraping'in kendisi degil. Bir terim henuz hic
-    isitilmamissa (cache'de hic kaydi yoksa) bu turda sitemap'e girmez,
-    warmer onu isittiginde bir sonraki haftalik/manuel calistirmada
-    otomatik eklenir. Boylece script dakikalar icinde biter."""
+    5'ten az mağazalı veya alakasız/kara listeli (ör. /fiyat/market) sayfaları
+    otomatik eler."""
     try:
+        from app.seo_rules import filter_price_page_products, get_category_price_rule, is_price_page_indexable
+        # Kategori-adı slug'ları (/fiyat/market vb.) kendi kategori sayfasına
+        # (/kategori/market) sahip; zayıf/alakasız kelime araması sitemap'e girmez.
+        if get_category_price_rule(slug or term):
+            return False
         query = normalize_turkish_search_query(term)
-        # master_search (bkz. app/search_orchestrator.py) cache'e query'yi
-        # "GENEL" ile degil, classify_intent'in cozdugu gercek kategoriyle
-        # (TEKNOLOJI/EV/KOZMETIK/GIDA/MODA/GENEL) yaziyor -- burada sabit
-        # "GENEL" kullanmak, warmer'in gunlerdir isittigi neredeyse tum
-        # elektronik/ev/kozmetik terimlerini "envantersiz" sanip atlatiyordu
-        # (3994 terimden sadece 20-28'i sitemap'e giriyordu).
         from app.query_intelligence import correct_query
         from app.search_orchestrator import classify_intent
         try:
@@ -76,16 +64,11 @@ def _term_has_live_inventory(term: str) -> bool:
         products = cache_get_stale(cache_key)
         if not products:
             return False
-        # Sayfa ham listeyi degil, search_products_by_name'in filtrelenmis
-        # (alaka/marka/dedup/limit) listesini sayiyor -- ayni islemi uygula,
-        # yoksa ham listede 3 magaza gorunup sayfada 1 magazaya dusen
-        # terimler (sony-hoparlor, apple-powerbank...) sitemap'e giriyor ama
-        # sayfa noindex donuyordu. Esik app/seo_rules.py'de ortak.
         import copy
         from app.comparator import postprocess_search_products
-        from app.seo_rules import is_price_page_indexable
         shown = postprocess_search_products(query, copy.deepcopy(products))
-        return is_price_page_indexable(shown)
+        shown = filter_price_page_products(slug, term, shown)
+        return is_price_page_indexable(shown, slug=slug, term=term)
     except Exception as exc:  # noqa: BLE001
         print(f"  envanter kontrolu basarisiz ({term!r}): {exc}", file=sys.stderr)
         return False
@@ -162,7 +145,7 @@ def build_sitemap() -> str:
         slug_map = _seo_price_slug_map()
         included, skipped = 0, 0
         for slug, term in sorted(slug_map.items()):
-            if not _term_has_live_inventory(term):
+            if not _term_has_live_inventory(term, slug=slug):
                 skipped += 1
                 continue
             add(f"fiyat/{slug}", "monthly", "0.4")

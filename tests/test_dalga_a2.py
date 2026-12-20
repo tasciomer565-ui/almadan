@@ -77,6 +77,7 @@ def test_newsletter_requires_explicit_consent_and_one_click_unsubscribe(monkeypa
 
 def test_unified_barcode_and_skeleton_ui_markup():
     html = Path("public/static/index.html").read_text(encoding="utf-8")
+    views_html = Path("public/static/app-views.html").read_text(encoding="utf-8")
     js = Path("public/static/app.js").read_text(encoding="utf-8")
     # #51: Çift barkod kamerası DOM'u kaldırıldı, tek bileşen var
     assert 'id="mainBarcodeScanArea"' in html
@@ -85,8 +86,8 @@ def test_unified_barcode_and_skeleton_ui_markup():
     # #54: Skeleton ve Tekrar Dene yardımcıları
     assert "function renderSkeletonCards(" in js
     assert "function renderAsyncErrorBox(" in js
-    # #86: Açık rıza kutucuğu
-    assert 'id="newsletterConsentCheck"' in html
-    # #56: 81 il/ilçe seçici
-    assert 'id="trProvinceSelect"' in html
-    assert 'id="trDistrictSelect"' in html
+    # #86: Açık rıza kutucuğu (ayrı /bultenler görünümünde)
+    assert 'id="newsletterConsentCheck"' in views_html
+    # #56: 81 il/ilçe seçici (ayrı /sepet görünümünde)
+    assert 'id="trProvinceSelect"' in views_html
+    assert 'id="trDistrictSelect"' in views_html

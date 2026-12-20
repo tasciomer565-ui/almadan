@@ -48,7 +48,7 @@ def test_feature_flags_defaults_and_env_override(monkeypatch):
 
 
 def test_seo_indexability_thresholds():
-    # 3'ten az geçerli ürün -> noindex
+    # 5'ten az mağaza / yetersiz ürün -> noindex
     assert is_price_page_indexable([
         {"source": "amazon", "price": 100},
         {"source": "n11", "price": 110},
@@ -60,15 +60,26 @@ def test_seo_indexability_thresholds():
         {"source": "migros", "price": 0},
         {"source": "sok", "price": 110},
     ]) is False
+    # 4 mağaza da 5 eşiğinin altında -> noindex
     assert is_price_page_indexable([
         {"source": "amazon", "price": 100},
         {"source": "n11", "price": 110},
         {"source": "migros", "price": 120},
         {"source": "sok", "price": 130},
+    ]) is False
+    # 5 farklı mağaza + 5 geçerli ürün -> index
+    assert is_price_page_indexable([
+        {"source": "amazon", "price": 100},
+        {"source": "n11", "price": 110},
+        {"source": "migros", "price": 120},
+        {"source": "sok", "price": 130},
+        {"source": "carrefoursa", "price": 125},
     ]) is True
     assert is_trend_page_indexable([("a", 2), ("b", 2)]) is False
     assert is_trend_page_indexable([("a", 2), ("b", 2), ("c", 2)]) is True
     assert is_coupons_page_indexable([{}, {}]) is False
+    assert is_coupons_page_indexable([{}, {}, {}]) is False  # gerçek kupon kodu yoksa noindex
+    assert is_coupons_page_indexable([{"code": "INDIRIM10"}, {}, {}]) is True
     assert is_records_page_indexable([{}, {}]) is False
     assert is_store_page_indexable([]) is False
 

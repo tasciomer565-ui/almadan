@@ -1,11 +1,21 @@
 {
   "name": "Almadan - Alışveriş Asistanı",
   "short_name": "Almadan",
-  "description": "Fiyat takibi, sahte indirim tespiti ve çapraz mağaza araması yapan akıllı alışveriş asistanınız.",
+  "description": "Fiyat takibi, sahte indirim tespiti ve çapraz mağaza araması yapan akıllı alışveriş asistanın.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#121412",
   "theme_color": "#121412",
+  "share_target": {
+    "action": "/ara",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  },
   "icons": [
     {
       "src": "/static/icon-192.png",

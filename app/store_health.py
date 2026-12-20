@@ -11,10 +11,13 @@ uç noktasında raporlanır.
 """
 from __future__ import annotations
 
+import logging
 import os
 import threading
 import time
 from typing import Any, Callable
+
+logger = logging.getLogger("almadan.store_health")
 
 STORE_FAIL_LIMIT = int(os.getenv("STORE_FAIL_LIMIT", "3"))
 STORE_COOLDOWN = int(os.getenv("STORE_COOLDOWN", "600"))
@@ -30,9 +33,23 @@ def _entry(name: str) -> dict[str, Any]:
     e = _state.get(name)
     if e is None:
         e = {"fails": 0, "empties": 0, "open_until": 0.0, "calls": 0, "ok": 0,
-             "errors": 0, "last_error": "", "last_ms": 0, "last_ok_at": 0.0, "reason": ""}
+             "errors": 0, "last_error": "", "last_ms": 0, "last_ok_at": 0.0, "reason": "",
+             "last_status_code": 0, "blocked_count": 0}
         _state[name] = e
     return e
+
+
+def record_diagnostic(name: str, *, status_code: int = 0, reason: str = "") -> None:
+    """HTTP 403/429/timeout/WAF teşhislerini mağaza sağlık tablosuna yazar."""
+    norm_name = store_name(name)
+    with _lock:
+        e = _entry(norm_name)
+        if status_code:
+            e["last_status_code"] = int(status_code)
+        if reason:
+            e["last_error"] = reason[:200]
+            if status_code in (403, 429) or "waf" in reason or "timeout" in reason:
+                e["blocked_count"] = e.get("blocked_count", 0) + 1
 
 
 def store_name(fn: Callable | str) -> str:
@@ -67,6 +84,10 @@ def record(name: str, *, ok: bool, empty: bool = False, elapsed: float = 0.0, er
                 e["open_until"] = now + STORE_COOLDOWN
                 e["reason"] = "art arda hata/zaman aşımı"
                 e["fails"] = 0
+                logger.warning(
+                    "Circuit breaker OPEN [%s] for %ds: reason=%s last_error=%s status=%s",
+                    name, STORE_COOLDOWN, e["reason"], e["last_error"], e.get("last_status_code", 0),
+                )
             return
         e["fails"] = 0
         if empty:
@@ -75,6 +96,10 @@ def record(name: str, *, ok: bool, empty: bool = False, elapsed: float = 0.0, er
                 e["open_until"] = now + STORE_EMPTY_COOLDOWN
                 e["reason"] = "art arda boş sonuç (engel olabilir)"
                 e["empties"] = 0
+                logger.warning(
+                    "Circuit breaker OPEN [%s] for %ds: reason=%s last_error=%s status=%s",
+                    name, STORE_EMPTY_COOLDOWN, e["reason"], e["last_error"], e.get("last_status_code", 0),
+                )
         else:
             e["empties"] = 0
             e["ok"] += 1

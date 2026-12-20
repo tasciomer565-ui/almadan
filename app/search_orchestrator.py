@@ -87,13 +87,18 @@ GROCERY_KEYWORDS = {
         "soğan", "sogan", "sarımsak", "sarimsak", "patates", "ıspanak", "ispanak",
         "elma", "armut", "portakal", "mandalina", "limon", "muz",
         "üzüm", "uzum", "çilek", "cilek", "kiraz", "şeftali", "seftali",
-        # Market genel
+        # Market genel & bilinen gıda/temizlik markaları
         "zeytin", "turşu", "tursu", "konserve", "salata",
         "deterjan", "çamaşır", "camasir", "bulaşık", "bulasik",
         "sabun", "şampuan", "sampuan", "saç bakım", "sac bakim",
         "tuvalet kağıdı", "tuvalet kagidi", "kağıt havlu", "kagit havlu",
         "cips", "çips", "çekirdek", "cekirdek", "kuruyemiş", "kuruyemis",
         "market", "aktüel", "gıda", "gida",
+        "yudum", "komili", "orkide", "biryağ", "biryag", "kırlangıç", "kirlangic",
+        "tariş", "taris", "pınar", "pinar", "sütaş", "sutas", "torku", "içim", "icim",
+        "çaykur", "caykur", "lipton", "doğuş", "dogus", "yayla", "reis", "barilla",
+        "filiz", "ülker", "ulker", "eti", "ariel", "omo", "persil", "perwoll",
+        "fairy", "pril", "finish", "selpak", "papia", "solo", "prima", "sleepy", "molfix",
     }
 
 TECH_KEYWORDS = {
@@ -316,101 +321,15 @@ def fetch_aol_urls_for_sites(query: str, sites: list[str], cart_filter: bool = T
     return found_urls
 
 def search_carrefoursa(query: str) -> list[dict]:
-    """CarrefourSA arama sayfasını scrape eder.
-    ScrapingBee varsa proxy üzerinden çeker (Vercel IP engeli aşılır).
-    """
-    from app.scraping_proxy import proxy_get
-    url = f"https://www.carrefoursa.com/search/?text={urllib.parse.quote_plus(query)}"
-    results = []
-    try:
-        html = proxy_get(url, timeout=12)
-        if not html:
-            return results
-        soup = BeautifulSoup(html, "html.parser")
-
-        names = soup.select(".item-name")
-        prices = soup.select(".item-price")
-        links = soup.select("a.product-url")
-        imgs = soup.select(".product-img img")
-
-        for i, name_el in enumerate(names[:10]):
-            name = name_el.get_text(strip=True)
-            if not name:
-                continue
-            price_text = prices[i].get_text(strip=True) if i < len(prices) else ""
-            price_text = price_text.replace("TL", "").replace("\xa0", "").replace(".", "").replace(",", ".").strip()
-            try:
-                price = float(price_text)
-            except ValueError:
-                continue
-            link_el = links[i] if i < len(links) else None
-            href = link_el.get("href", "") if link_el else ""
-            product_url = f"https://www.carrefoursa.com{href}" if href else url
-            img_el = imgs[i] if i < len(imgs) else None
-            img = (img_el.get("src") or img_el.get("data-src") or "") if img_el else ""
-            results.append({
-                "title": name,
-                "price": price,
-                "original_price": None,
-                "image_url": img,
-                "source": "carrefoursa",
-                "url": product_url,
-                "labels": ["Önerilen"],
-                "extra_info": {"out_of_stock": False},
-            })
-    except Exception:
-        pass
-    return results
+    """CarrefourSA arama — modüler `app.adapters.carrefoursa.carrefoursa_adapter` delegasyonu."""
+    from app.adapters.carrefoursa import carrefoursa_adapter
+    return carrefoursa_adapter.search(query)
 
 
 def search_migros_proxy(query: str) -> list[dict]:
-    """Migros ürün araması — ScrapingBee üzerinden JSON API."""
-    from app.scraping_proxy import proxy_get_json
-    results = []
-    try:
-        api_url = (
-            f"https://www.migros.com.tr/rest/search-gateway/v2/product/search"
-            f"?query={urllib.parse.quote_plus(query)}&sayfa=0&siralamaTipi=0"
-        )
-        data = proxy_get_json(api_url, timeout=10)
-        if not data:
-            return results
-        items = (
-            data.get("data", {}).get("products", [])
-            or data.get("products", [])
-            or []
-        )
-        for item in items[:10]:
-            name = item.get("name") or item.get("title", "")
-            if not name:
-                continue
-            price_raw = (
-                item.get("salePrice")
-                or item.get("price")
-                or item.get("listPrice", 0)
-            )
-            try:
-                price = float(str(price_raw).replace(",", ".").replace("TL", "").strip())
-            except (ValueError, TypeError):
-                continue
-            slug = item.get("url") or item.get("slug", "")
-            product_url = (
-                f"https://www.migros.com.tr/{slug}" if slug and not slug.startswith("http") else slug
-            ) or "https://www.migros.com.tr"
-            img = item.get("imageUrl") or item.get("image", {}).get("url", "") if isinstance(item.get("image"), dict) else item.get("image", "")
-            results.append({
-                "title": name,
-                "price": price,
-                "original_price": None,
-                "image_url": img,
-                "source": "migros",
-                "url": product_url,
-                "labels": ["Online Sipariş"],
-                "extra_info": {"out_of_stock": False},
-            })
-    except Exception:
-        pass
-    return results
+    """Migros ürün araması — güncel `/rest/search/screens/products` JSON API adaptörü."""
+    from app.adapters.migros import migros_adapter
+    return migros_adapter.search(query)
 
 
 async def scan_worker(query: str, category: str, fallback: bool = False) -> list[dict]:
@@ -702,13 +621,9 @@ async def marketplace_scan(query: str, fallback: bool = False, forced_category: 
             if is_store_relevant(fn.__name__, query):
                 extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, fn, query))
     elif category == "KOZMETİK":
-        # search_gratis/watsons/sephora/goldenrose/farmasi canli taramadan
-        # cikarildi: render_js=True ScrapingBee istegi 10-20s surebiliyor,
-        # bu da diger hizli scraper'larla ayni 7s butceyi paylasinca
-        # tutarsiz (bazen var bazen yok) sonuca yol aciyor. Bu magazalar
-        # artik app/slow_store_cache_warmer.py'deki ayri, zaman siniri
-        # olmayan cron ile onceden taranip cache'e yaziliyor.
-        for fn in (search_rossmann, search_flormar):
+        # Gratis doğrudan SSR (__next_f) üzerinden <1s'de çalışıyor, canlı taramaya geri alındı.
+        # Watsons doğrudan OCC API -> proxy fallback ile denenir.
+        for fn in (search_gratis, search_rossmann, search_flormar, search_watsons):
             if is_store_relevant(fn.__name__, query):
                 extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, fn, query))
     elif category == "GIDA":
@@ -730,28 +645,35 @@ async def marketplace_scan(query: str, fallback: bool = False, forced_category: 
         # gercekten olu, kaliciya kadar dispatch listesinden cikarildi.
         # search_idefix/petlebi render_js=True gerektiriyor, canli taramadan
         # cikarildi -- bkz. app/slow_store_cache_warmer.py
-        for fn in (search_kitapyurdu, search_dr, search_remzi,
+        for fn in (search_mediamarkt, search_teknosa, search_vatanbilgisayar,
+                   search_kitapyurdu, search_dr, search_remzi,
                    search_proteinocean, search_supplementler, search_runnutrition):
             if is_store_relevant(fn.__name__, query):
                 extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, fn, query))
     else:
-        # GENEL/bilinmeyen → MediaMarkt + Teknosa da dene
+        # GENEL/bilinmeyen → MediaMarkt + Teknosa + Vatan da dene
         extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, search_mediamarkt, query))
         extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, search_teknosa, query))
+        extra_tasks.append(loop.run_in_executor(_SCAN_EXECUTOR, guarded_call, search_vatanbilgisayar, query))
 
     all_tasks = base_tasks + extra_tasks
+
+    # Mağaza başına bağımsız zaman aşımı (5.0s) ile Promise.allSettled benzeri
+    # paralel çalıştırma: yavaşlayan tek bir mağaza tüm aramayı kilitlemez.
+    async def _bounded(fut):
+        try:
+            return await asyncio.wait_for(fut, timeout=5.0)
+        except asyncio.TimeoutError:
+            return []
+        except Exception as exc:
+            return exc
+
     try:
-        # Kategori başına 10-40 mağaza aranabiliyor; yavaş/yanıt vermeyen birkaç
-        # kaynak tüm isteği bekletmesin diye üst süre sınırı koyuyoruz. 7s çok
-        # sıkıydı: MediaMarkt/Amazon gibi gerçek eşleşmesi olan ama biraz daha
-        # yavaş yanıt veren mağazalar sonuca hiç giremiyordu. Vercel fonksiyon
-        # limiti 60s olduğu için (vercel.json) 13s'e çıkarıldı -- AI doğrulama
-        # ve diğer işler için hâlâ bolca pay kalıyor.
         results_raw = await asyncio.wait_for(
-            asyncio.gather(*all_tasks, return_exceptions=True), timeout=9.5
+            asyncio.gather(*[_bounded(t) for t in all_tasks], return_exceptions=True),
+            timeout=9.5,
         )
     except asyncio.TimeoutError:
-        # Süre dolduğunda o ana kadar biten task'ların sonucunu kullan, geri kalanı iptal et.
         results_raw = []
         pending = 0
         for t in all_tasks:
@@ -761,9 +683,6 @@ async def marketplace_scan(query: str, fallback: bool = False, forced_category: 
             else:
                 pending += 1
                 t.cancel()
-        # Biten mağazaların sonuçlarıyla devam ediliyor; geç kalanlar thread'de
-        # bitince store_health'e "yavaş" kaydı düşer ve art arda 3 kez olursa
-        # 10 dk devre dışı kalır (mağaza bazlı zaman aşımı).
         logger.info("marketplace_scan zaman aşımı: %d/%d mağaza 9.5 sn'de yanıt vermedi (q=%r)",
                     pending, len(all_tasks), query[:60])
 
@@ -884,7 +803,14 @@ async def master_search(
     # gecerli sayilmasin -- yoksa taze taramaya hic gecilmez, kalici bos
     # sonuc donmeye devam eder.
     cached = [p for p in cached if isinstance(p, dict) and p.get("title") and p.get("url")] if cached else None
-    if cached:
+    # Tek-mağazalı önbellek kaydı canlı aramayı kilitlemesin: en az 2 benzersiz
+    # mağaza varsa cache hit olarak dön.
+    cached_stores = {
+        (p.get("source") or p.get("store") or "").strip().lower()
+        for p in (cached or [])
+        if p.get("source") or p.get("store")
+    }
+    if cached and len(cached_stores) >= 2:
         return cached
     # cache miss → metrik kaydet
     try:

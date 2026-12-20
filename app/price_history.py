@@ -268,18 +268,22 @@ def balance_movers(movers: list[dict], limit: int, luxury_threshold: float = 200
     return out
 
 
-def get_biggest_movers(limit: int = 20, sample: int = 2000) -> list[dict]:
-    """En büyük fiyat düşüşü/en stabil ürünleri hesapla (gerçek price_history verisinden).
+def get_biggest_movers(limit: int = 20, sample: int = 2000, days: int = 90) -> list[dict]:
+    """Son 30-90 günün en büyük gerçek fiyat düşüşlerini hesaplar.
 
-    Returns: [{ title, source, first_price, last_price, min_price, max_price,
-                change_pct, kind: 'drop'|'stable' }]
+    Yalnızca güncel fiyatı bir önceki farklı kayıttan düşük VE son `days`
+    günün en düşük fiyatına en fazla %2 yakın olan ürünler listelenir (dip
+    fiyatı 225 TL olup şu an 354 TL olan ürün asla bu listede çıkmaz).
     """
     if not _enabled():
         return []
     try:
+        from datetime import timedelta
+        since = (datetime.now(timezone.utc) - timedelta(days=max(30, min(days, 90)))).isoformat()
         url = (
             f"{SUPABASE_URL}/rest/v1/price_history"
             f"?select=product_key,title,source,price,recorded_at"
+            f"&recorded_at=gte.{since}"
             f"&order=recorded_at.desc"
             f"&limit={int(sample)}"
         )

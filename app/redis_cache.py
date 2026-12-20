@@ -46,7 +46,7 @@ def rget(key: str) -> list[dict] | None:
     return None
 
 
-def rset(key: str, data: list[dict]) -> None:
+def rset(key: str, data: list[dict], ttl_seconds: int | None = None) -> None:
     if not _enabled() or not data:
         return
     try:
@@ -58,11 +58,12 @@ def rset(key: str, data: list[dict]) -> None:
         # bunu json.loads() ile tek katman coz(er) ama sonuc yine string
         # kalir (liste degil), boylece "cache HIT" hicbir zaman gerceklesmez
         # ve her istek Supabase/scraper'a dusup gereksiz kredi harcar.
+        ex = int(ttl_seconds) if ttl_seconds and ttl_seconds > 0 else _TTL
         _req.post(
             f"{_URL}/set/{urllib.parse.quote(k, safe='')}",
             headers={**_headers(), "Content-Type": "text/plain"},
             data=payload.encode("utf-8"),
-            params={"EX": _TTL},
+            params={"EX": ex},
             timeout=2
         )
     except Exception as exc:

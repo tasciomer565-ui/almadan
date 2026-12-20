@@ -5,5 +5,9 @@ Disallow: /products
 Disallow: /login
 Disallow: /cron/
 Disallow: /static/admin.html
+Disallow: /radar
+Disallow: /sepet
+Disallow: /fis-tarayici
+Disallow: /tasarrufum
 
 Sitemap: https://www.almadan.app/sitemap.xml

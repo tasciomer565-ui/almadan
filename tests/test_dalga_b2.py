@@ -13,7 +13,10 @@ def test_desktop_and_mobile_nav_labels_are_consistent():
     desktop_m = re.search(r'<nav class="desktop-nav"[\s\S]*?</nav>', html)
     mobile_m = re.search(r'<nav class="mobile-nav"[\s\S]*?</nav>', html)
     assert desktop_m and mobile_m
-    desktop_labels = [re.sub(r"<[^>]+>", "", m).strip() for m in re.findall(r"<button[^>]*>([\s\S]*?)</button>", desktop_m.group(0))]
+    desktop_labels = [
+        re.sub(r"<[^>]+>", "", m).strip()
+        for m in re.findall(r"<(?:a|button)[^>]*>([\s\S]*?)</(?:a|button)>", desktop_m.group(0))
+    ]
     mobile_labels = [re.sub(r"<[^>]+>", "", m).strip() for m in re.findall(r"<span[^>]*>([\s\S]*?)</span>", mobile_m.group(0))]
     assert desktop_labels == mobile_labels
     assert "Sepet &amp; Fiş" in mobile_labels
@@ -21,11 +24,12 @@ def test_desktop_and_mobile_nav_labels_are_consistent():
 
 def test_discover_tabs_and_account_sync_banners_exist():
     html = Path("public/static/index.html").read_text(encoding="utf-8")
+    views_html = Path("public/static/app-views.html").read_text(encoding="utf-8")
     js = Path("public/static/app.js").read_text(encoding="utf-8")
     assert 'id="discoverModuleTabs"' in html
     assert "switchDiscoverTab" in js
-    assert 'data-sync-banner="tracking"' in html
-    assert 'data-sync-banner="cart"' in html
+    assert 'data-sync-banner="tracking"' in views_html
+    assert 'data-sync-banner="cart"' in views_html
     assert "function updateAccountSyncBanners(" in js
 
 
